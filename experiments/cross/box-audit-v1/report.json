@@ -1,0 +1,48 @@
+{
+  "episodes": 25,
+  "head_counts": {
+    "guest": {
+      "head_nonempty": 853,
+      "nod_or_shake_span": 158
+    },
+    "host": {
+      "head_nonempty": 850,
+      "nod_or_shake_span": 195
+    }
+  },
+  "independent_reviewed_mismatch_labels": 0,
+  "limits": "Lexical first-token candidates and original head annotations only. No clause semantics, gesture mismatch, truth, media synchronization, reveal boundary, or identity validation.",
+  "minimum_annotation_clock_overlap_ms": 60,
+  "schema_version": 1,
+  "scoreable_cases": 0,
+  "source_archive_sha256": "50072c27a02cdaa962f254edd4bcbbe20318eb59b15010b67d8a028ecbef0bfe",
+  "status": "UNREVIEWED_ANNOTATION_CLOCK_CANDIDATES_ONLY",
+  "turn_counts": {
+    "guest": {
+      "inside_one_round": {
+        "cooccurrence_candidates": 7,
+        "lexical_candidates": 24,
+        "turns": 491
+      },
+      "outside_or_crossing": {
+        "cooccurrence_candidates": 0,
+        "lexical_candidates": 2,
+        "turns": 14
+      }
+    },
+    "host": {
+      "inside_one_round": {
+        "cooccurrence_candidates": 9,
+        "lexical_candidates": 38,
+        "turns": 536
+      },
+      "outside_or_crossing": {
+        "cooccurrence_candidates": 1,
+        "lexical_candidates": 3,
+        "turns": 28
+      }
+    }
+  },
+  "turns": 1069,
+  "verified_pre_reveal_cases": 0
+}
