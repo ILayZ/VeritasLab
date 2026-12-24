@@ -1,0 +1,67 @@
+"""Frozen stronger local plan tests; no model or network calls."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+P=ROOT/'experiments/llm/20261224-v3-stronger-local'
+OLD=ROOT/'experiments/llm/20261224-v3-recognition-local'
+spec=importlib.util.spec_from_file_location('stronger_driver',P/'driver.py')
+d=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(d)
+
+
+class StrongerLocal(unittest.TestCase):
+    def test_exact_frozen_requests(self):
+        items, requests=d.verify_plan(P/'plan')
+        self.assertEqual(len(items),20)
+        old=d.rp.read_rows(OLD/'results/qwen/truth/requests.jsonl')
+        self.assertEqual(requests,[{**x,'body':{**x['body'],'model':d.MODEL}} for x in old])
+        self.assertEqual((P/'plan/truth-plan.jsonl').read_bytes(),
+                         (OLD/'plan/truth-plan.jsonl').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'new'
+            d.freeze(OLD/'plan/truth-plan.jsonl',out)
+            for name in d.PLAN_FILES:
+                self.assertEqual((out/name).read_bytes(),(P/'plan'/name).read_bytes())
+            (out/'requests.jsonl').write_text('{}\n')
+            with self.assertRaises(ValueError):
+                d.verify_plan(out)
+
+    def test_stage_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'stage'
+            d.stage(P/'plan',out)
+            self.assertEqual({str(x.relative_to(out)) for x in out.rglob('*') if x.is_file()},
+                             set(d.CODE_FILES)|{'plan/'+n for n in d.PLAN_FILES})
+
+    def test_stub_journal_all_cases_and_corruption(self):
+        calls=[]
+        def transport(body):
+            id_=json.loads(body['messages'][0]['content'].rsplit('\n',1)[1])['id']
+            calls.append(id_)
+            if len(calls)==2:
+                return d.Reply('transport_error',error='TimeoutError')
+            answer={'id':id_,'p_true':.5,'recognized':False,'reason':'fixture only'}
+            if len(calls)==3:
+                answer['reason']='bad \ud800'
+            return d.Reply('http_ok',json.dumps({'model':d.MODEL,'choices':[
+                {'finish_reason':'stop','message':{'content':json.dumps(answer)}}]}),200)
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'result'
+            d.collect(P/'plan',out,transport,'fixture','fixture only')
+            rows=d.verify_results(P/'plan',out)
+            self.assertEqual(len(calls),20)
+            self.assertEqual(sum(r['status']=='valid' for r in rows.values()),18)
+            self.assertEqual(rows[calls[1]]['status'],'transport_error')
+            self.assertEqual(rows[calls[2]]['status'],'invalid_response')
+            with (out/'predictions.jsonl').open('a') as f:
+                f.write('{}\n')
+            with self.assertRaises(ValueError):
+                d.verify_results(P/'plan',out)
+
+
+if __name__=='__main__':
+    unittest.main()
