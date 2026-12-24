@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.env*
+runs/
+*.wav
+*.mkv
+*.mp4
+*.gguf
+*.task
+requests.jsonl
+/constant.jsonl
+/negation.jsonl

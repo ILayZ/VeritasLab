@@ -1,1 +1,28 @@
 # VeritasLab
+
+Research on prioritizing claims for review using language, voice and facial movement. A score describes a claim. It cannot establish intent.
+
+- [Ten fact-checked cases](datasets/v2/README.txt) with English and Russian paraphrases of the same exchanges. Keep the [evidence key](datasets/v2/key/evidence.csv) outside inference.
+- [Thirteen Holmes exchanges](datasets/v2/legacy/README.txt) from WSJ and CNBC for directness analysis only. The original four-model outputs are preserved.
+- [Earlier CPU experiments](experiments/holmes/README.md) and [two Colab notebooks](notebooks). Archived notes retain their original language.
+
+Use develop for integration and main for reviewed releases. See [research design](RESEARCH.md) and [roadmap](ROADMAP.md).
+
+## Run the offline pilot
+
+From the checkout root with Python 3.11+ and no third-party packages, run
+
+    python -m unittest discover -s tests -v
+    python -m veritaslab prepare --lang en > requests.jsonl
+    python -m veritaslab constant > constant.jsonl
+    python -m veritaslab negation > negation.jsonl
+    python -m veritaslab score negation.jsonl
+
+Use --lang ru for a separate translation run. Send only the prompt value from one request at a time to an isolated session. Save one JSON object per line with id and numeric p_true in [0,1]. Preserve directness, reason and recognized fields for review. Score the frozen file with the same score command. The CLI works offline and makes no provider calls.
+
+| English pilot | Decisions | Correct | Brier ↓ |
+|---|---:|---:|---:|
+| Constant 0.5 | 0/10 | N/A | 0.25 |
+| Predict false for answers containing no, never or not | 10/10 | 7 | 0.30 |
+
+A tie at 0.5 is an abstention for accuracy. All predictions count for Brier. Confidence on three wrong answers makes the heuristic worse than the neutral forecast by this measure. These are diagnostic baselines. No new model results are included.
