@@ -10,8 +10,10 @@ it cannot be used, try the next older one, up to CANDIDATES captures.
 import argparse
 import base64
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from enum import Enum
 import fcntl
 import gzip
@@ -28,14 +30,14 @@ import subprocess
 import sys
 import time
 from urllib.error import HTTPError
-from urllib.parse import quote, unquote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 import urllib.request
 import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from veritaslab.evidence_ranking import WAYBACK, Source, collection_worklist, load_sources, url_key
-from veritaslab.evidence_run import private_directory, read_rows, require, write_private
+from veritaslab.evidence_ranking import WAYBACK, Source, collection_worklist, url_key
+from veritaslab.evidence_run import existing_private_directory, private_directory, read_rows, require, write_private
 from veritaslab.runner import NoRedirect, canonical, sha256, strict_json
 
 ARCHIVE = "https://web.archive.org"
@@ -43,7 +45,11 @@ CANDIDATES = 5
 MAX_BYTES = 50_000_000
 TIMEOUT_SECONDS = 60
 RETRY_WAITS = (30, 60, 120)
-STOP_AFTER_UNREACHABLE = 5      # in a row: the archive is down or blocked, so stop asking
+LONGEST_WAIT = 600              # seconds; if the archive asks for more, stop until then
+STOP_AFTER_UNREACHABLE = 5      # in a row: the archive is down, so stop asking
+STOP_AFTER_REFUSED_SITES = 5    # different sites in a row: the archive is refusing us, not a site
+REFUSED = (401, 403, 451)
+SAFE = "%/:=&?~#+!$,;'@()*[]"
 
 
 # --- Domain ------------------------------------------------------------------
@@ -53,6 +59,7 @@ class Outcome(str, Enum):
     NO_CAPTURE = "no_capture_before_claim"
     NOT_SERVED = "capture_not_served"
     BLOCKED = "blocked_by_archive"
+    UNVERIFIED = "capture_not_verified"
     UNSUPPORTED = "unsupported_file_type"
     NO_TEXT = "no_extractable_text"
     TOO_LARGE = "document_too_large"
@@ -63,6 +70,14 @@ class Unusable(Exception):
     def __init__(self, outcome):
         super().__init__(outcome.value)
         self.outcome = outcome
+
+
+class Paused(Exception):
+    """The archive asked for no requests before this time."""
+
+    def __init__(self, until):
+        super().__init__(f"The archive asked us to wait until {until:%Y-%m-%d %H:%M:%S} UTC; run collect again then")
+        self.until = until
 
 
 @dataclass(frozen=True)
@@ -102,12 +117,17 @@ class Response:
 
 
 def same_page(a, b):
-    """The archive ignores letter case, percent-encoding and query order; nothing else may differ."""
-    def key(url):
-        address, _, query = unquote(url_key(url)).lower().partition("?")
-        return address, sorted(query.split("&"))
+    """The archive's search is loose: it ignores letter case and query order. Such URLs can be other pages.
+
+    Only `url_key` differences and two spellings of the same character (`~`, `%7E`) are allowed.
+    """
+    def spelled(url):
+        def escape(match):
+            character = chr(int(match[1], 16))
+            return character if re.fullmatch(r"[A-Za-z0-9._~-]", character) else match[0].upper()
+        return re.sub("%([0-9A-Fa-f]{2})", escape, quote(url_key(url), safe=SAFE))
     try:
-        return key(a) == key(b)
+        return spelled(a) == spelled(b)
     except ValueError:
         return False
 
@@ -194,6 +214,38 @@ def extract_text(response):
 
 # --- Internet Archive --------------------------------------------------------
 
+def requested_wait(value):
+    """Seconds asked for by a Retry-After header: a number or an HTTP date."""
+    value = (value or "").strip()
+    if re.fullmatch("[0-9]+", value):
+        return min(int(value), 365 * 86400)
+    try:
+        until = parsedate_to_datetime(value)
+    except ValueError:
+        return 0
+    until = until if until.tzinfo else until.replace(tzinfo=timezone.utc)
+    return max(0, (until - datetime.now(timezone.utc)).total_seconds())
+
+
+def check_replay(capture, reply):
+    """Is this reply the listed capture? Returns how it was confirmed, for the record.
+
+    The archive's digest can differ honestly, for example for compressed pages. Its capture
+    time must then confirm the page. A conflicting time is always refused.
+    """
+    replayed = reply.headers.get("memento-datetime")
+    digest = base64.b32encode(hashlib.sha1(reply.body).digest()).decode()
+    listed = datetime.strptime(capture.timestamp, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+    try:
+        same_time = replayed is not None and parsedate_to_datetime(replayed) == listed
+    except (ValueError, TypeError):
+        same_time = False
+    if not same_time and (replayed is not None or digest != capture.digest):
+        raise Unusable(Outcome.UNVERIFIED)
+    return {"timestamp": capture.timestamp, "original": capture.original, "listed_digest": capture.digest,
+            "received_digest": digest, "headers": reply.headers}
+
+
 class Archive:
     """Slow, polite access to web.archive.org. Redirects are never followed."""
 
@@ -202,7 +254,7 @@ class Archive:
         self.opener = opener or urllib.request.build_opener(NoRedirect())
 
     def get(self, url):
-        for wait in (*RETRY_WAITS, None):
+        for wait in (*RETRY_WAITS, 0):
             self.sleep(self.delay)
             request = urllib.request.Request(url, headers={
                 "User-Agent": "e1-source-collector/1", "Accept-Encoding": "identity"})
@@ -216,12 +268,13 @@ class Archive:
                 error.close()
                 if error.code != 429 and error.code < 500:
                     return Response(error.code, {}, b"")
-                asked = error.headers.get("Retry-After", "")
-                if wait is not None and asked.isdigit():
-                    wait = min(max(wait, int(asked)), 600)
+                asked = requested_wait(error.headers.get("Retry-After"))
+                if asked > LONGEST_WAIT:
+                    raise Paused(datetime.now(timezone.utc) + timedelta(seconds=asked)) from None
+                wait = max(wait, asked)
             except (OSError, http.client.HTTPException):
                 pass
-            if wait is not None:
+            if wait:
                 self.sleep(wait)
         raise Unusable(Outcome.UNREACHABLE)
 
@@ -231,7 +284,7 @@ class Archive:
         reply = self.get(f"{ARCHIVE}/cdx/search/cdx?" + urlencode({
             "url": wanted.page, "to": f"{last_day:%Y%m%d}235959", "output": "json", "filter": "statuscode:200",
             "fl": "timestamp,original,digest", "limit": -CANDIDATES}))
-        if reply.status == 403:
+        if reply.status in REFUSED:
             raise Unusable(Outcome.BLOCKED)
         try:
             require(reply.status == 200, "Capture search failed")
@@ -245,37 +298,38 @@ class Archive:
     def document(self, wanted, capture):
         """The original bytes, without the archive's toolbar or rewritten links."""
         url = f"{ARCHIVE}/web/{capture.timestamp}id_/{wanted.page}"
-        reply = self.get(quote(url, safe="%/:=&?~#+!$,;'@()*[]"))
+        reply = self.get(quote(url, safe=SAFE))
         if reply.status != 200:
-            raise Unusable(Outcome.BLOCKED if reply.status == 403 else Outcome.NOT_SERVED)
+            raise Unusable(Outcome.BLOCKED if reply.status in REFUSED else Outcome.NOT_SERVED)
         return url, reply
 
 
 def collect_one(wanted, archive, collector):
-    """Return (outcome, source row, document bytes)."""
+    """Return (outcome, source row, replay record, document bytes)."""
     outcome = Outcome.NO_CAPTURE
     try:
         for capture in archive.captures(wanted):
             try:
                 url, reply = archive.document(wanted, capture)
+                replay = check_replay(capture, reply)
                 text = extract_text(reply)
             except Unusable as problem:
                 if problem.outcome is Outcome.UNREACHABLE:
                     raise       # do not fall back to an older capture because of a network fault
                 outcome = problem.outcome
                 continue
-            sha1 = base64.b32encode(hashlib.sha1(reply.body).digest()).decode()
+            matches = replay["received_digest"] == capture.digest
             row = {"id": wanted.id, "claim_id": wanted.claim_id, "cited_url": wanted.url, "kind": "archive_capture",
                    "retrieved_url": url, "available_on": capture.day.isoformat(),
-                   "date_evidence": f"Wayback capture {capture.timestamp}; archive digest "
-                                    + ("matches" if sha1 == capture.digest else "differs"),
+                   "date_evidence": f"Wayback capture {capture.timestamp} of {capture.original}; listed digest "
+                                    f"{capture.digest} {'matches' if matches else 'differs, capture time matches'}",
                    "document_sha256": sha256(reply.body), "text": text, "text_sha256": sha256(text.encode()),
                    "http_status": reply.status, "collector": collector, "reviewer": None}
             Source(**{**row, "available_on": capture.day})      # the experiment's own admission checks
-            return Outcome.COLLECTED, row, reply.body
+            return Outcome.COLLECTED, row, replay, reply.body
     except Unusable as problem:
         outcome = problem.outcome
-    return outcome, None, None
+    return outcome, None, None, None
 
 
 # --- Resumable collection folder ---------------------------------------------
@@ -293,17 +347,26 @@ def settings(items, collector):
                 canonical([i.claim_id, i.url, i.needed_before.isoformat()]) for i in items))}
 
 
+@contextmanager
 def open_folder(output, wanted_settings):
-    if not output.exists():
+    """Yield (folder, journal, latest attempts), locked against any other collect or finish."""
+    if output.exists() or output.is_symlink():
+        output = existing_private_directory(output)
+    else:
         output = private_directory(output)
         private_directory(output / "documents")
         private_directory(output / "collection")
         write_private(output / "collection/attempts.jsonl", b"")
         write_private(output / "collection/settings.json", canonical(wanted_settings))
-    saved = strict_json((output / "collection/settings.json").read_text())
-    require(saved == wanted_settings, "This folder was started with other settings, code or worklist")
-    require(not (output / "sources.jsonl").exists(), "This collection is already finished")
-    return output
+    with open(output / "collection/attempts.jsonl", "r+b") as journal:
+        try:
+            fcntl.flock(journal, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Another collector is using this folder") from None
+        saved = strict_json((output / "collection/settings.json").read_text())
+        require(saved == wanted_settings, "This folder was started with other settings, code or worklist")
+        require(not (output / "sources.jsonl").exists(), "This collection is already finished")
+        yield output, journal, read_attempts(journal)
 
 
 def read_attempts(journal):
@@ -326,32 +389,46 @@ def save_document(folder, body):
         partial.replace(path)
 
 
+def record(journal, done, wanted, outcome, row=None, replay=None):
+    done[wanted.id] = {"id": wanted.id, "claim_id": wanted.claim_id, "url": wanted.url,
+                       "outcome": outcome.value, "source": row, "replay": replay}
+    journal.write(canonical(done[wanted.id]))
+    journal.flush()
+    os.fsync(journal.fileno())
+
+
 def collect(output, collector, archive, limit=None):
     require(shutil.which("pdftotext"), "Install pdftotext (poppler-utils) first: many cited sources are PDFs")
     require(collector.strip(), "Name the collector")
     items = worklist()
-    output = open_folder(output, settings(items, collector))
-    with open(output / "collection/attempts.jsonl", "r+b") as journal:
-        try:
-            fcntl.flock(journal, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("Another collector is using this folder") from None
-        done = read_attempts(journal)
-        todo = [i for i in items if done.get(i.id, {}).get("outcome") in (None, Outcome.UNREACHABLE.value)]
-        failures = 0
+    with open_folder(output, settings(items, collector)) as (output, journal, done):
+        pause = output / "collection/paused_until"
+        if pause.exists():
+            until = datetime.fromisoformat(pause.read_text())
+            if datetime.now(timezone.utc) < until:
+                raise Paused(until)
+            pause.unlink()
+        again = Outcome.UNREACHABLE.value
+        todo = [i for i in items if i.id not in done] + [i for i in items if done.get(i.id, {}).get("outcome") == again]
+        failures, refused = 0, []
         for number, wanted in enumerate(todo[:limit], 1):
-            outcome, row, body = collect_one(wanted, archive, collector)
+            try:
+                outcome, row, replay, body = collect_one(wanted, archive, collector)
+            except Paused as problem:
+                write_private(pause, problem.until.isoformat().encode())
+                raise
             if row:
                 save_document(output / "documents", body)
-            done[wanted.id] = {"id": wanted.id, "claim_id": wanted.claim_id, "url": wanted.url,
-                               "outcome": outcome.value, "source": row}
-            journal.write(canonical(done[wanted.id]))
-            journal.flush()
-            os.fsync(journal.fileno())
+            record(journal, done, wanted, outcome, row, replay)
             print(f"{number}/{len(todo[:limit])} {outcome.value}", file=sys.stderr, flush=True)
             failures = failures + 1 if outcome is Outcome.UNREACHABLE else 0
             require(failures < STOP_AFTER_UNREACHABLE, "The archive cannot be reached; run the same command later")
-    return progress(items, done)
+            refused = [*refused, wanted] if outcome is Outcome.BLOCKED else []
+            if len({urlsplit(i.page).hostname for i in refused}) >= STOP_AFTER_REFUSED_SITES:
+                for item in refused:        # says nothing about these pages, so try them again later
+                    record(journal, done, item, Outcome.UNREACHABLE)
+                raise ValueError("The archive is refusing requests; find out why before running collect again")
+        return progress(items, done)
 
 
 def progress(items, done):
@@ -365,27 +442,26 @@ def progress(items, done):
 def finish(output, collector, accept_unreachable=False):
     """Write the frozen source list and the list of lost URLs."""
     items = worklist()
-    output = open_folder(output, settings(items, collector))
-    with open(output / "collection/attempts.jsonl", "r+b") as journal:
-        fcntl.flock(journal, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        done = read_attempts(journal)
-    require(set(done) == {i.id for i in items}, "Some URLs have not been tried yet")
-    lost = [{k: r[k] for k in ("claim_id", "url", "outcome")} for r in done.values() if not r["source"]]
-    require(accept_unreachable or not any(r["outcome"] == Outcome.UNREACHABLE.value for r in lost),
-            "Some URLs could not be reached: run collect again, or accept their loss explicitly")
-    for digest in {r["source"]["document_sha256"] for r in done.values() if r["source"]}:
-        document = output / "documents" / digest
-        require(document.is_file() and sha256(document.read_bytes()) == digest, "A stored document is missing or changed")
-    sources = b"".join(canonical(done[i.id]["source"]) for i in items if done[i.id]["source"])
-    for name in ("sources.partial", "uncollected.jsonl", "summary.json"):
-        (output / "collection" / name).unlink(missing_ok=True)      # left by an interrupted finish
-    write_private(output / "collection/uncollected.jsonl", b"".join(map(canonical, lost)))
-    result = {**progress(items, done), "sources_sha256": sha256(sources)}
-    write_private(output / "collection/summary.json", canonical(result))
-    write_private(output / "collection/sources.partial", sources)
-    (output / "collection/sources.partial").replace(output / "sources.jsonl")
-    load_sources(output)        # the experiment must accept its own input
-    return result
+    with open_folder(output, settings(items, collector)) as (output, _, done):
+        require(set(done) == {i.id for i in items}, "Some URLs have not been tried yet")
+        lost = [{k: r[k] for k in ("claim_id", "url", "outcome")} for r in done.values() if not r["source"]]
+        require(accept_unreachable or not any(r["outcome"] == Outcome.UNREACHABLE.value for r in lost),
+                "Some URLs could not be reached: run collect again, or accept their loss explicitly")
+        rows = [done[i.id]["source"] for i in items if done[i.id]["source"]]
+        for row in rows:        # everything the experiment will check, before anything is final
+            Source(**{**row, "available_on": date.fromisoformat(row["available_on"])})
+            document = output / "documents" / row["document_sha256"]
+            require(document.is_file() and sha256(document.read_bytes()) == row["document_sha256"],
+                    "A stored document is missing or changed")
+        sources = b"".join(map(canonical, rows))
+        for name in ("sources.partial", "uncollected.jsonl", "summary.json"):
+            (output / "collection" / name).unlink(missing_ok=True)      # left by an interrupted finish
+        write_private(output / "collection/uncollected.jsonl", b"".join(map(canonical, lost)))
+        result = {**progress(items, done), "sources_sha256": sha256(sources)}
+        write_private(output / "collection/summary.json", canonical(result))
+        write_private(output / "collection/sources.partial", sources)
+        (output / "collection/sources.partial").replace(output / "sources.jsonl")
+        return result
 
 
 def main():
@@ -402,7 +478,10 @@ def main():
     args = parser.parse_args()
     if args.command == "collect":
         require(args.delay >= 1 and (args.limit is None or args.limit > 0), "Use --delay >= 1 and a positive --limit")
-        result = collect(args.output, args.collector, Archive(args.delay), args.limit)
+        try:
+            result = collect(args.output, args.collector, Archive(args.delay), args.limit)
+        except Paused as problem:
+            parser.exit(1, f"{problem}\n")
     else:
         result = finish(args.output, args.collector, args.accept_unreachable)
     print(json.dumps(result, indent=2, sort_keys=True))

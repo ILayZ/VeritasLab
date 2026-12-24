@@ -83,13 +83,21 @@ the result. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs ar
 
 - **Which capture:** the latest one with HTTP status 200 from before the claim's day. If it
   cannot be used, the next older one is tried, up to five. Nobody chooses captures by hand.
-- **What is kept:** the original bytes, and the whole page's text including menus.
+- **Same page, same capture:** URLs that differ in letter case or query order are treated as
+  different pages. The reply must match the listed digest or carry the listed capture time;
+  a conflicting time is always refused.
+- **What is kept:** the original bytes, and the whole page's text including menus. The listed
+  URL, time and digest and the reply's headers are in `collection/attempts.jsonl`.
 - **Losses:** every URL that yields nothing is listed with a reason, such as no early
   capture, blocked by the archive or an unsupported file type. Page scripts are not run, so
   pages that need them may have no text.
 - **Resuming:** run the same command again after a stop. Network faults are retried and
   never cause an older capture to be used instead. `finish` refuses to run while URLs are
-  untried or unreachable, unless you accept those losses explicitly.
+  untried or unreachable, unless you accept those losses explicitly. Every command first
+  checks that the folder is still private, outside Git and not in use.
+- **When the archive objects:** a requested wait of up to 10 minutes is respected in full. A
+  longer one stops the run, and `collect` sends nothing until it is over. The run also stops
+  when five different sites in a row are refused, and tries those pages again next time.
 - **Speed:** one request every 4 seconds, about 1.5 to 2 hours if few retries are needed.
 
 A PDF without an early capture can still be added by hand to the finished `sources.jsonl` as

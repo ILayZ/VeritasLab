@@ -1,12 +1,15 @@
 """E1 collector tests with an invented archive; nothing leaves this machine."""
 import base64
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from email.utils import format_datetime
 import gzip
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -68,11 +71,13 @@ class OneSource(unittest.TestCase):
         return c.collect_one(item, self.archive, "A")
 
     def test_takes_the_latest_capture_strictly_before_the_claim(self):
-        outcome, row, body = self.one({"20140101000000": page("old"), "20141231235959": page("<p>right</p>"),
+        outcome, row, replay, body = self.one({"20140101000000": page("old"), "20141231235959": page("<p>right</p>"),
                                        "20150101000000": page("same day"), "20160101000000": page("late")})
         self.assertEqual((outcome, row["text"], row["available_on"]), (O.COLLECTED, "right", "2014-12-31"))
         self.assertEqual(row["retrieved_url"], "https://web.archive.org/web/20141231235959id_/http://www.example.org/1")
-        self.assertIn("digest matches", row["date_evidence"])
+        self.assertTrue(row["date_evidence"].endswith(f"{replay['listed_digest']} matches"))
+        self.assertEqual((replay["original"], replay["timestamp"]), ("http://www.example.org/1", "20141231235959"))
+        self.assertEqual(replay["headers"], {"content-type": "text/html; charset=utf-8"})
         self.assertEqual(row["document_sha256"], c.sha256(body))
         self.assertEqual(len(self.archive.requests), 2)
 
@@ -85,7 +90,7 @@ class OneSource(unittest.TestCase):
         old = {"20130101000000": page("<p>older</p>")}
         for bad in (page("", 302), page("<script>x</script>"), page(b"\xd0\xcf", kind="application/msword")):
             self.assertEqual(self.one({**old, "20140101000000": bad})[1]["text"], "older")
-        outcome, row, _ = self.one({**old, "20140101000000": page("", 599)})
+        outcome, row, *_ = self.one({**old, "20140101000000": page("", 599)})
         self.assertEqual((outcome, row), (O.UNREACHABLE, None))
 
     def test_every_loss_has_a_reason(self):
@@ -94,19 +99,40 @@ class OneSource(unittest.TestCase):
                                 (c.Response(200, {}, b"<html>busy"), O.UNREACHABLE),
                                 (c.Response(400, {}, b""), O.UNREACHABLE), (None, O.UNREACHABLE),
                                 ({"20140101000000": page("", 404)}, O.NOT_SERVED),
+                                ({"20140101000000": page("", 401)}, O.BLOCKED),
+                                ({"20140101000000": page("", 451)}, O.BLOCKED), (c.Response(451, {}, b""), O.BLOCKED),
                                 ({"20140101000000": page("  ")}, O.NO_TEXT),
                                 ({"20140101000000": page(b"PK", kind="application/zip")}, O.UNSUPPORTED)):
             self.assertEqual(self.one(pages)[0], expected)
 
     def test_already_archived_citation_uses_the_page_inside(self):
         item = wanted(1, "https://web.archive.org/web/20140605000000/https://example.org/a")
-        outcome, row, _ = self.one({"20140101000000": page("text")}, item)
+        outcome, row, *_ = self.one({"20140101000000": page("text")}, item)
         self.assertEqual((outcome, row["cited_url"]), (O.COLLECTED, item.url))
 
     def test_same_page_allows_only_differences_the_archive_ignores(self):
-        self.assertTrue(c.same_page("http://www.example.org:80/A%20b/?y=2&x=1", "https://example.org/a b?x=1&y=2"))
-        for other in ("http://example.org/b", "http://example.org/a?x=1", "http://other.org/a", "ftp://example.org/a"):
+        self.assertTrue(c.same_page("http://www.EXAMPLE.org:80/a%20b/%7ex/", "https://example.org/a b/~x"))
+        self.assertTrue(c.same_page("http://example.org/a%2fb?q=\u00a7", "http://example.org/a%2Fb?q=%C2%A7"))
+        for page, other in (("a", "b"), ("a", "A"), ("a", "a?x=1"), ("a?key=A", "a?key=a"), ("a%2Fb", "a/b"),
+                            ("a?x=1&y=2", "a?y=2&x=1"), ("a?q=1%262", "a?q=1&2"), ("a%3Fb", "a?b")):
+            self.assertFalse(c.same_page("http://example.org/" + page, "http://example.org/" + other), (page, other))
+        for other in ("http://other.org/a", "ftp://example.org/a"):
             self.assertFalse(c.same_page("http://example.org/a", other), other)
+
+    def test_replay_must_be_the_listed_capture(self):
+        listed = c.Capture("20140101120000", "http://example.org/1", "LISTED")
+        right, wrong = "Wed, 01 Jan 2014 12:00:00 GMT", "Fri, 01 Jan 2016 12:00:00 GMT"
+
+        def check(digest, when):
+            reply = c.Response(200, {"memento-datetime": when} if when is not None else {}, b"body")
+            return c.check_replay(c.Capture(listed.timestamp, listed.original, digest), reply)
+        body = base64.b32encode(hashlib.sha1(b"body").digest()).decode()
+        for digest, when in ((body, right), (body, None), ("LISTED", right)):
+            self.assertEqual(check(digest, when)["listed_digest"], digest)
+        for digest, when in (("LISTED", None), ("LISTED", wrong), (body, wrong), (body, "junk"), (body, "")):
+            with self.assertRaises(c.Unusable) as caught:
+                check(digest, when)
+            self.assertEqual(caught.exception.outcome, O.UNVERIFIED)
 
 
 class Extraction(unittest.TestCase):
@@ -174,6 +200,26 @@ class Network(unittest.TestCase):
         self.assertEqual(self.archive.get(self.url).body, b"ok")
         self.assertEqual(self.waits, [4, 90, 4, 60, 4])
         self.assertEqual({agent for _, agent in self.seen}, {"e1-source-collector/1"})
+
+    def test_long_waits_stop_the_run_instead_of_being_shortened(self):
+        later = datetime.now(timezone.utc) + timedelta(hours=2)
+        for value in ("7200", format_datetime(later, usegmt=True)):
+            self.seen.clear()
+            self.replies.append((429, {"Retry-After": value}, b""))
+            with self.assertRaises(c.Paused) as caught:
+                self.archive.get(self.url)
+            self.assertLess(abs(caught.exception.until - later), timedelta(seconds=30))
+            self.assertEqual(len(self.seen), 1)
+
+    def test_short_dates_are_waited_for_even_after_the_last_try(self):
+        soon = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=300), usegmt=True)
+        self.replies += [(503, {"Retry-After": soon}, b"")] * 4
+        with self.assertRaises(c.Unusable):
+            self.archive.get(self.url)
+        self.assertTrue(all(280 < wait <= 300 for wait in self.waits[1::2]), self.waits)
+        self.assertEqual(len(self.waits), 8)
+        for ignored in (None, "", "soon", "-5", "Wed, 01 Jan 2014 12:00:00 GMT"):
+            self.assertEqual(c.requested_wait(ignored), 0)
 
     def test_gives_up_after_the_last_retry(self):
         self.replies += [(500, {}, b"")] * 4
@@ -265,6 +311,87 @@ class Folder(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Another collector"):
                 self.collect()
 
+    def test_pause_is_remembered_by_the_next_run(self):
+        until = datetime.now(timezone.utc) + timedelta(hours=1)
+        with mock.patch.object(FakeArchive, "get", side_effect=c.Paused(until)), self.assertRaises(c.Paused):
+            self.collect()
+        with self.assertRaises(c.Paused):
+            self.collect()
+        self.assertEqual(self.archive.requests, [])
+        (self.out / "collection/paused_until").write_text((until - timedelta(hours=2)).isoformat())
+        self.assertEqual(self.collect()["outcomes"]["collected"], 3)
+
+    def test_refusals_across_sites_stop_the_run_and_stay_open(self):
+        for hosts, stops in ((["a", "b", "c", "d", "e", "f"], True), (["a"] * 6, False)):
+            self.items = [wanted(n, f"http://{host}.org/{n}") for n, host in enumerate(hosts)]
+            self.pages = {i.page: c.Response(403, {}, b"") for i in self.items}
+            self.out = self.out.with_name(f"stops-{stops}")
+            if stops:
+                with self.assertRaisesRegex(ValueError, "refusing requests"):
+                    self.collect()
+                self.assertEqual(len(self.archive.requests), 5)
+                self.pages = {i.page: {"20140101000000": page("text")} for i in self.items}
+                self.assertEqual(self.collect()["outcomes"], {"collected": 6})
+            else:
+                self.assertEqual(self.collect()["outcomes"], {"blocked_by_archive": 6})
+
+    def test_moved_linked_or_opened_folder_is_refused_before_any_request(self):
+        self.collect(limit=1)
+        checkout = self.out.parent / "checkout"
+        (checkout / ".git").mkdir(parents=True)
+        (checkout / ".git/HEAD").write_text("ref: refs/heads/main")
+        shutil.copytree(self.out, checkout / "sources")
+        link = self.out.parent / "link"
+        link.symlink_to(self.out)
+        original = self.out
+
+        def refused(folder, message):
+            self.out = folder
+            for command in (self.collect, lambda: c.finish(folder, "A")):
+                with self.assertRaisesRegex(ValueError, message):
+                    command()
+                self.assertEqual(self.archive.requests, [])
+        self.archive = FakeArchive({})
+        refused(checkout / "sources", "outside a Git repository")
+        refused(link, "not links")
+        for path in (original, original / "documents", original / "collection/attempts.jsonl"):
+            mode = stat.S_IMODE(path.stat().st_mode)
+            path.chmod(mode | 0o040)
+            refused(original, "closed to other users")
+            path.chmod(mode)
+        planted = original / "documents/planted"
+        planted.symlink_to(checkout)
+        refused(original, "not links")
+        planted.unlink()
+        with mock.patch.dict(os.environ, {"GIT_DIR": "/x"}):
+            refused(original, "Git environment")
+        self.out = original
+        self.assertEqual(self.collect()["outcomes"]["collected"], 3)
+
+    def test_finish_keeps_the_lock_until_the_result_is_final(self):
+        self.collect()
+        attempts, replace = [], Path.replace
+
+        def interleave(path, target):
+            for other in (self.collect, lambda: c.finish(self.out, "A")):
+                with self.assertRaisesRegex(ValueError, "Another collector"):
+                    other()
+                attempts.append(path.name)
+            return replace(path, target)
+        with mock.patch.object(Path, "replace", interleave):
+            c.finish(self.out, "A")
+        self.assertEqual(attempts, ["sources.partial"] * 2)
+        with self.assertRaisesRegex(ValueError, "already finished"):
+            self.collect()
+
+    def test_invalid_record_is_refused_before_the_list_is_final(self):
+        self.collect()
+        journal = self.out / "collection/attempts.jsonl"
+        journal.write_bytes(journal.read_bytes().replace(b'"text":"text C0"', b'"text":"other"'))
+        with self.assertRaisesRegex(ValueError, "Text digest"):
+            c.finish(self.out, "A")
+        self.assertFalse((self.out / "sources.jsonl").exists())
+
     def test_changed_document_is_noticed_at_the_end(self):
         self.collect()
         next((self.out / "documents").iterdir()).write_bytes(b"changed")
@@ -279,7 +406,7 @@ class RealWorklist(unittest.TestCase):
         self.assertEqual((len(items), len({i.id for i in items})), (743, 743))
         for item in items:
             archive = FakeArchive({item.page: {"20000101000000": page("text")}})
-            outcome, row, _ = c.collect_one(item, archive, "A")
+            outcome, row, *_ = c.collect_one(item, archive, "A")
             self.assertEqual(outcome, O.COLLECTED, item.url)
             self.assertEqual(e.url_key(row["retrieved_url"]), e.url_key(item.url))
 
