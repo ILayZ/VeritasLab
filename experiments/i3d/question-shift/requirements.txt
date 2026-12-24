@@ -1,0 +1,7 @@
+# Historical #54 profile; separate from the common #53/#62 experiment extra.
+# Run on Python 3.12.16; these are the observed direct numerical dependencies.
+numpy==2.5.5
+pandas==2.2.3
+scikit-learn==1.8.0
+scipy==1.17.0
+catboost==1.2.8

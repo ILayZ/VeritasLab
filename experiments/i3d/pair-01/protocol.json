@@ -1,0 +1,20 @@
+{
+  "scope": "Exploratory paired controlled-task condition ranking; #53/#54 held test exposed; not factual verification, intent inference, or fresh raw-media benchmark",
+  "parent_source_commit": "0165d30c0e0d776ed21680f95677572be798658e",
+  "question_shift_commit": "4f350043f98813d21c434cc8e8c8611245730eec",
+  "source_full_sha256": "8fd26c9b478b8a56e1b0478d26331b3a29e51cd9480492c778a1ca3f5deca529",
+  "source_archive_sha256": "94e44c79e851de920fc5c379e763af8fa23df877bf854387906caf5f6f8af547",
+  "evidence_archive_sha256": "dc8aec0aea3e979903858cb5094055e4c7cfab408be40cfda513cd6cc46f89e3",
+  "blind_sha256": {"fit":"248936b195d9106f8f82213204a569facad72bb3ff487ada266e63d776b2fac7","cal":"bb5419cbf821b0fcd033c56d4d27d7f099e8e07cf1289263bdda8a2d3b8b2c86","test":"62bce484e7309be58b4b342a6e629f6be1981ad60624e80d8d5266d8fd89e41c"},
+  "test_key_sha256": "ed06df8dd267e3762995ae25ce93adc45c3989af25a73913b7cd07b140aed960",
+  "q54_predictions_sha256":"58bb09c5801d3d4bf7bda39289fb01dfb46e8b493f061a2473255410fd63c13a",
+  "seed":52,
+  "pair_id": "SHA256(pair-01-v1|opaque-speaker|question); sorted opaque case IDs randomly reversed if SHA256(pair-01-order|seed|pair-id) low bit is one; label-independent",
+  "endpoint": "1 iff A is author assigned condition 1, 0 otherwise. Complete iff same speaker/question, exactly one eligible row per condition. Inherited #54 fold common-support reference gate: each eligible row has >=2 same-speaker eligible reference rows from questions excluding own and outer held question",
+  "folds":[1,2,3,4],
+  "arms":["restricted_text","restricted_voice","restricted_fusion","length_duration_only","shuffled_fusion","random_coin","neutral"],
+  "fit": "LogisticRegression C=1, solver lbfgs, max_iter=5000, fit_intercept=false, random_state=52. Train mirrored signed differences and opposite labels (one evaluated pair), StandardScaler(with_mean=False) fitted only on mirrored training rows. Calibrate on mirrored calibration logits separately with same no-intercept logistic, slope clipped to nonnegative (negative -> probability .5). No selection or flipping after scores.",
+  "shuffle": "Deterministically permute fit and cal labels separately within held-in question, random generator seed 52+100*held + 1 (fit) or 2 (cal), mirrors constructed after permutation",
+  "random": "SHA256(pair-01-random|52|pair-id) low bit, probability 0 or 1. Neutral 0.5.",
+  "scoring": "Strict p>0.5 selects A; p<0.5 selects B; abs(p-0.5)<=1e-12 tie and half credit. Accuracy and Brier conditional on valid complete pairs; coverage denominator all planned pairs, report ties separately. All four questions equal weight macro. Resample same participant clusters jointly across 4 held questions for 1000 bootstrap draws seed52; paired macro accuracy delta against neutral and corresponding #54 logistic rank. #54 score comparison: pA vs pB via odds ratio sigmoid(logit(pA)-logit(pB)), epsilon 1e-6 for Brier only; ties use raw score equality tolerance 1e-12. Preserve all model ranks, do not invert."
+}
