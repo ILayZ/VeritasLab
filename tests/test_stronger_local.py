@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -36,6 +38,17 @@ class StrongerLocal(unittest.TestCase):
             d.stage(P/'plan',out)
             self.assertEqual({str(x.relative_to(out)) for x in out.rglob('*') if x.is_file()},
                              set(d.CODE_FILES)|{'plan/'+n for n in d.PLAN_FILES})
+
+    def test_frozen_real_results_replay(self):
+        actual=d.verify_results(P/'plan',P/'results')
+        self.assertEqual(len(actual),20)
+        self.assertTrue(all(r['status']=='valid' and r['p_true']==.5 for r in actual.values()))
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'score.json'
+            subprocess.run([sys.executable,str(P/'score.py'),'--plan',str(P/'plan'),
+                            '--result',str(P/'results'),'--output',str(out)],
+                           check=True,cwd=ROOT)
+            self.assertEqual(out.read_bytes(),(P/'results/score.json').read_bytes())
 
     def test_stub_journal_all_cases_and_corruption(self):
         calls=[]
