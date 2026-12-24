@@ -4,15 +4,35 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
+import stat
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1] / "experiments/i3d/q4-audit"
 SPEC = importlib.util.spec_from_file_location("q4_audit", ROOT / "analysis.py")
 audit = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(audit)
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+
+
+def synthetic_attrition(missing_by_question):
+    """Invented pooled fit counts with full planned support for projection tests."""
+    planned = sum(counts[0] for counts in audit.SPLITS.values())
+    rows = []
+    for q, (positive_only, negative_only, both) in zip(audit.QUESTIONS, missing_by_question):
+        complete = planned - positive_only - negative_only - both
+        rows.append({"split": "fit", "question": q, "side": "all",
+                     "planned_pairs": planned, "complete": complete,
+                     "positive_only_missing": positive_only, "negative_only_missing": negative_only,
+                     "both_missing": both, "positive_eligible_rows": complete + negative_only,
+                     "negative_eligible_rows": complete + positive_only,
+                     "paired_missingness_difference_positive_minus_negative":
+                         (positive_only - negative_only) / planned,
+                     "private": "SYNTHETIC_PRIVATE_CANARY"})
+    return rows
 
 
 class Q4AuditTests(unittest.TestCase):
@@ -79,6 +99,61 @@ class Q4AuditTests(unittest.TestCase):
             marker.write_text("gitdir: /synthetic/worktree-metadata\n")
             with self.assertRaisesRegex(ValueError, "outside any Git working tree"):
                 audit.private_destination(base / "nested/detailed")
+
+    def test_private_destination_refuses_git_environment_overrides(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            metadata, work = base / "metadata", base / "work"
+            metadata.mkdir()
+            work.mkdir()
+            self.assertFalse((work / ".git").exists())
+            with patch.dict(os.environ, {"GIT_DIR": str(metadata), "GIT_WORK_TREE": str(work)}):
+                with self.assertRaisesRegex(ValueError, "environment overrides"):
+                    audit.private_destination(work / "detailed")
+            for name in ("GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_CONFIG_COUNT",
+                         "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_GLOBAL"):
+                with self.subTest(name=name), patch.dict(os.environ, {name: "synthetic"}):
+                    with self.assertRaisesRegex(ValueError, "environment overrides"):
+                        audit.private_destination(base / "detailed")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX ownership permissions")
+    def test_exclusive_owner_only_output_writers(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            old_umask = os.umask(0o022)
+            try:
+                audit.write_json(base / "private.json", {"synthetic": True})
+                audit.write_csv(base / "private.csv", [{"synthetic": 1}])
+            finally:
+                os.umask(old_umask)
+            for name in ("private.json", "private.csv"):
+                self.assertEqual(stat.S_IMODE((base / name).stat().st_mode), 0o600)
+            with self.assertRaises(FileExistsError):
+                audit.write_json(base / "private.json", {"synthetic": False})
+            self.assertEqual(json.loads((base / "private.json").read_text()), {"synthetic": True})
+
+    def test_fit_attrition_requires_condition_and_question_difference(self):
+        asymmetric = synthetic_attrition([(7, 2, 1), (2, 6, 1), (3, 3, 0), (0, 0, 2)])
+        audit.verify_fit_attrition(asymmetric)
+        for contrast_missingness in (
+            [(0, 0, 0)] * 4,                           # no missingness
+            [(2, 2, 0), (1, 1, 1), (0, 0, 4), (0, 0, 0)], # equal condition rates
+            [(7, 2, 1)] * 4,                           # same signed difference across questions
+        ):
+            with self.subTest(pattern=contrast_missingness):
+                with self.assertRaisesRegex(ValueError, "asymmetry varying by question"):
+                    audit.verify_fit_attrition(synthetic_attrition(contrast_missingness))
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            audit.verify_fit_attrition(None)
+        with self.assertRaisesRegex(ValueError, "Incomplete or duplicate"):
+            audit.verify_fit_attrition(asymmetric[:-1] + [asymmetric[0]])
+        with self.assertRaisesRegex(ValueError, "partition"):
+            audit.verify_fit_attrition([dict(asymmetric[0], complete=0), *asymmetric[1:]])
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            audit.verify_fit_attrition([dict(asymmetric[0], positive_eligible_rows=0), *asymmetric[1:]])
+        with self.assertRaisesRegex(ValueError, "missingness difference"):
+            audit.verify_fit_attrition([dict(asymmetric[0], paired_missingness_difference_positive_minus_negative=0),
+                                       *asymmetric[1:]])
 
     @unittest.skipUnless(HAS_NUMPY, "Local numerical audit requires NumPy")
     def test_weighted_paired_statistics_and_constant_dz(self):
@@ -157,6 +232,7 @@ class Q4AuditTests(unittest.TestCase):
             "length_forecast_replay":{"4":{"wins":2,"losses":40,"ties":0,"eligible":42,"planned":66,
                 "calibration_slope":.7,"negative_slope_neutral":False,"by_side":marker}},
             "new_model_fits":0,"strict_raw_media_eligible":0,
+            "attrition": synthetic_attrition([(7, 2, 1), (2, 6, 1), (3, 3, 0), (0, 0, 2)]),
         }
         sides = [{"side": side, "question": q, "feature": feature, "split": "all_partitions",
                   "support": "all_source", "median_delta": -10 if q == 1 else 10, "private": marker}
@@ -167,6 +243,15 @@ class Q4AuditTests(unittest.TestCase):
         self.assertEqual(got, expected)
         self.assertNotIn(marker, json.dumps(got))
         self.assertNotIn("123.456", json.dumps(got))
+        self.assertEqual((json.dumps(got, sort_keys=True, indent=2) + "\n").encode(),
+                         (ROOT / "aggregate/report.aggregate.json").read_bytes())
+        attrition_rows = synthetic.pop("attrition")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            audit.project_public(synthetic, sides, digest)
+        synthetic["attrition"] = synthetic_attrition([(0, 0, 0)] * 4)
+        with self.assertRaisesRegex(ValueError, "asymmetry varying by question"):
+            audit.project_public(synthetic, sides, digest)
+        synthetic["attrition"] = attrition_rows
         synthetic["effect_summary"]["fit_eligible"]["q4_sign_reversal"] = True
         with self.assertRaisesRegex(ValueError, "Invalid public feature-family count"):
             audit.project_public(synthetic, sides, digest)

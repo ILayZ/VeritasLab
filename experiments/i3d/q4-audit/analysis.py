@@ -4,10 +4,12 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import csv
+from fractions import Fraction
 import hashlib
 import hmac
 import json
 import math
+import os
 from pathlib import Path
 import platform
 import unicodedata
@@ -71,8 +73,14 @@ def read_json(path, expected=None):
         need(sha(raw) == expected, "Pinned input hash mismatch: " + path.name)
     return json.loads(raw)
 
+def owner_only_text(path, *, newline=None):
+    """Create exclusive output; never depend on the caller's umask for privacy."""
+    return os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
+                     "w", encoding="utf-8", newline=newline)
+
+
 def write_json(path, value):
-    with path.open("x", encoding="utf-8") as f:
+    with owner_only_text(path) as f:
         json.dump(value, f, sort_keys=True, indent=2, allow_nan=False)
         f.write("\n")
 
@@ -430,7 +438,7 @@ def write_csv(path, rows):
             else: out[k] = scalar(v)
         return out
     records = [flatten(r) for r in rows]
-    with path.open("x", encoding="utf-8", newline="") as f:
+    with owner_only_text(path, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(records[0]), lineterminator="\n")
         writer.writeheader(); writer.writerows(records)
 
@@ -566,14 +574,63 @@ def git_worktree_marker(directory):
         return True
 
 
+GIT_WORKTREE_ENV = frozenset({
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+    "GIT_CONFIG", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM",
+    "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS",
+})
+
+
 def private_destination(path):
-    """Refuse any resolved destination inside this repository or another Git tree."""
+    """Refuse Git worktree overrides and resolved paths inside a marked checkout."""
+    need(not any(value and (name in GIT_WORKTREE_ENV or
+                           name.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")))
+                 for name, value in os.environ.items()),
+         "Detailed audit must run without Git worktree/configuration environment overrides")
     target = path.resolve()
     repo = ROOT.parents[2].resolve()
     need(not target.is_relative_to(repo), "Detailed audit must be written outside the repository")
     need(not any(git_worktree_marker(p) for p in (target, *target.parents)),
          "Detailed audit must be written outside any Git working tree")
     return target
+
+
+def verify_fit_attrition(rows):
+    """Verify descriptive condition asymmetry and variation by question privately.
+
+    This is not a significance test, nor an inference that missingness causes
+    the feature effects. Pooled primary-fit cells are used solely to validate
+    the qualitative statement; no counts or rates are returned or emitted.
+    """
+    need(isinstance(rows, list) and all(isinstance(row, dict) for row in rows),
+         "Missing or malformed private attrition inventory")
+    fit = [row for row in rows if row.get("split") == "fit" and row.get("side") == "all"]
+    need(len(fit) == len(QUESTIONS) and
+         all(type(row.get("question")) is int for row in fit) and
+         {row["question"] for row in fit} == set(QUESTIONS),
+         "Incomplete or duplicate pooled primary-fit attrition cells")
+    planned = sum(counts[0] for counts in SPLITS.values())
+    fields = ("complete", "positive_only_missing", "negative_only_missing", "both_missing")
+    differences = []
+    for row in fit:
+        counts = [row.get(k) for k in fields]
+        need(type(row.get("planned_pairs")) is int and row["planned_pairs"] == planned and
+             all(type(n) is int and n >= 0 for n in counts) and sum(counts) == planned,
+             "Inconsistent private primary-fit attrition partition")
+        complete, positive_only, negative_only, both = counts
+        expected_positive, expected_negative = complete + negative_only, complete + positive_only
+        need(type(row.get("positive_eligible_rows")) is int and
+             row["positive_eligible_rows"] == expected_positive and
+             type(row.get("negative_eligible_rows")) is int and
+             row["negative_eligible_rows"] == expected_negative,
+             "Inconsistent private condition eligibility counts")
+        diff = Fraction(positive_only - negative_only, planned)
+        recorded = row.get("paired_missingness_difference_positive_minus_negative")
+        need(type(recorded) in (int, float) and recorded == float(diff),
+             "Inconsistent private missingness difference")
+        differences.append(diff)
+    need(any(differences) and len(set(differences)) > 1,
+         "Primary-fit condition missingness asymmetry varying by question not verified")
 
 
 def project_public(report, side_rows, erratum_sha256):
@@ -612,6 +669,7 @@ def project_public(report, side_rows, erratum_sha256):
     need(len(subset) == 8 and all(subset[side, 1, f]["median_delta"] < 0 <
          subset[side, 4, f]["median_delta"] for side in SPLITS for f in ("word_count_id", "audio_duration")),
          "Expected source-level reversal not verified")
+    verify_fit_attrition(report.get("attrition"))
     primary_selection = primary["selection_descriptive_comparison"]
     need(any(v["non_nuisance_sign_class_changes_vs_all"] > 0 for v in primary_selection.values()),
          "Expected selection contrast not verified")
