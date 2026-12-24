@@ -23,7 +23,7 @@ Labels are **inherited editorial verdicts**, not new independent adjudications. 
 
 ## Neutral and shortcut baseline
 
-The v2 pilot negation heuristic got 7/10 correct. On v3 it is 103/200 (51.5%) and 20/40 (50%) on the test partition. The expanded explicit-negation rule gets exactly 100/200 and 20/40, by construction. Constant 0.5 has Brier 0.25, explicit negation has 0.50, legacy negation Brier 0.485 on all cases and 0.50 on test. No LLM inference has been run on this corpus. This accomplishes the targeted polarity balancing, not statistically independent real-world validation.
+The v2 pilot negation heuristic got 7/10 correct. On v3 it is 103/200 (51.5%) and 20/40 (50%) on the test partition. The expanded explicit-negation rule gets exactly 100/200 and 20/40, by construction. Constant 0.5 has Brier 0.25, explicit negation has 0.50, legacy negation Brier 0.485 on all cases and 0.50 on test. This corpus report contains no LLM inference scores. The separate [development-only experiment in PR #21](https://github.com/ILayZ/VeritasLab/pull/21) used a 20-case subset; validation and test were not run. This accomplishes the targeted polarity balancing, not statistically independent real-world validation.
 
 ## Reproducible use
 
