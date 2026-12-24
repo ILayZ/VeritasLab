@@ -42,6 +42,43 @@ class QuestionPanelTest(unittest.TestCase):
         self.assertEqual(aggregate(d,DIGEST)['evidence_reviewed_claim_groups'],1)
         d=fixture();d['claims'][0]['alignment_reviews'][1]['reviewer_id']='a1'
         with self.assertRaises(ValueError): aggregate(d,DIGEST)
+    def test_reviewed_undetermined_is_counted_but_not_eligible(self):
+        d = fixture()
+        claim = d['claims'][0]
+        claim['label'] = 'undetermined'
+        claim['evidence_reviews'] = [
+            {'reviewer_id': 'r1', 'decision': 'undetermined'},
+            {'reviewer_id': 'r2', 'decision': 'undetermined'},
+        ]
+        report = aggregate(d, DIGEST)
+        self.assertEqual(report['evidence_reviewed_claim_groups'], 2)
+        self.assertEqual(report['candidate_label_counts']['undetermined'], 1)
+        self.assertEqual(report['strict_eligible_claim_groups'], 0)
+        reasons = report['attrition_reasons_claim_groups_nonexclusive']
+        self.assertEqual(reasons['statement_label_undetermined'], 1)
+        self.assertNotIn('statement_evidence_not_agreed', reasons)
+        claim['evidence_reviews'][1]['decision'] = 'uncertain'
+        report = aggregate(d, DIGEST)
+        self.assertEqual(report['evidence_reviewed_claim_groups'], 1)
+        self.assertEqual(report['attrition_reasons_claim_groups_nonexclusive']['statement_evidence_not_agreed'], 1)
+        self.assertEqual(report['attrition_reasons_claim_groups_nonexclusive']['statement_label_undetermined'], 1)
+
+    def test_context_requires_own_clip_digest(self):
+        d = fixture()
+        d['contexts'][1]['clip_sha256'] = d['contexts'][0]['clip_sha256']
+        with self.assertRaisesRegex(ValueError, 'duplicate media digest'):
+            aggregate(d, DIGEST)
+
+    def test_frozen_minimum_cannot_be_lowered(self):
+        d = fixture()
+        d['minimum_unseen_speakers'] = 49
+        with self.assertRaisesRegex(ValueError, 'invalid minimum'):
+            aggregate(d, DIGEST)
+        d['minimum_unseen_speakers'] = 60
+        report = aggregate(d, DIGEST)
+        self.assertEqual(report['minimum_unseen_speakers'], 60)
+        self.assertEqual(report['remaining_unseen_speakers'], 59)
+
     def test_mismatch_and_caliper_and_unknown(self):
         for field,val in [('topic','employment'),('polarity','negative'),('question_form','unknown'),('stakes','public_accountability')]:
             d=fixture();d['claims'][1]['strata'][field]=val

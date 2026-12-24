@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 
 SCHEMA = 'veritaslab.question-panel.v1'
+# Frozen #52 protocol floor, not a caller-selectable downgrade.
+MINIMUM_UNSEEN_SPEAKERS_V1 = 50
 LABELS = {'supported', 'contradicted', 'undetermined'}
 STRATA = {
     'question_form': {'open', 'closed', 'mixed', 'unknown'},
@@ -72,7 +74,7 @@ def validate(data: dict) -> tuple[dict, dict, dict]:
     require(isinstance(data, dict) and data.get('schema') == SCHEMA, 'wrong schema')
     require(data.get('endpoint') == 'factual_support', 'incompatible endpoint')
     require(data.get('model_predictions_seen') is False, 'matching must precede model outcomes')
-    require(type(data.get('minimum_unseen_speakers')) is int and data['minimum_unseen_speakers'] >= 50, 'invalid minimum')
+    require(type(data.get('minimum_unseen_speakers')) is int and data['minimum_unseen_speakers'] >= MINIMUM_UNSEEN_SPEAKERS_V1, 'invalid minimum')
     sources = indexed(data.get('sources'), 'source')
     contexts = indexed(data.get('contexts'), 'context')
     claims = indexed(data.get('claims'), 'claim')
@@ -83,6 +85,8 @@ def validate(data: dict) -> tuple[dict, dict, dict]:
         require(s.get('source_hash_scope') in {'full_recording', 'acquired_segments'}, 'missing source hash scope')
         require(ms(s.get('source_clock_start_ms')) and ms(s.get('source_clock_end_ms'))
                 and s['source_clock_start_ms'] < s['source_clock_end_ms'], 'invalid source clock')
+    # V1 requires one dedicated clip per complete question context.
+    # Its local clock starts at the context's source_start_ms.
     media_hashes = set()
     for c in contexts.values():
         require(c.get('source_id') in sources, 'unknown context source')
@@ -130,7 +134,8 @@ def blockers(s: dict, c: dict, r: dict) -> set[str]:
     reasons = set()
     checks = {
         'rights_not_verified': s['authorized'],
-        'statement_evidence_not_agreed': r['label'] != 'undetermined' and len(reviewer_ids(r['evidence_reviews'], r['label'])) >= 2,
+        'statement_evidence_not_agreed': len(reviewer_ids(r['evidence_reviews'], r['label'])) >= 2,
+        'statement_label_undetermined': r['label'] != 'undetermined',
         'complete_exchange_not_independently_reviewed': c['complete_exchange_reviewed'],
         'audiovisual_alignment_not_independently_reviewed': len(reviewer_ids(r['alignment_reviews'], 'approved')) >= 2,
         'exact_target_clock_not_reviewed': r['precise_target_clock_reviewed'],
