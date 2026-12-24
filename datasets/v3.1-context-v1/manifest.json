@@ -1,0 +1,17 @@
+{
+  "base_files_sha256": {
+    "blind/en.jsonl": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5",
+    "split.jsonl": "c3bd711511e2e1e4b0670237bda0d284683b42232e89f60b131b8d7a0fa12dcf"
+  },
+  "base_version": "v3.1",
+  "prompt_sha256": {
+    "claim-only": "c700f527f71b1c2322fdd39b76d8bf3155c70190e5c5502cfcffb346193acb38",
+    "context": "b0659bc948c1639c0123297384225be42f39e8859576d299ba9258060d2a2285"
+  },
+  "scope": "development",
+  "supplement_files_sha256": {
+    "blind/context.jsonl": "7d069a09cde27e6ff49fe8af323aecd6846844087d804bf983e995d3b6d2f972",
+    "review.jsonl": "bf4a8c31d44790eafcf47e4cf2b1a46f1f99dc3ba35c6542149794aea0933106"
+  },
+  "version": "v3.1-context-v1"
+}
