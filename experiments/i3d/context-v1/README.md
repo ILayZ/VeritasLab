@@ -62,15 +62,29 @@ not measured or recovered I3D characteristics, and are not binding choices
 for future real prompts.
 
 Use the exact frozen #55 pair manifest and original common reference support
-for all three arms. #55 plan uses 100 fit / 30 calibration / 66 test speakers
-and four outer held-question folds. The pair payload has separate opaque
+for all three arms. #55 has since been executed in [PR #62](https://github.com/ILayZ/VeritasLab/pull/62),
+which is still a draft, not merged into develop. Its private manifest was
+frozen over 784 planned pairs; the published receipt is SHA-256
+`da5bba24fe3f847da09737f56aa0deae0d5db87ab3aa4b58e7005f8a3b76b651`.
+Manifest rows are intentionally absent from GitHub. Verify the actual private
+file against that receipt before use. #55 uses 100 fit / 30 calibration /
+66 test speakers and four outer held-question folds. The pair payload has separate opaque
 `id`, `speaker`, `question` (1–4), signed A−B `features` or null and
 `shared_held_questions`; labels only in fit/cal, separate private test key.
 For each held question h, train/calibrate only on q != h with h in
 `shared_held_questions` and test only on q == h, using the exact frozen
 manifest, eligibility, weights and preprocessing specified by #55 (not this
 synthetic demonstration). Unsupported cases must remain unsupported in all
-arms. Reuse #55's model specification, hyperparameters, iterations,
+arms. The synthetic row transform below checks only the shape of
+`shared_held_questions`: it is carried metadata, not a model feature, a
+claim that a row qualifies for a specific fold, or an authorization to
+include that row in a fit or score. Empty support is legitimate when no
+outer fold has sufficient reference rows, and own-question membership is
+not required for fit/calibration rows (which use only held questions distinct
+from their own). A future real runner must verify these support lists against
+the frozen reference inventory and select rows by partition and held-question
+fold **before** fitting or scoring; this fixture does not implement that
+selection or certification. Reuse #55's model specification, hyperparameters, iterations,
 calibration, thresholds and score definitions; do not tune against Q4 or
 introduce extra information into unconditioned control.
 
@@ -103,7 +117,10 @@ A real runner is intentionally absent until the verified prompt registry and
 exact #55 freeze have been reviewed. The synthetic fixture accepts only
 synthetic-prefixed pair and speaker IDs, exact outcome-free row shape and a
 synthetic source marker. The freeze checksum binds the supplied fixture plan
-digest, descriptors, feature order, arms and shuffle. The caller must verify
+digest, descriptors, feature order, arms and shuffle. In the committed demo,
+`fixture_manifest_sha256` is self-derived from the single invented row in
+`demo()`, not independently anchored to an external committed manifest; the
+CLI replay and comparison below check its reproducibility. The caller must verify
 its own actual manifest checksum; this helper does not certify external
 provenance or train a model.
 

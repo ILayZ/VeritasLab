@@ -60,6 +60,19 @@ class SyntheticContextTests(unittest.TestCase):
         row = {**self.row, "features": None}
         self.assertEqual(ctx.features_for_arms(self.frozen,row), {arm: None for arm in ctx.ARMS})
 
+    def test_fold_support_is_metadata_not_predictor_or_authorization(self):
+        baseline = ctx.features_for_arms(self.frozen, self.row)
+        for folds in ([], [2, 4], [1]):
+            with self.subTest(folds=folds):
+                self.assertEqual(ctx.features_for_arms(
+                    self.frozen, {**self.row, "shared_held_questions": folds}), baseline)
+                self.assertEqual(ctx.features_for_arms(
+                    self.frozen, {**self.row, "shared_held_questions": folds, "features": None}),
+                    {arm: None for arm in ctx.ARMS})
+        for folds in ([0], [5], [True], [1, 1], "1"):
+            with self.subTest(folds=folds), self.assertRaises(ValueError):
+                ctx.features_for_arms(self.frozen, {**self.row, "shared_held_questions": folds})
+
     def test_reject_outcome_and_real_ids(self):
         for row in ({**self.row,"label":1}, {**self.row,"id":"a"*64},
                     {**self.row,"speaker":"person1"}, {**self.row,"question":True},

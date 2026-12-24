@@ -114,6 +114,11 @@ def features_for_arms(context: SyntheticContext, row: Mapping):
     Row envelope follows the #55 field names for ID/partition-independent
     payloads, with explicit synthetic-prefixed IDs. No outcomes are accepted.
     Null features mean unsupported: all arms abstain with no imputation.
+    Fold support is carried metadata only: without the split/reference
+    inventory and target fold this transform cannot authorize a row for
+    fit/calibration/evaluation. A real runner must verify and apply that
+    support before using any transformed row. Empty lists and lists without
+    the row's own question are legitimate metadata.
     """
     require(type(context) is SyntheticContext, "expected frozen synthetic context")
     require(type(row) is dict and set(row) == {
