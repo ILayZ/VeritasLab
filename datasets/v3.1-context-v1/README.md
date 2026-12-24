@@ -72,7 +72,10 @@ supplement does not purport to license third-party transcripts.
 The manifest binds the historical v3.1 blind data and split hashes, the
 supplement's review and blind hashes, and both prompts. The full validator also
 checks historical report and evidence hashes, development-only inclusion,
-status/role/IDs, review coverage, excerpt caps, and no fabricated media times.
+status/role/IDs, review coverage, the frozen review date, excerpt caps, and no
+fabricated media times. The expected review date is centralized in `REVIEW_DATE`
+in the validator; a later review pass requires an explicit versioned correction.
+Blind preparation rejects HTTP(S) source URLs in every context text field.
 Preparation reads only base blind/splits, context manifest/blind, and prompts,
 not the review metadata or key. Use matched IDs between both arms:
 

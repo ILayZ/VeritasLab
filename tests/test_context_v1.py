@@ -54,6 +54,33 @@ class ContextV1(unittest.TestCase):
             (path/'manifest.json').write_text(c.canonical(c.manifest(path,c.LATEST_DATA)))
             with self.assertRaises(ValueError):list(c.prepare(path))
 
+    def test_blind_context_rejects_urls_in_every_text_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'context';shutil.copytree(c.DATA,path)
+            blind=path/'blind/context.jsonl';original=blind.read_text()
+            for field in ('preceding_turn_excerpt','preceding_turn_summary','answer_excerpt','answer_turn_summary'):
+                for url in ('http://example.test','https://example.test','HTTPS://example.test'):
+                    with self.subTest(field=field,url=url):
+                        rows=[c.parse(line) for line in original.splitlines()]
+                        rows[0][field]=url
+                        blind.write_text(''.join(c.canonical(r)+'\n' for r in rows))
+                        (path/'manifest.json').write_text(c.canonical(c.manifest(path,c.LATEST_DATA)))
+                        with self.assertRaisesRegex(ValueError,'Unexpected source URL'):
+                            list(c.prepare(path))
+
+    def test_frozen_review_date_rejected_after_manifest_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'context';shutil.copytree(c.DATA,path)
+            review=path/'review.jsonl'
+            rows=[c.parse(line) for line in review.read_text().splitlines()]
+            row=next(r for r in rows if r['status']!='not_reviewed')
+            self.assertEqual(row['checked_on'],c.REVIEW_DATE)
+            row['checked_on']='2026-12-25'
+            review.write_text(''.join(c.canonical(r)+'\n' for r in rows))
+            (path/'manifest.json').write_text(c.canonical(c.manifest(path,c.LATEST_DATA)))
+            with self.assertRaisesRegex(ValueError,'Unexpected review date'):
+                c.validate(path)
+
     def test_rights_caps_reject_extra_verbatim(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'context';shutil.copytree(c.DATA,path)

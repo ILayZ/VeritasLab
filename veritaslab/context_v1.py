@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 from .dataset_v3 import LATEST_DATA, ROOT
 
 DATA=ROOT/'datasets/v3.1-context-v1'
+# Frozen review pass; change only for an explicitly versioned correction.
+REVIEW_DATE='2026-12-24'
 CLAIM_PROMPT=ROOT/'prompts/claim-only-v1.txt'
 CONTEXT_PROMPT=ROOT/'prompts/contextual-claim-v1.txt'
 BASE_HASHES={
@@ -114,7 +116,8 @@ def load_blind(data=DATA,base=LATEST_DATA):
         text=' '.join(r[f] or '' for f in ('preceding_turn_excerpt','answer_excerpt'))
         if len(text.split())>25:
             raise ValueError('Verbatim excerpt word cap exceeded')
-        if any('http://' in r[f] or 'https://' in r[f] for f in ('preceding_turn_summary','answer_excerpt','answer_turn_summary')):
+        if any('http://' in (r[f] or '').lower() or 'https://' in (r[f] or '').lower()
+               for f in ('preceding_turn_excerpt','preceding_turn_summary','answer_excerpt','answer_turn_summary')):
             raise ValueError('Unexpected source URL in blind context')
     for arm,path in (('claim-only',CLAIM_PROMPT),('context',CONTEXT_PROMPT)):
         checked(path,m['prompt_sha256'][arm])
@@ -141,7 +144,7 @@ def validate(data=DATA,base=LATEST_DATA):
         if status=='not_reviewed':
             if r['checked_on'] is not None or r['priority'] or any(r[f] is not None for f in ('source_url','source_locator','source_role','preceding_turn_kind','rights_scope')):
                 raise ValueError('Unreviewed case carries evidence')
-        elif r['checked_on']!='2026-12-24':
+        elif r['checked_on']!=REVIEW_DATE:
             raise ValueError('Unexpected review date')
         if status in PRIMARY:
             if (i not in contexts or r['source_role']!='original_publisher_transcript' or not valid_url(r['source_url'])
