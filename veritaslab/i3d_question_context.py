@@ -101,6 +101,11 @@ def freeze_synthetic_context(*, descriptors, feature_names, pair_manifest_sha256
         )
         vectors.append(vec)
     frozen = tuple(vectors)
+    # A permutation of question IDs is not necessarily a permutation of
+    # their descriptor values. Reject any ineffective edge before freezing;
+    # never choose a new shuffle or alter descriptors based on outcomes.
+    require(all(frozen[q - 1] != frozen[SHUFFLED[q - 1] - 1] for q in QUESTIONS),
+            "shuffled descriptor must differ from conditioned descriptor for every question")
     payload = {"schema": 1, "source": source, "questions": QUESTIONS,
                "descriptor_names": DESCRIPTOR_NAMES, "vectors": frozen,
                "feature_names": names, "pair_manifest_sha256": pair_manifest_sha256,

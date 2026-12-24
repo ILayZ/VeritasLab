@@ -112,8 +112,15 @@ comparison on identical predictions support, compute paired deltas and
 speaker-clustered intervals with #55 metrics and per-question exclusions.
 Unique descriptor combinations could still behave as implicit question
 identities; four prompts are too few to establish out-of-domain generalization.
-A descriptor shuffle can coincide under duplicate descriptor values and that
-limitation must be reported, not optimized away.
+A question-ID derangement alone is insufficient: duplicate descriptor values
+can make the shuffled context identical to the true context at specific
+questions. The synthetic freeze rejects any descriptor vector equal to its
+fixed shuffled counterpart, before accepting the fixture plan. Duplicate
+values at questions not paired by the fixed shuffle are allowed. A future real
+registry with an ineffective fixed shuffle must report that limitation and
+remain blocked under this design; do not retune the permutation or descriptors
+against outcomes. An all-zero answer difference still gives identical zero
+interactions in every arm by design, not an ineffective descriptor shuffle.
 
 A real runner is intentionally absent until the verified prompt registry and
 exact #55 freeze have been reviewed. The synthetic fixture accepts only

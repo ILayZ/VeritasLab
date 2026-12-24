@@ -56,6 +56,30 @@ class SyntheticContextTests(unittest.TestCase):
         changed[1]["recall_demand"] = 2
         self.assertNotEqual(self.frozen.freeze_sha256, self.freeze(descriptors=changed).freeze_sha256)
 
+    def test_shuffle_descriptor_derangement_for_every_question(self):
+        for q, shuffled_q in zip(ctx.QUESTIONS, ctx.SHUFFLED, strict=True):
+            with self.subTest(question=q, shuffled_question=shuffled_q):
+                self.assertNotEqual(self.frozen.descriptor_vectors[q - 1],
+                                    self.frozen.descriptor_vectors[shuffled_q - 1])
+                arms = ctx.features_for_arms(self.frozen, {**self.row, "question": q})
+                self.assertNotEqual(arms["conditioned"], arms["shuffled_context"])
+                collision = copy.deepcopy(self.desc)
+                collision[shuffled_q] = copy.deepcopy(collision[q])
+                with self.assertRaisesRegex(ValueError, "shuffled descriptor must differ"):
+                    self.freeze(descriptors=collision)
+
+    def test_duplicate_nonshuffled_descriptor_values_are_allowed(self):
+        # Q1 and Q3 are not adjacent in the fixed 1->2->3->4->1 shuffle.
+        # Distinctness across every possible descriptor pair is unnecessary;
+        # only the four planned condition/shuffle comparisons must differ.
+        descriptors = copy.deepcopy(self.desc)
+        descriptors[3] = copy.deepcopy(descriptors[1])
+        frozen = self.freeze(descriptors=descriptors)
+        self.assertEqual(frozen.descriptor_vectors[0], frozen.descriptor_vectors[2])
+        for q in ctx.QUESTIONS:
+            arms = ctx.features_for_arms(frozen, {**self.row, "question": q})
+            self.assertNotEqual(arms["conditioned"], arms["shuffled_context"])
+
     def test_exclusion_support_identical_all_arms(self):
         row = {**self.row, "features": None}
         self.assertEqual(ctx.features_for_arms(self.frozen,row), {arm: None for arm in ctx.ARMS})
