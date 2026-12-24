@@ -109,14 +109,14 @@
       "canonical_aggregate_report_sha256": "546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc",
       "draft_pr": 71,
       "draft_unmerged_at_checkpoint": true,
-      "git_tree": "b7a2443da46ec33c27c2e9f48f3941be58b6c4a3",
-      "head_commit": "2453def81f27902633e0505f9d7e804438c72a2a",
+      "git_tree": "a226fc497db486c1d1cbe118d1f39e2aabc083ed",
+      "head_commit": "dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97",
       "issue": 70,
       "pr_ci_conclusion": "success",
       "pr_ci_python": "3.12.16",
-      "pr_ci_run": 51663125601,
+      "pr_ci_run": 51667287962,
       "public_artifact_sha256": {
-        "experiments/i3d/within-question/README.md": "3d7d9ca74168472533c547cbd02aeaf0cdecb78f0cf82695c82c6e422beeb512",
+        "experiments/i3d/within-question/README.md": "5c74330b1eaf8bb1187e6880f6c85915a56b494017a89caddc00337da45378eb",
         "experiments/i3d/within-question/project.py": "775501ff44061caf49101c39d61686f9f5c857e78598677d8cbaf8b6c8a361c9",
         "experiments/i3d/within-question/protocol.json": "41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7",
         "experiments/i3d/within-question/report.metadata.json": "9bb4663591dcb5ea0680812ab124eb45f3781fe568d6bda2609c019f42f89ec6",
@@ -166,6 +166,21 @@
       24,
       4
     ],
+    "independent_review_reports": {
+      "holmes_saved_feature_reconstruction": {
+        "report": "https://github.com/ILayZ/VeritasLab/pull/73#issuecomment-8046309101",
+        "scope": "Owner-authorized archive received by separate reviewer. Reports byte-identical four ranking outputs and saved-frame/ASR derived feature and gate reconstruction; 33 internal checksums, nine member hashes, counts/ranks match. Original videos unavailable to reviewer; raw extraction not independently checked."
+      },
+      "q4_public_source_rebuild": {
+        "report": "https://github.com/ILayZ/VeritasLab/pull/72#issuecomment-8046086680",
+        "scope": "Two separate public-source rebuilds, fresh pseudonyms, replaced ID-dependent pins, Python 3.12.3 pinned direct numerical dependencies; current coarse report byte-identical. No exact private archive verification or raw media."
+      },
+      "within_question_public_source_rebuild": {
+        "report": "https://github.com/ILayZ/VeritasLab/pull/71#issuecomment-8046086372",
+        "scope": "Two public-source rebuilds with fresh pseudonyms, ID-dependent and Python pins replaced, Python 3.12.3 pinned direct numerical dependencies. Support, non-shuffled fitted macro accuracy/Brier and single AUC reproduce to four decimals. Pair AUC and control scores vary; participant intervals shift, real-arm macro-delta exclusion of zero unchanged. Single fixed permutation per question, intervals omit permutation variation; no exact owner-private forecast/report verification.",
+        "shuffle_review": "https://github.com/ILayZ/VeritasLab/pull/71#discussion_r5050121724"
+      }
+    },
     "owner_local_panel_replay_matches_public": true,
     "owner_local_panel_replay_sha256": "3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0",
     "public_receipts": "Base artifact inventory, four original baseline byte comparisons, original archive inventories, v3.1/context validators, public pair and EVAL-05 replay all passed."

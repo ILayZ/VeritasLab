@@ -203,12 +203,23 @@ Both #72 and #73 need an authorized clean replacement or squash, not a
 normal merge that preserves superseded histories in develop. Old GitHub PR
 refs may remain accessible even after that operation.
 The exact public projection may be verified separately; do not restore
-withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/2453def81f27902633e0505f9d7e804438c72a2a/experiments/i3d/within-question/README.md)
+withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97/experiments/i3d/within-question/README.md)
 uses the same original exposed partitions, exact matched held forecasts and
 original keys. For verification, use its `score` and `project` steps on
 existing saved within-question forecasts, not a new inference run. The two
 public shards reconstruct the exact canonical report; see the metadata and
-section below.
+section below. Separately, independent public-source rebuilds reported in
+[PR #72](https://github.com/ILayZ/VeritasLab/pull/72#issuecomment-8046086680)
+and [PR #71](https://github.com/ILayZ/VeritasLab/pull/71#issuecomment-8046086372)
+used fresh pseudonym keys and replaced only ID-dependent pins (and the Python
+version pin for #71) in scratch, on Python 3.12.3 with pinned direct numerical
+dependencies. #72 coarse projection byte-identically reproduced twice; #71
+non-shuffled fitted-arm macro accuracy/Brier and single-response AUC matched
+to four decimals. Pair AUC, shuffled/random controls and participant-bootstrap
+intervals varied with ID allocation/order. The original owner-private key
+and forecast/report bytes were not independently verified by those rebuilds.
+The one fixed shuffled-label permutation per question, endpoint and
+fit/calibration partition is not a permutation null distribution; the reported intervals omit shuffle variation.
 
 For the fresh Holmes ranking, the owner-local archive and its internal
 SHA256SUMS, five scoring inputs, comparison script, machine ranking report
@@ -217,6 +228,13 @@ its `sha256sum -c SHA256SUMS` and documented primary `fusion/compare_fresh.py`
 command in `REPORT.md`, then compare the result byte-for-byte with
 `fusion/physical_fresh.json`. This exact ranking-only replay succeeded during
 checkpoint review; no raw extraction or new inference was run.
+A [separate owner-authorized Claude Code review](https://github.com/ILayZ/VeritasLab/pull/73#issuecomment-8046309101)
+reports independently matching all 33 internal checksums and nine pinned
+member hashes; all four ranking outputs were byte-identical. Face windows,
+lexical cues and scene gates rebuilt from saved frame measurements and ASR
+words also matched byte-for-byte, as did published counts and ranks. The
+reviewer had no source recordings, so source-video extraction was not
+independently verified.
 
 Public media hash receipts and historic source links appear in the [Holmes
 archive](experiments/holmes/README.md); current rights-cleared/authorized
@@ -230,7 +248,7 @@ silently replace an archived hash.
 |---|---|
 | develop evidence base | `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`, historical baseline and archive checks passed |
 | #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `9f78ff70134e37721b287fd75fb20c4a8f467d97`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51663975522) passed, aggregate digest `7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4` |
-| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `2453def81f27902633e0505f9d7e804438c72a2a`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51663125601) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
+| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51667287962) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
 | Local exact combined base + two draft additions | 313 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
 | Strict independent panel | Owner-local manifest validation replays exact public aggregate SHA `3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0`; 4 candidate speakers / 6 contexts / 8 groups / 0 eligible of 50 |
 
@@ -247,7 +265,7 @@ D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 base=b46238218b9ad854f6c63ab1f16c6ce8b28a9896
 q4=9f78ff70134e37721b287fd75fb20c4a8f467d97
-within=2453def81f27902633e0505f9d7e804438c72a2a
+within=dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97
 git archive "$base" | tar -x -C "$D"
 git archive "$q4" experiments/i3d/q4-audit tests/test_i3d_q4_audit.py | tar -x -C "$D"
 git archive "$within" experiments/i3d/within-question tests/test_i3d_within_question.py | tar -x -C "$D"

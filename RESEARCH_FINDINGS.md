@@ -155,8 +155,10 @@ suppression, CNBC's preselected target ranked text 1, voice 23, face 46,
 text+voice 4, text+face 26, voice+face 37 and all three 19; WSJ ranked text 35
 and no other arm retained a qualifying target window. A dash/miss under
 suppression is not a detector false negative. No arm places WSJ in the top ten;
-adding channels did not improve the CNBC text rank in the fresh replay. On
-the older 358-window common support, independently reranking the archived
+text alone already ranked the CNBC target first, so this fresh replay
+could not show an improvement on that rank metric; every added-channel
+combination ranked it lower. This does not establish that voice or face
+contributes nothing. On the older 358-window common support, independently reranking the archived
 C (text) and mean-percentile A/C (text+voice) scores yields CNBC text rank
 24 and text+voice rank 4; the latter improves rather than worsens the
 rank. The direction flips across the two supports, not an isolated
@@ -164,6 +166,14 @@ modality effect. Indeed the old measurements restricted to the fresh
 274-window support also give text rank 1. WSJ was not retained in the
 archived all-channel fusion. The owner-local fresh archive was recovered
 and its primary ranking rerun byte-identically during checkpoint review.
+A [separate Claude Code reviewer](https://github.com/ILayZ/VeritasLab/pull/73#issuecomment-8046309101)
+received the private archive from the owner and independently reported matching
+archive/member receipts, all four ranking outputs, and reconstruction of face
+windows, lexical cues and scene gates from saved frame measurements and ASR
+words, all byte-identical. The reviewer also confirmed planned/matched counts
+and all published target ranks. The reviewer did not have the source videos,
+so this corroborates saved-feature processing, not independent raw audio,
+face tracking or ASR extraction.
 The archive, five scoring inputs, comparison script and report have exact
 SHA-256 receipts in [RESEARCH_CHECKPOINT.json](RESEARCH_CHECKPOINT.json),
 but neither that archive nor historical source media is downloadable here.
@@ -316,7 +326,13 @@ evidence. The public release contains coarse audited conclusions only; the
 original detailed statistical artifacts and their receipts are archived
 privately. Do not reconstruct or republish per-feature/stratified cells.
 See the [reviewed #72 public audit](https://github.com/ILayZ/VeritasLab/pull/72)
-and checkpoint receipts for the sanitized report.
+and checkpoint receipts for the sanitized report. A [separate reviewer
+rebuild](https://github.com/ILayZ/VeritasLab/pull/72#issuecomment-8046086680)
+from all seven MD5-matched public source tables, twice with fresh pseudonym
+keys, produced the current coarse report byte-identically (Python 3.12.3,
+pinned direct numerical dependencies, ID-dependent pins replaced at runtime).
+This corroborates the public coarse projection, not the exact owner-private
+archive bytes or raw media, and does not change the privacy hold.
 
 ### #70/PR #71: familiar-question, participant-disjoint diagnostic
 
@@ -351,10 +367,24 @@ restricted modalities in both endpoints (length-only macro pair Brier .093,
 nuisance .114, fusion .146; single .154, .165, .192). The familiar-task
 predictability demonstrates context dependence of this particular dataset
 and protocol, not the existence of robust behavioral deception cues.
-Shuffled/random remain near chance; no held-out score inversion or tuning.
+The archived shuffled/random scores are exploratory controls, not evidence
+from a permutation-null distribution. The shuffled-label arm uses one fixed
+permutation per question, endpoint and fit/calibration partition; its
+participant-bootstrap interval excludes shuffle variation. A [separate independent rebuild report](https://github.com/ILayZ/VeritasLab/pull/71#issuecomment-8046086372)
+reproduced support and non-shuffled fitted-arm accuracy/Brier to four decimals
+across two fresh pseudonym keys. Single-response AUC also matched to four
+decimals, but pair AUC varied by up to about .02 because of ID-derived A/B
+order; bootstrap intervals shifted slightly without changing whether real-arm
+macro deltas excluded zero. [The shuffle review](https://github.com/ILayZ/VeritasLab/pull/71#discussion_r5050121724)
+reported single-response shuffled accuracy intervals excluding .5 in both
+rebuilds, unlike the original one-draw interval. The real-arm comparison
+remained intact, but the one-draw control is not proof of chance behavior. The
+rebuilds used Python 3.12.3 and pinned direct dependencies with scratch-copy
+ID-dependent pins replaced, not original private forecast/report bytes. No
+held-out score inversion or tuning.
 No new independent speaker cohort, face recordings, verified question wording
 or claim evidence in #70. Strict #52 is unchanged. See [full familiar-question
-results](https://github.com/ILayZ/VeritasLab/blob/2453def81f27902633e0505f9d7e804438c72a2a/experiments/i3d/within-question/README.md), including support,
+results](https://github.com/ILayZ/VeritasLab/blob/dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97/experiments/i3d/within-question/README.md), including support,
 paired deltas and uncertainty by question and endpoint.
 
 
