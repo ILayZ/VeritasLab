@@ -8,6 +8,8 @@ Research on prioritizing claims for review using language, voice and facial move
 
 Use develop for integration and main for reviewed releases. See [research design](RESEARCH.md) and [roadmap](ROADMAP.md).
 
+Final sprint: [scientific findings](RESEARCH_FINDINGS.md), [prioritized resumption plan](NEXT_STEPS.md), and [reproducibility checkpoint](RESEARCH_CHECKPOINT.md). The two final study PRs are linked by exact reviewed draft evidence receipts; see the checkpoint for their integration status. No validated detector.
+
 ## Run the offline pilot
 
 From the checkout root with Python 3.11+ and no third-party packages, run
