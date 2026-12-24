@@ -119,6 +119,40 @@ class MU3D(unittest.TestCase):
         third = self.intake("other-key")
         self.assertNotEqual(first["files_sha256"]["blind.jsonl"], third["files_sha256"]["blind.jsonl"])
 
+    def test_ambiguous_case_variant_speaker_blocks_split_export(self):
+        # Two complete four-condition participants with distinct media bytes;
+        # only their IDs differ by case. Exact-string grouping previously
+        # returned 80 speakers and placed these aliases in different splits.
+        for row in self.rows[4:8]:
+            row[0] = "SYNTHETIC_000"
+        self.save()
+        report = self.intake()
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["observed"]["speakers"], 80)
+        self.assertEqual(report["issue_counts"], {"ambiguous_speaker_id": 1})
+        self.assertEqual(report["issues"], [{"reason": "ambiguous_speaker_id",
+                                             "row": 6, "first_row": 2}])
+        self.assertEqual(report["splits"], {})
+        self.assertEqual(report["files_sha256"], {})
+        self.assertEqual({p.name for p in (self.root / "out").iterdir()}, {"audit.json"})
+        self.rows.reverse()
+        self.save()
+        reordered = self.intake("reordered")
+        self.assertEqual(reordered["issue_counts"], report["issue_counts"])
+        self.assertEqual(reordered["status"], "blocked")
+        self.assertEqual({p.name for p in (self.root / "reordered").iterdir()}, {"audit.json"})
+
+    def test_uniform_uppercase_id_preserves_valid_participant(self):
+        # Uppercase identifiers are valid when spelled consistently. Do not
+        # normalize or silently merge identifiers used by the private mapping.
+        for row in self.rows[:4]:
+            row[0] = "SYNTHETIC_000"
+        self.save()
+        report = self.intake()
+        self.assertEqual(report["status"], "structural_checks_passed")
+        self.assertEqual(report["issue_counts"], {})
+        self.assertEqual(len(self.load("blind.jsonl")), 320)
+
     def test_missing_file_and_missing_condition_fail_closed(self):
         (self.media / self.rows[0][3]).unlink()
         del self.rows[4]

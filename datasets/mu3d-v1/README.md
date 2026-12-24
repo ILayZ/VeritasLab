@@ -49,6 +49,11 @@ the explicit normalized export below is the adaptation boundary.
    private custody. The source speaker ID is the original codebook's stable
    participant identifier (use consistent ASCII letters/digits/underscore/dot/
    hyphen, at most 128 characters; document any mapping, not a person's name).
+   Conflicting case-folded spellings are rejected as `ambiguous_speaker_id`
+   (one issue per conflicting identifier group, with two private CSV row
+   references, no raw identifiers); a qualified reviewer must reconcile the
+   source mapping before retrying. No implicit alias merging or case-folded
+   pseudonymization is performed. Non-ASCII identifiers remain invalid.
    One row per clip, condition labels explicitly normalized from the codebook
    rather than filename-derived heuristics. Record only the relative path
    inside the dedicated media root (POSIX separators; no symlinks).
@@ -154,9 +159,12 @@ All 320 stub hashes unique; 0 split speaker overlaps; 320 one-to-one
 blind/label/media entries. Reversing the CSV row order preserved byte-identical
 blind, labels and media manifests with the frozen key. Mutation tests reject
 wrong schema, path escape, symlink, empty/missing clip, repeated condition,
-same path, exact duplicate bytes and an incomplete factorial design. Real-mode
+same path, exact duplicate bytes, an incomplete factorial design and
+case-variant aliases across otherwise complete participant groups. An alias
+conflict emits only `audit.json` and no split, even after input reordering;
+consistent uppercase IDs still import. Real-mode
 test uses a synthetic workbook stub and verifies that missing ethics
 attestation blocks intake and caller attestations still do not imply
-independent validation. Eight synthetic tests pass. No real clips opened,
+independent validation. Ten synthetic tests pass. No real clips opened,
 real alignment verified, model training, predictions or deception-accuracy
 measurements. The authorized real-data audit remains a blocker.

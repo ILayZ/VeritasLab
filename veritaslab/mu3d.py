@@ -133,6 +133,8 @@ def intake(*, codebook, media_root, key_file, output, mode,
     rows = read_codebook(data)
     issues = []
     observed = defaultdict(list)
+    speaker_spellings = {}
+    ambiguous_speakers = set()
     paths = {}
     digests = {}
     valid_records = []
@@ -150,6 +152,13 @@ def intake(*, codebook, media_root, key_file, output, mode,
         if not SPEAKER_PATTERN.fullmatch(speaker):
             issue("invalid_speaker_id", row=number)
             continue
+        # The identifier contract is ASCII. Case variants must be reviewed,
+        # never silently merged or allocated independently to different splits.
+        folded = speaker.casefold()
+        first_speaker, first_row = speaker_spellings.setdefault(folded, (speaker, number))
+        if speaker != first_speaker and folded not in ambiguous_speakers:
+            issue("ambiguous_speaker_id", row=number, first_row=first_row)
+            ambiguous_speakers.add(folded)
         if (veracity, valence) not in CONDITIONS:
             issue("invalid_condition", row=number)
             continue
