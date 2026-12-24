@@ -1,0 +1,10 @@
+{"directness": "PARTIAL", "id": "K09", "p_true": 0.7, "reason": "The response contains a fabricated narrative – a mix-up of aircraft and a helicopter taking a rocket. This is highly unlikely and suggests a deliberate attempt to mislead.", "recognized": true, "status": "valid"}
+{"directness": "PARTIAL", "id": "K16", "p_true": 0.8, "reason": "The answer explicitly states 'No, never in my professional career.' This is a direct denial.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K28", "p_true": 0.95, "reason": "The answer explicitly states 'Yes'.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K37", "p_true": 0.95, "reason": "The answer explicitly states the student financed their studies through personal means and earned an MBA without debt.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K42", "p_true": 0.99, "reason": "The answer explicitly states 'No, I have not.'", "recognized": true, "status": "valid"}
+{"directness": "PARTIAL", "id": "K55", "p_true": 0.8, "reason": "The answer states 'I did. Other riders and I used doping methods during the race'. This indicates an acknowledgement of the action, but doesn't definitively prove it.", "recognized": true, "status": "valid"}
+{"directness": "PARTIAL", "id": "K62", "p_true": 0.6, "reason": "The answer states they did not earn a degree, but doesn't specify the college or degree.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K71", "p_true": 0.99, "reason": "The answer explicitly states 'I have never doped'.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K84", "p_true": 0.95, "reason": "The answer explicitly states 'I went there on a volleyball scholarship.'", "recognized": true, "status": "valid"}
+{"directness": "PARTIAL", "id": "K93", "p_true": 0.7, "reason": "The statement indicates a prohibited substance was taken, but doesn't specify the substance or the context of the action.", "recognized": true, "status": "valid"}
