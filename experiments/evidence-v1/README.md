@@ -83,6 +83,12 @@ the result, including whether the replies carry a `memento-datetime` header. It 
 
 - **Which capture:** the latest one with HTTP status 200 from before the claim's day. If it
   cannot be used, the next older one is tried, up to five. Nobody chooses captures by hand.
+- **Refused captures:** if the archive refuses one (401, 403 or 451), that URL ends there and
+  is listed as blocked. The refusal may be deliberate, so older captures are not tried.
+- **Captures that keep failing:** network and server errors do not move the choice to an older
+  capture until the same capture has failed in three separate runs at least an hour apart. A
+  failure counts only if a capture collected earlier still loads right after it. Newer
+  captures passed over are recorded with the reason, and `summary.json` counts these sources.
 - **Same page, same capture:** URLs that differ in letter case or query order are treated as
   different pages. The reply must match the listed digest or carry the listed capture time;
   a conflicting time is always refused.
@@ -91,8 +97,8 @@ the result, including whether the replies carry a `memento-datetime` header. It 
 - **Losses:** every URL that yields nothing is listed with a reason, such as no early
   capture, blocked by the archive or an unsupported file type. Page scripts are not run, so
   pages that need them may have no text.
-- **Resuming:** run the same command again after a stop. Untried URLs go first. Network faults are retried and
-  never cause an older capture to be used instead. `finish` refuses to run while URLs are
+- **Resuming:** run the same command again after a stop. Untried URLs go first. Network
+  faults are retried. `finish` refuses to run while URLs are
   untried or unreachable, unless you accept those losses explicitly. Every command first
   checks that the folder is still private, outside Git and not in use.
 - **When the archive objects:** a requested wait of up to 10 minutes is respected in full. A

@@ -71,7 +71,8 @@ class OneSource(unittest.TestCase):
         return c.collect_one(item, self.archive, "A")
 
     def test_takes_the_latest_capture_strictly_before_the_claim(self):
-        outcome, row, replay, body = self.one({"20140101000000": page("old"), "20141231235959": page("<p>right</p>"),
+        outcome, row, replay, body, *_ = self.one({"20140101000000": page("old"),
+                                                  "20141231235959": page("<p>right</p>"),
                                        "20150101000000": page("same day"), "20160101000000": page("late")})
         self.assertEqual((outcome, row["text"], row["available_on"]), (O.COLLECTED, "right", "2014-12-31"))
         self.assertEqual(row["retrieved_url"], "https://web.archive.org/web/20141231235959id_/http://www.example.org/1")
@@ -92,6 +93,11 @@ class OneSource(unittest.TestCase):
             self.assertEqual(self.one({**old, "20140101000000": bad})[1]["text"], "older")
         outcome, row, *_ = self.one({**old, "20140101000000": page("", 599)})
         self.assertEqual((outcome, row), (O.UNREACHABLE, None))
+
+    def test_refused_capture_ends_the_url(self):
+        for status in c.REFUSED:
+            attempt = self.one({"20130101000000": page("older"), "20140101000000": page("", status)})
+            self.assertEqual((attempt.outcome, attempt.row, len(self.archive.requests)), (O.BLOCKED, None, 2))
 
     def test_every_loss_has_a_reason(self):
         for pages, expected in (({}, O.NO_CAPTURE), (c.Response(403, {}, b""), O.BLOCKED),
@@ -315,9 +321,49 @@ class Folder(unittest.TestCase):
         reply.headers["memento-datetime"] = "Wed, 01 Jan 2014 00:00:00 GMT"
         self.pages = {self.items[0].page: {"20140101000000": reply}}
         listed = c.Capture("20140101000000", self.items[0].page, "OTHER")
-        with mock.patch.object(FakeArchive, "captures", lambda archive, item: [listed] if item.claim_id == "C0" else []):
+        captures = lambda archive, item: [listed] if item.claim_id == "C0" else []
+        with mock.patch.object(FakeArchive, "captures", captures):
             self.collect()
         self.assertEqual(c.finish(self.out, "A")["sources_with_differing_digest"], 1)
+
+    def test_lasting_failure_of_one_capture_moves_to_the_next_after_three_counted_runs(self):
+        broken = self.items[1]
+        self.pages[broken.page] = {"20130101000000": page("older"), "20140101000000": page("", 599)}
+        clock = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        with mock.patch.object(c, "now", lambda: clock):
+            self.assertEqual(self.collect()["outcomes"]["archive_unreachable"], 1)       # counted: 1
+            clock += timedelta(minutes=59)
+            self.collect()                                                                # too soon
+            good = {k: v for k, v in self.pages.items() if k != broken.page}
+            clock += timedelta(minutes=1)
+            self.pages = {**self.pages, **{k: {t: page("", 599) for t in v} for k, v in good.items()}}
+            self.collect()                                                                # archive in trouble
+            self.pages.update(good)
+            self.collect()                                                                # counted: 2
+            clock += timedelta(hours=1)
+            row = read_rows((self.out / "collection/attempts.jsonl").read_bytes())[-1]
+            self.assertEqual((row["outcome"], len(row["failures"]["20140101000000"])), ("archive_unreachable", 2))
+            self.assertEqual(self.collect()["outcomes"]["collected"], 3)                  # counted: 3
+        row = read_rows((self.out / "collection/attempts.jsonl").read_bytes())[-1]
+        self.assertEqual((row["source"]["text"], row["source"]["available_on"]), ("older", "2013-01-01"))
+        self.assertEqual(row["passed_over"], [{"timestamp": "20140101000000", "reason": "capture_kept_failing"}])
+        self.assertEqual(c.finish(self.out, "A")["sources_after_a_failing_capture"], 1)
+
+    def test_url_whose_only_capture_keeps_failing_is_lost_with_that_reason(self):
+        self.pages[self.items[1].page] = {"20140101000000": page("", 599)}
+        clock = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        with mock.patch.object(c, "now", lambda: clock):
+            for _ in range(3):
+                result = self.collect()
+                clock += timedelta(hours=1)
+        self.assertEqual(result["outcomes"]["capture_kept_failing"], 1)
+        c.finish(self.out, "A")     # no loss to accept: this one is settled
+
+    def test_broken_captures_do_not_stop_the_run_while_the_archive_works(self):
+        self.items = [wanted(n) for n in range(9)]
+        self.pages = {i.page: {"20140101000000": page("", 599) if n else page("text")}
+                      for n, i in enumerate(self.items)}
+        self.assertEqual(self.collect()["outcomes"], {"collected": 1, "archive_unreachable": 8})
 
     def test_accepting_the_loss_records_it(self):
         self.pages[self.items[1].page] = None

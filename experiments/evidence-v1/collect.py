@@ -5,7 +5,9 @@ writes sources.jsonl once every URL has an outcome. The collector sees claim IDs
 URLs and dates. It never opens labels, and records a reason for every URL it loses.
 
 Rule: take the latest capture with HTTP status 200 from before the claim's day. If
-it cannot be used, try the next older one, up to CANDIDATES captures.
+it cannot be used, try the next older one, up to CANDIDATES captures. Two exceptions:
+a refused capture ends the URL, and a capture that fails with network or server errors is
+passed over only after FAILURES_TO_PASS_OVER counted failures (see `collect_one`).
 """
 import argparse
 import base64
@@ -29,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import time
+from typing import NamedTuple
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 import urllib.request
@@ -49,6 +52,8 @@ LONGEST_WAIT = 600              # seconds; if the archive asks for more, stop un
 STOP_AFTER_UNREACHABLE = 5      # in a row: the archive is down, so stop asking
 STOP_AFTER_REFUSED_SITES = 5    # different sites in a row: the archive is refusing us, not a site
 REFUSED = (401, 403, 451)
+FAILURES_TO_PASS_OVER = 3       # of one capture, while the archive otherwise works
+FAILURES_APART = timedelta(hours=1)
 SAFE = "%/:=&?~#+!$,;'@()*[]"
 
 
@@ -60,6 +65,7 @@ class Outcome(str, Enum):
     NOT_SERVED = "capture_not_served"
     BLOCKED = "blocked_by_archive"
     UNVERIFIED = "capture_not_verified"
+    KEPT_FAILING = "capture_kept_failing"
     UNSUPPORTED = "unsupported_file_type"
     NO_TEXT = "no_extractable_text"
     TOO_LARGE = "document_too_large"
@@ -114,6 +120,17 @@ class Response:
     status: int
     headers: dict
     body: bytes
+
+
+class Attempt(NamedTuple):
+    """What one try at a URL produced."""
+    outcome: Outcome
+    row: dict | None                # the source, if collected
+    replay: dict | None
+    body: bytes | None
+    failures: dict                  # capture timestamp -> times of its counted failures
+    passed_over: list               # newer captures not used, with the reason
+    archive_works: bool             # False only if a failure could not be pinned on one capture
 
 
 def same_page(a, b):
@@ -224,7 +241,7 @@ def requested_wait(value):
     except ValueError:
         return 0
     until = until if until.tzinfo else until.replace(tzinfo=timezone.utc)
-    return max(0, (until - datetime.now(timezone.utc)).total_seconds())
+    return max(0, (until - now()).total_seconds())
 
 
 def check_replay(capture, reply):
@@ -270,7 +287,7 @@ class Archive:
                     return Response(error.code, {}, b"")
                 asked = requested_wait(error.headers.get("Retry-After"))
                 if asked > LONGEST_WAIT:
-                    raise Paused(datetime.now(timezone.utc) + timedelta(seconds=asked)) from None
+                    raise Paused(now() + timedelta(seconds=asked)) from None
                 wait = max(wait, asked)
             except (OSError, http.client.HTTPException):
                 pass
@@ -303,33 +320,68 @@ class Archive:
             raise Unusable(Outcome.BLOCKED if reply.status in REFUSED else Outcome.NOT_SERVED)
         return url, reply
 
+    def still_serves(self, url):
+        """Fetch a capture collected earlier: tells one broken capture from an archive in trouble."""
+        try:
+            return self.get(quote(url, safe=SAFE)).status == 200
+        except Unusable:
+            return False
 
-def collect_one(wanted, archive, collector):
-    """Return (outcome, source row, replay record, document bytes)."""
-    outcome = Outcome.NO_CAPTURE
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def collect_one(wanted, archive, collector, failures=None, known_good=None):
+    """Try one URL. `failures` are its earlier counted failures; `known_good` is a URL collected before.
+
+    A failing capture ends this try, so that a passing fault never changes which capture is
+    used. The failure counts if `known_good` still works right after it and the last counted
+    one is FAILURES_APART old. A URL is tried once per run, so counted failures are always from
+    separate runs. After FAILURES_TO_PASS_OVER of them the next older capture is tried.
+    """
+    failures = {stamp: list(times) for stamp, times in (failures or {}).items()}
+    passed_over, outcome, archive_works = [], Outcome.NO_CAPTURE, True
+
+    def ended(outcome, row=None, replay=None, body=None):
+        return Attempt(outcome, row, replay, body, failures, passed_over, archive_works)
+
     try:
-        for capture in archive.captures(wanted):
-            try:
-                url, reply = archive.document(wanted, capture)
-                replay = check_replay(capture, reply)
-                text = extract_text(reply)
-            except Unusable as problem:
-                if problem.outcome is Outcome.UNREACHABLE:
-                    raise       # do not fall back to an older capture because of a network fault
-                outcome = problem.outcome
-                continue
-            matches = replay["received_digest"] == capture.digest
-            row = {"id": wanted.id, "claim_id": wanted.claim_id, "cited_url": wanted.url, "kind": "archive_capture",
-                   "retrieved_url": url, "available_on": capture.day.isoformat(),
-                   "date_evidence": f"Wayback capture {capture.timestamp} of {capture.original}; listed digest "
-                                    f"{capture.digest} {'matches' if matches else 'differs, capture time matches'}",
-                   "document_sha256": sha256(reply.body), "text": text, "text_sha256": sha256(text.encode()),
-                   "http_status": reply.status, "collector": collector, "reviewer": None}
-            Source(**{**row, "available_on": capture.day})      # the experiment's own admission checks
-            return Outcome.COLLECTED, row, replay, reply.body
+        captures = archive.captures(wanted)
     except Unusable as problem:
-        outcome = problem.outcome
-    return outcome, None, None, None
+        archive_works = problem.outcome is not Outcome.UNREACHABLE
+        return ended(problem.outcome)
+    for capture in captures:
+        try:
+            if len(failures.get(capture.timestamp, ())) >= FAILURES_TO_PASS_OVER:
+                raise Unusable(Outcome.KEPT_FAILING)
+            url, reply = archive.document(wanted, capture)
+            replay = check_replay(capture, reply)
+            text = extract_text(reply)
+        except Unusable as problem:
+            outcome = problem.outcome
+            if outcome is Outcome.BLOCKED:
+                return ended(outcome)       # possibly deliberate: do not look for a way around it
+            if outcome is Outcome.UNREACHABLE:
+                archive_works = known_good is not None and archive.still_serves(known_good)
+                counted = failures.get(capture.timestamp, [])
+                if archive_works and (not counted or now() - datetime.fromisoformat(counted[-1]) >= FAILURES_APART):
+                    counted = failures[capture.timestamp] = [*counted, now().isoformat()]
+                if not archive_works or len(counted) < FAILURES_TO_PASS_OVER:
+                    return ended(outcome)
+                outcome = Outcome.KEPT_FAILING
+            passed_over.append({"timestamp": capture.timestamp, "reason": outcome.value})
+            continue
+        matches = replay["received_digest"] == capture.digest
+        row = {"id": wanted.id, "claim_id": wanted.claim_id, "cited_url": wanted.url, "kind": "archive_capture",
+               "retrieved_url": url, "available_on": capture.day.isoformat(),
+               "date_evidence": f"Wayback capture {capture.timestamp} of {capture.original}; listed digest "
+                                f"{capture.digest} {'matches' if matches else 'differs, capture time matches'}",
+               "document_sha256": sha256(reply.body), "text": text, "text_sha256": sha256(text.encode()),
+               "http_status": reply.status, "collector": collector, "reviewer": None}
+        Source(**{**row, "available_on": capture.day})      # the experiment's own admission checks
+        return ended(Outcome.COLLECTED, row, replay, reply.body)
+    return ended(outcome)
 
 
 # --- Resumable collection folder ---------------------------------------------
@@ -341,6 +393,7 @@ def worklist():
 def settings(items, collector):
     version = subprocess.run(["pdftotext", "-v"], capture_output=True, text=True).stderr.splitlines()
     return {"collector": collector, "candidates": CANDIDATES, "max_bytes": MAX_BYTES,
+            "failures_to_pass_over": FAILURES_TO_PASS_OVER, "failures_apart_seconds": FAILURES_APART.total_seconds(),
             "pdftotext": version[0] if version else "unknown",
             "code_sha256": sha256(Path(__file__).read_bytes()),
             "worklist_sha256": sha256(b"".join(
@@ -393,9 +446,11 @@ def save_document(folder, body):
         partial.replace(path)
 
 
-def record(journal, done, wanted, outcome, row=None, replay=None):
+def record(journal, done, wanted, attempt):
+    done.pop(wanted.id, None)       # same order as read_attempts
     done[wanted.id] = {"id": wanted.id, "claim_id": wanted.claim_id, "url": wanted.url,
-                       "outcome": outcome.value, "source": row, "replay": replay}
+                       "outcome": attempt.outcome.value, "source": attempt.row, "replay": attempt.replay,
+                       "failures": attempt.failures, "passed_over": attempt.passed_over}
     journal.write(canonical(done[wanted.id]))
     journal.flush()
     os.fsync(journal.fileno())
@@ -409,7 +464,7 @@ def collect(output, collector, archive, limit=None):
         pause = output / "collection/paused_until"
         if pause.exists():
             until = datetime.fromisoformat(pause.read_text())
-            if datetime.now(timezone.utc) < until:
+            if now() < until:
                 raise Paused(until)
             pause.unlink()
         by_id = {i.id: i for i in items}
@@ -419,20 +474,21 @@ def collect(output, collector, archive, limit=None):
         failures, refused = 0, []
         for number, wanted in enumerate(todo[:limit], 1):
             try:
-                outcome, row, replay, body = collect_one(wanted, archive, collector)
+                known_good = next((r["source"]["retrieved_url"] for r in reversed(done.values()) if r["source"]), None)
+                attempt = collect_one(wanted, archive, collector, done.get(wanted.id, {}).get("failures"), known_good)
             except Paused as problem:
                 write_private(pause, problem.until.isoformat().encode())
                 raise
-            if row:
-                save_document(output / "documents", body)
-            record(journal, done, wanted, outcome, row, replay)
-            print(f"{number}/{len(todo[:limit])} {outcome.value}", file=sys.stderr, flush=True)
-            failures = failures + 1 if outcome is Outcome.UNREACHABLE else 0
+            if attempt.row:
+                save_document(output / "documents", attempt.body)
+            record(journal, done, wanted, attempt)
+            print(f"{number}/{len(todo[:limit])} {attempt.outcome.value}", file=sys.stderr, flush=True)
+            failures = 0 if attempt.archive_works else failures + 1
             require(failures < STOP_AFTER_UNREACHABLE, "The archive cannot be reached; run the same command later")
-            refused = [*refused, wanted] if outcome is Outcome.BLOCKED else []
-            if len({urlsplit(i.page).hostname for i in refused}) >= STOP_AFTER_REFUSED_SITES:
-                for item in refused:        # says nothing about these pages, so try them again later
-                    record(journal, done, item, Outcome.UNREACHABLE)
+            refused = [*refused, (wanted, attempt)] if attempt.outcome is Outcome.BLOCKED else []
+            if len({urlsplit(i.page).hostname for i, _ in refused}) >= STOP_AFTER_REFUSED_SITES:
+                for item, earlier in refused:       # says nothing about these pages, so try them again later
+                    record(journal, done, item, earlier._replace(outcome=Outcome.UNREACHABLE))
                 raise ValueError("The archive is refusing requests; find out why before running collect again")
         return progress(items, done)
 
@@ -463,9 +519,12 @@ def finish(output, collector, accept_unreachable=False):
         for name in ("sources.partial", "uncollected.jsonl", "summary.json"):
             (output / "collection" / name).unlink(missing_ok=True)      # left by an interrupted finish
         write_private(output / "collection/uncollected.jsonl", b"".join(map(canonical, lost)))
-        replays = [done[i.id]["replay"] for i in items if done[i.id]["source"]]
+        used = [done[i.id] for i in items if done[i.id]["source"]]
         result = {**progress(items, done), "sources_sha256": sha256(sources),
-                  "sources_with_differing_digest": sum(r["listed_digest"] != r["received_digest"] for r in replays)}
+                  "sources_with_differing_digest": sum(
+                      r["replay"]["listed_digest"] != r["replay"]["received_digest"] for r in used),
+                  "sources_after_a_failing_capture": sum(
+                      any(p["reason"] == Outcome.KEPT_FAILING.value for p in r["passed_over"]) for r in used)}
         write_private(output / "collection/summary.json", canonical(result))
         write_private(output / "collection/sources.partial", sources)
         (output / "collection/sources.partial").replace(output / "sources.jsonl")
