@@ -2,11 +2,11 @@
 import argparse
 from collections import defaultdict
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import platform
 import sys
+from types import ModuleType
 
 from policy import QUESTIONS, RESTRICTED, RESTRICTED_TEXT, RESTRICTED_VOICE, SEED, select, normalized
 
@@ -28,11 +28,25 @@ def verify(condition, message):
     if not condition:
         raise ValueError(message)
 
+# Keep protocol.json byte-identical to the originally evaluated plan. The
+# following pin binds the actual historical dependency, not just its Git ref.
+FROZEN_PARENT_RUN_SHA256 = "76c2dd64ba7c3313e2c5cf6d6ea03400f86996feea57870b2b1d175ce120b957"
+
+def verified_parent_source(folder):
+    archive = folder / "run_frozen.py"
+    path = archive if archive.exists() else folder / "run.py"
+    data = path.read_bytes()
+    verify(hashlib.sha256(data).hexdigest() == FROZEN_PARENT_RUN_SHA256,
+           "Frozen #53 runner digest mismatch")
+    return path, data
+
 def prior():
-    path = ROOT.parent / "pilot-v1" / "run.py"
-    spec = importlib.util.spec_from_file_location("prior_i3d", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    path, data = verified_parent_source(ROOT.parent / "pilot-v1")
+    module = ModuleType("prior_i3d")
+    module.__file__ = str(path)
+    # Execute precisely the verified bytes, avoiding stale bytecode or a
+    # second read of a mutable path.
+    exec(compile(data, str(path), "exec"), module.__dict__)
     return module
 
 def sources(folder):

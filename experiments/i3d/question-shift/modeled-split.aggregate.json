@@ -1,0 +1,106 @@
+{
+  "configuration": {
+    "n_repeats": 1,
+    "n_splits": 5,
+    "seed": 42,
+    "val_ratio": 0.28
+  },
+  "filename_sorted": [
+    {
+      "fit_clips": 902,
+      "fold": 1,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 158,
+      "test_speakers_in_fit": 158,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 902,
+      "fold": 2,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 160,
+      "test_speakers_in_fit": 160,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 902,
+      "fold": 3,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 164,
+      "test_speakers_in_fit": 164,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 903,
+      "fold": 4,
+      "test_clips": 313,
+      "test_clips_with_speaker_in_fit": 313,
+      "test_speakers": 162,
+      "test_speakers_in_fit": 162,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 903,
+      "fold": 5,
+      "test_clips": 313,
+      "test_clips_with_speaker_in_fit": 313,
+      "test_speakers": 166,
+      "test_speakers_in_fit": 166,
+      "validation_clips": 352
+    }
+  ],
+  "scope": "Modeled v2 overlap only; not a reconstruction of actual paper landmark folds.",
+  "sklearn_version": "1.8.0",
+  "source_order": [
+    {
+      "fit_clips": 902,
+      "fold": 1,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 158,
+      "test_speakers_in_fit": 158,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 902,
+      "fold": 2,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 160,
+      "test_speakers_in_fit": 160,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 902,
+      "fold": 3,
+      "test_clips": 314,
+      "test_clips_with_speaker_in_fit": 314,
+      "test_speakers": 164,
+      "test_speakers_in_fit": 164,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 903,
+      "fold": 4,
+      "test_clips": 313,
+      "test_clips_with_speaker_in_fit": 313,
+      "test_speakers": 162,
+      "test_speakers_in_fit": 162,
+      "validation_clips": 352
+    },
+    {
+      "fit_clips": 903,
+      "fold": 5,
+      "test_clips": 313,
+      "test_clips_with_speaker_in_fit": 313,
+      "test_speakers": 166,
+      "test_speakers_in_fit": 166,
+      "validation_clips": 352
+    }
+  ],
+  "source_sha256": "8fd26c9b478b8a56e1b0478d26331b3a29e51cd9480492c778a1ca3f5deca529",
+  "upstream_commit": "e2d2b2272f0ed5b4fe0bb5ce67ed3e329901866f"
+}

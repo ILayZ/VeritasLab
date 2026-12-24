@@ -65,8 +65,14 @@ or model choice was made based on held-test scores.
 
 ## Reproduction (private archived inputs only)
 
-Run from the repository root at this PR checkout; prior pilot code must match
-commit `0165d30c0e0d776ed21680f95677572be798658e`.
+Run from the repository root. The prior pilot runner must match the bytes at
+commit `0165d30c0e0d776ed21680f95677572be798658e`;
+`run.py` checks SHA-256
+`76c2dd64ba7c3313e2c5cf6d6ea03400f86996feea57870b2b1d175ce120b957`
+before executing the verified source. It prefers the historical `run_frozen.py`
+when present, otherwise the original `run.py`; a mismatch fails closed even
+if the alternate file matches. No runtime network or Git lookup is needed.
+These replay guards do not change the original frozen protocol bytes.
 Observed Python 3.12.16, NumPy 2.5.5, scikit-learn 1.8.0, CatBoost 1.2.8,
 SciPy 1.17.0, pandas 2.2.3. Use a private environment with these dependencies.
 
@@ -76,6 +82,10 @@ export PYTHONPATH=.
 python experiments/i3d/question-shift/run.py infer /private/feature-pilot/blind /private/predictions.json
 python experiments/i3d/question-shift/run.py score /private/feature-pilot/blind /private/evidence-key/key/test-key.json /private/predictions.json /private/report.json
 python experiments/i3d/question-shift/fit_direction.py /private/feature-pilot/blind/fit.json /private/fit-direction.json
+python experiments/i3d/question-shift/project_report.py /private/report.json > /private/macro-and-coverage.aggregate.json
+cmp experiments/i3d/question-shift/macro-and-coverage.aggregate.json /private/macro-and-coverage.aggregate.json
+python experiments/i3d/question-shift/modeled_split_audit.py /private/feature-pilot/source-v2/MultimodalDataset_Full.csv > /private/modeled-split.aggregate.json
+cmp experiments/i3d/question-shift/modeled-split.aggregate.json /private/modeled-split.aggregate.json
 python -m unittest discover -s tests -v
 ```
 
@@ -86,8 +96,16 @@ the same environment. SHA-256 predictions:
 `58bb09c5801d3d4bf7bda39289fb01dfb46e8b493f061a2473255410fd63c13a`;
 aggregate private report:
 `35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048`.
-214 local stdlib tests passed including five policy tests. Hosted CI is
-fixture/policy verification, not access to the private inputs or real inference.
+The original run passed 214 local tests including five policy tests. Review
+follow-up adds five archive tests (one optional numerical split fixture;
+the remaining four are stdlib).
+Hosted CI is fixture/policy verification, not access to the private inputs
+or real inference. The reviewed aggregate-only projection
+`macro-and-coverage.aggregate.json` contains exact macro intervals and support
+counts, with source-report SHA verification and byte-identical projection
+replay. Full cluster interval recomputation still requires the private
+predictions and key; neither is published. SHA-256 projection:
+`07b363924fb20ccfed075cbe71266566388fb02494aabd59610011d3b9dc30b0`.
 
 ## Feature directions (fit-only descriptive audit)
 
@@ -162,7 +180,12 @@ the notebook checks video overlap rather than participant overlap. Independently
 modeling that routine on the pinned v2 Full CSV (in source order and
 filename-sorted sensitivity) yields 314/314/314/313/313 held-out clips and
 158/160/164/162/166 held-out participants in source order; 100% of held-out
-clips' speakers also occur in fit in every fold. This is a modeled overlap
+clips' speakers also occur in fit in every fold. `modeled_split_audit.py`
+reproduces both orderings on the digest-pinned v2 Full table using
+scikit-learn 1.8.0, with aggregate-only output
+`modeled-split.aggregate.json` (SHA-256
+`c94b52713f17e4edb6ea14003128cea36723e6b107e140e1ef4324b03678084c`).
+This is a modeled overlap
 audit on v2, not a reconstruction of actual paper landmark folds (v1 order
 and IDs were not verified), and does not establish an error in the paper.
 A video-level result is not directly comparable to this speaker-disjoint,
