@@ -50,7 +50,6 @@ class Exclusion(str, Enum):
 class Decision(str, Enum):
     INVALID = "invalid_run"
     ADVANCE = "advance_to_new_confirmatory_set"
-    PRESENTATION_ARTIFACT = "stop_presentation_artifact"
     NO_USEFUL_GAIN = "stop_no_useful_gain"
     INCONCLUSIVE = "inconclusive"
 
@@ -393,16 +392,13 @@ def recall_at_budget(key, p_true, budget):
 
 
 def decide(protocol, support, valid_fraction, contrasts):
-    """Predeclared rule. Contrasts map a name to its (lower, upper) AUC interval."""
+    """Predeclared exploratory screen. Contrasts map a name to (estimate, lower, upper) AUC gains."""
     if min(support) < protocol.min_cases_per_class or min(valid_fraction.values()) < protocol.min_valid_fraction:
         return Decision.INVALID
-    over_irrelevant = contrasts["relevant_minus_irrelevant"]
-    over_claim = contrasts["relevant_minus_claim_only"]
-    if over_irrelevant[0] > 0 and over_claim[0] > 0:
+    gains = [contrasts["relevant_minus_irrelevant"], contrasts["relevant_minus_claim_only"]]
+    if all(lower > 0 and estimate >= protocol.useful_auc_gain for estimate, lower, _ in gains):
         return Decision.ADVANCE
-    if contrasts["irrelevant_minus_claim_only"][0] > 0:
-        return Decision.PRESENTATION_ARTIFACT
-    if min(over_irrelevant[1], over_claim[1]) < protocol.useful_auc_gain:
+    if any(upper < protocol.useful_auc_gain for *_, upper in gains):
         return Decision.NO_USEFUL_GAIN
     return Decision.INCONCLUSIVE
 
@@ -450,14 +446,19 @@ def evaluate(cohort, trials, replies, labels, protocol, settings):
             "cited_any_passage": sum(bool(f and f.cited) for i in key for f in [forecasts[arm, i]])}
     summary["date_only"] = {"roc_auc": score(key, rows(date_only))["roc_auc"],
                             "false_claim_recall_at_budget": recall_at_budget(key, date_only, protocol.review_budget)}
-    intervals = {name: c["roc_auc"]["interval"] for name, c in contrasts.items()}
-    if any(i is None for i in intervals.values()):
-        decision = Decision.INVALID
+    gains = {name: (c["roc_auc"]["estimate"], *(c["roc_auc"]["interval"] or (None, None)))
+             for name, c in contrasts.items()}
+    if any(None in gain for gain in gains.values()):
+        decision, presentation = Decision.INVALID, None
     else:
-        decision = decide(protocol, support, valid, intervals)
+        decision = decide(protocol, support, valid, gains)
+        # An observation only: it does not show that evidence adds nothing beyond presentation.
+        presentation = gains["irrelevant_minus_claim_only"][1] > 0
     return {"decision": decision.value, "false_claims": support[0], "true_claims": support[1],
+            "independent_groups": len(set(groups.values())), "presentation_effect_observed": presentation,
             "arms": summary, "contrasts": contrasts,
-            "scope": "development only; fact-checker-chosen sources, so not evidence about retrieval; "
+            "scope": "exploratory screen on development claims, not confirmation; "
+                     "fact-checker-chosen sources, so not evidence about retrieval; "
                      "intervals treat the irrelevant-evidence assignment as fixed"}
 
 
@@ -572,7 +573,10 @@ def score_run(sources_folder, plan, run, plan_sha256, stage_sha256):
     requests = load_requests(files["blind/requests.jsonl"], strict_json(files["manifest.json"].decode()), settings)
     replies = verify_run(run, requests, stage_sha256, settings)
     return {**evaluate(cohort, trials, replies, _load_labels(), protocol, settings),
-            "matching": cohort.matching(), "plan_sha256": plan_sha256, "stage_sha256": stage_sha256,
+            "matching": cohort.matching(),
+            **{name: strict_json(files["manifest.json"].decode())[name]
+               for name in ("source_exclusions", "case_exclusions")},
+            "plan_sha256": plan_sha256, "stage_sha256": stage_sha256,
             "run_summary_sha256": sha256((Path(run) / "summary.json").read_bytes())}
 
 

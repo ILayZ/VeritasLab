@@ -28,7 +28,7 @@ Each claim is its own control and is sent once per arm, in a fresh context, with
 sources while working towards a verdict, so the choice of sources can itself carry
 the outcome. E1 asks only whether this model uses such hand-picked evidence better than
 matched controls. Success would not show that a retriever works, and failure would not
-rule one out.
+rule one out. An independent retrieval arm is deferred to a separate preregistered study.
 
 ## Domain model
 
@@ -72,35 +72,49 @@ rule one out.
 
 ## Decision rule
 
+E1 is an **exploratory screen**: it decides whether a confirmatory study is worth
+building. It cannot confirm that evidence helps.
+
 The primary metric is ROC-AUC for ranking false claims, with 95% intervals that
-resample related-claim groups. An unusable reply counts as 0.5. Rules apply in order:
+resample related-claim groups. An unusable reply counts as 0.5. The two gains are
+relevant minus irrelevant evidence, and relevant evidence minus claim-only. Rules
+apply in order:
 
 | Condition | Decision |
 |---|---|
 | No admitted claims, fewer than 40 in either class, or under 95% usable replies in any arm | Invalid run |
-| Relevant beats **both** irrelevant and claim-only (both intervals above 0) | Advance to a new confirmatory set |
-| Irrelevant beats claim-only | Stop: the gain comes from presentation |
-| Either relevant-evidence gain has an upper bound below 0.10 | Stop: no useful gain |
+| **Both** gains have intervals above 0 and estimates of at least 0.10 | Advance to a new confirmatory set |
+| Either gain has an upper bound below 0.10 | Stop: no useful gain |
 | Otherwise | Inconclusive |
 
-Requiring both gains needs no multiplicity correction. Reported but not gated:
-false-claim recall when only the top 20% are reviewed, Brier score, citation
-counts and the comparison with `date_only`.
+If irrelevant evidence beats claim-only, the report says so
+(`presentation_effect_observed`). That does not show that the whole gain comes from
+presentation, so it does not decide the outcome.
 
-**Why the date control is not a gate.** Later development claims are more often
-true (exploratory AUC 0.63), and that check used these same labels, which favours
-the control. All model arms see the same date, so the primary contrast already
-holds it constant. Beating the date outright is underpowered here
-(`python experiments/evidence-v1/power.py`, 52 claims per class):
+Also reported, but not deciding: exclusions, number of independent groups, matching,
+false-claim recall when only the top 20% are reviewed, Brier score, citation counts and
+the comparison with `date_only`. Later development claims are more often true
+(exploratory AUC 0.63). All model arms see the same date, but this does not remove
+date-related differences in which sources were available. Any confirmatory set must be
+balanced by date and compared with the date baseline before claims about real triage.
 
-| True AUC with relevant evidence | Beats claim-only | Beats irrelevant | Beats date-only |
+### Chance of each decision
+
+From `python experiments/evidence-v1/power.py`, which runs the real rule on simulated
+scores with 52 claims per class and controls at AUC 0.50:
+
+| True AUC gain | Advance, ideal scores | Advance, realistic scores | Stop, realistic scores |
 |---:|---:|---:|---:|
-| 0.65 | 71% | 74% | 4% |
-| 0.70 | 95% | 97% | 15% |
-| 0.80 | 100% | 100% | 71% |
+| 0 | <1% | 1% | 52% |
+| 0.10 | 26% | 14% | 8% |
+| 0.15 | 60% | 33% | 2% |
+| 0.20 | 90% | 64% | <1% |
+| 0.25 | 99% | 88% | 0% |
 
-These are approximate and slightly optimistic because they ignore clustering.
-The confirmatory set must therefore be balanced by date.
+"Realistic" means grouped claims, probabilities rounded to 0.1, 20% neutral replies and
+3% lost ones. Those are assumptions, not measurements of Qwen3-4B. With 40 claims per
+class, a true gain of 0.20 advances 53% of the time. **An inconclusive result is likely
+unless the effect is large**, and it is not evidence that evidence fails to help.
 
 Intervals treat the irrelevant-evidence assignment as fixed. A packet may serve two
 claims, so they do not cover uncertainty from choosing different donors.

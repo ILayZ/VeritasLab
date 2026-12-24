@@ -13,10 +13,11 @@
   },
   "primary_metric": "ROC-AUC for ranking false claims, unusable replies counted as 0.5",
   "gates": [
-    "relevant_minus_irrelevant AUC interval above 0",
-    "relevant_minus_claim_only AUC interval above 0"
+    "relevant_minus_irrelevant AUC",
+    "relevant_minus_claim_only AUC"
   ],
   "secondary": [
+    "irrelevant_minus_claim_only AUC, reported as an observed presentation effect",
     "relevant_minus_date_only AUC (underpowered, reported not gated)",
     "false-claim recall at the review budget",
     "Brier",
@@ -96,5 +97,12 @@
       "path": "experiments/evidence-v1/key/labels.jsonl",
       "sha256": "cd8726a2a6d0ac8ce8236d9818bf2cfd3e1e0e90c5d2eb01ca723c0aafd63b6e"
     }
-  }
+  },
+  "decision": {
+    "purpose": "exploratory screen; chosen by the project owner on 2026-12-24",
+    "advance": "both gains have intervals above 0 and estimates of at least useful_auc_gain",
+    "stop": "either gain has an upper bound below useful_auc_gain",
+    "otherwise": "inconclusive"
+  },
+  "deferred": "independent retrieval, to a separately preregistered study"
 }

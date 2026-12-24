@@ -248,9 +248,11 @@ class Evaluation(unittest.TestCase):
         # All claims share one date here, so the date control must carry no signal.
         self.assertEqual(report["arms"]["date_only"]["roc_auc"], 0.5)
 
-    def test_gain_from_any_passage_is_an_artifact(self):
+    def test_gain_from_any_passage_stops_and_is_reported(self):
         report = self.run_with({e.Arm.RELEVANT, e.Arm.IRRELEVANT})
-        self.assertEqual(report["decision"], "stop_presentation_artifact")
+        self.assertEqual(report["decision"], "stop_no_useful_gain")
+        self.assertTrue(report["presentation_effect_observed"])
+        self.assertFalse(self.run_with({e.Arm.RELEVANT})["presentation_effect_observed"])
 
     def test_constant_model_shows_no_gain(self):
         self.assertEqual(self.run_with(set())["decision"], "stop_no_useful_gain")
@@ -277,11 +279,22 @@ class Evaluation(unittest.TestCase):
         with self.assertRaises(ValueError):
             e.evaluate(self.cohort, self.trials, {}, self.labels, PROTOCOL, SETTINGS)
 
-    def test_wide_interval_is_inconclusive(self):
-        intervals = {"relevant_minus_irrelevant": (-0.02, 0.2), "relevant_minus_claim_only": (0.01, 0.2),
-                     "irrelevant_minus_claim_only": (-0.1, 0.1)}
+    def test_decision_boundaries(self):
         valid = {arm.value: 1.0 for arm in e.Arm}
-        self.assertEqual(e.decide(PROTOCOL, (50, 50), valid, intervals), e.Decision.INCONCLUSIVE)
+        strong = (0.2, 0.05, 0.3)
+        for irrelevant, claim_only, expected in (
+                (strong, strong, e.Decision.ADVANCE),
+                ((0.1, 0.01, 0.2), strong, e.Decision.ADVANCE),
+                # Significant but too small to matter.
+                ((0.02, 0.005, 0.03), (0.02, 0.005, 0.04), e.Decision.NO_USEFUL_GAIN),
+                ((0.09, 0.01, 0.17), strong, e.Decision.INCONCLUSIVE),
+                # Large but uncertain: a presentation effect must not turn this into a stop.
+                ((0.08, -0.02, 0.18), (0.12, 0.05, 0.2), e.Decision.INCONCLUSIVE),
+                (strong, (0.1, 0.0, 0.2), e.Decision.INCONCLUSIVE),
+                (strong, (0.0, -0.09, 0.09), e.Decision.NO_USEFUL_GAIN)):
+            gains = {"relevant_minus_irrelevant": irrelevant, "relevant_minus_claim_only": claim_only,
+                     "irrelevant_minus_claim_only": (0.07, 0.01, 0.13)}
+            self.assertEqual(e.decide(PROTOCOL, (50, 50), valid, gains), expected, (irrelevant, claim_only))
 
     def test_review_budget_recall(self):
         key = {"a": 0, "b": 0, "c": 1, "d": 1}
