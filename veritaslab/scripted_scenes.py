@@ -12,6 +12,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from veritaslab.ekman_catalog import validate_catalog
 from veritaslab.face_features import canonical, digest, read_jsonl, sha
 
 SCHEMA_VERSION = 1
@@ -59,8 +60,9 @@ def supported_aus(value):
             and len(value) == len(set(value)) and value == sorted(value))
 
 
-def load_catalog(path: Path) -> set[str]:
-    # Catalog itself is a reviewed, versioned metadata file. Reject duplicate IDs.
+def _load_catalog_with_digest(path: Path) -> tuple[set[str], str]:
+    # Validate exactly the bytes whose digest is reported; avoid a second read.
+    # Reuse the upstream schema rather than trusting a version string and IDs.
     def strict_pairs(pairs):
         result = {}
         for k, v in pairs:
@@ -69,19 +71,18 @@ def load_catalog(path: Path) -> set[str]:
         return result
     def nonfinite(_):
         raise ValueError("catalog: nonfinite JSON value")
-    value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=strict_pairs,
+    raw = path.read_bytes()
+    value = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_pairs,
                        parse_constant=nonfinite)
-    require(isinstance(value, dict) and type(value.get("schema_version")) is int
-            and value["schema_version"] == 1 and value.get("catalog_version") == CATALOG_VERSION
-            and isinstance(value.get("techniques"), list), "unsupported catalog version")
-    ids = set()
-    for technique in value["techniques"]:
-        require(isinstance(technique, dict), "invalid catalog entry")
-        identifier = technique.get("technique_id")
-        require(isinstance(identifier, str) and re.fullmatch(r"EK-[A-Z0-9-]+", identifier) is not None
-                and identifier not in ids, "invalid/duplicate catalog ID")
-        ids.add(identifier)
-    require(bool(ids), "empty catalog")
+    require(isinstance(value, dict) and value.get("catalog_version") == CATALOG_VERSION,
+            "unsupported catalog version")
+    validate_catalog(value)
+    return {entry["technique_id"] for entry in value["techniques"]}, hashlib.sha256(raw).hexdigest()
+
+
+def load_catalog(path: Path) -> set[str]:
+    """Return IDs from the complete validated frozen-version catalog."""
+    ids, _ = _load_catalog_with_digest(path)
     return ids
 
 
@@ -230,22 +231,36 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--catalog", type=Path, required=True)
     p.add_argument("--annotations", type=Path, required=True)
-    p.add_argument("--observable-export", type=Path, help="New private output file; excludes narrative labels")
+    p.add_argument("--observable-export", type=Path,
+                   help="New private output file and .manifest.json sidecar; excludes narrative labels")
     p.add_argument("--authorized-local-copy", action="store_true",
                    help="Declare that non-synthetic metadata is from footage already authorized for local use")
     args = p.parse_args()
     try:
         rows = read_jsonl(args.annotations)
-        ids = load_catalog(args.catalog)
+        ids, catalog_digest = _load_catalog_with_digest(args.catalog)
         report = validate_annotations(rows, ids)
         require(report["source_kind"] == "synthetic" or args.authorized_local_copy,
                 "authorized_local input requires explicit --authorized-local-copy declaration")
-        report["input_sha256"] = {"catalog": digest(args.catalog), "annotations": digest(args.annotations)}
+        report["input_sha256"] = {"catalog": catalog_digest, "annotations": digest(args.annotations)}
         if args.observable_export:
             data = "".join(canonical(r)+"\n" for r in observable_export(rows, ids))
-            with args.observable_export.open("x", encoding="utf-8") as f:
-                f.write(data)
             report["observable_export_sha256"] = hashlib.sha256(data.encode("utf-8")).hexdigest()
+            manifest = args.observable_export.with_name(args.observable_export.name + ".manifest.json")
+            # Open both exclusively; if a sidecar collision or failed write occurs,
+            # remove only files created by this invocation, not existing artifacts.
+            created = []
+            try:
+                with args.observable_export.open("x", encoding="utf-8", newline="") as f:
+                    created.append(args.observable_export)
+                    with manifest.open("x", encoding="utf-8", newline="") as m:
+                        created.append(manifest)
+                        f.write(data)
+                        m.write(json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n")
+            except (OSError, ValueError):
+                for path in reversed(created):
+                    path.unlink(missing_ok=True)
+                raise
     except (ValueError, OSError, TypeError) as exc:
         p.error(str(exc))
     print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
