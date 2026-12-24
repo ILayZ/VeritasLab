@@ -1,0 +1,345 @@
+{
+  "cases": {
+    "V3-016922de0ab7e929": [
+      {
+        "aliases": [
+          "2019-02-17"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-023ae02c91a52a1d": [
+      {
+        "aliases": [
+          "American"
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "2011-03-23"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-027c91b701f4fb14": [
+      {
+        "aliases": [
+          "Sandy"
+        ],
+        "kind": "EVENT"
+      },
+      {
+        "aliases": [
+          "2013-01-08"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-038f07f4a0eaed46": [
+      {
+        "aliases": [
+          "2016-11-13"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-05bd8cabe57e5a96": [
+      {
+        "aliases": [
+          "George W. Bush"
+        ],
+        "kind": "PERSON"
+      },
+      {
+        "aliases": [
+          "2012-09-23"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-087a94b37a612a9c": [
+      {
+        "aliases": [
+          "Minnesota"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "2010-11-13"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-0cff0a58d03202a0": [
+      {
+        "aliases": [
+          "California"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "2017-06-06"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-0e257b3350c32247": [
+      {
+        "aliases": [
+          "United States"
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "Washington, D.C."
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "2015-09-24"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-110dc7008ef7bbb9": [
+      {
+        "aliases": [
+          "2014-01-13"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-1e71000cc28ca14e": [
+      {
+        "aliases": [
+          "Arizona"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "2010-04-26"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-1f062c5d445070ff": [
+      {
+        "aliases": [
+          "Rhode Island"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "Democratic"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "2012-09-27"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-1f5ee8f151b876de": [
+      {
+        "aliases": [
+          "Massachusetts"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "Scott Brown"
+        ],
+        "kind": "PERSON"
+      },
+      {
+        "aliases": [
+          "Congress"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "2012-10-16"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-217d7e7b39884763": [
+      {
+        "aliases": [
+          "Dunkin’ Donuts"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "2012-06-05"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-226e2acffef64844": [
+      {
+        "aliases": [
+          "Republican"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "Obamacare"
+        ],
+        "kind": "LAW"
+      },
+      {
+        "aliases": [
+          "Americans"
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "2017-05-09"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-259f35b7fc511093": [
+      {
+        "aliases": [
+          "2018-08-22"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-281e011c03c0a2ec": [
+      {
+        "aliases": [
+          "2010"
+        ],
+        "kind": "DATE"
+      },
+      {
+        "aliases": [
+          "2013-06-04"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-2ab2541c30669a4f": [
+      {
+        "aliases": [
+          "Wisconsin"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "U.S."
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "Mary Burke"
+        ],
+        "kind": "PERSON"
+      },
+      {
+        "aliases": [
+          "2014-06-23"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-2dd5d109faba7e4c": [
+      {
+        "aliases": [
+          "America"
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "Gulf Coast"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "Texas"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "Louisiana"
+        ],
+        "kind": "PLACE"
+      },
+      {
+        "aliases": [
+          "2019-09-23"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-2fb2b2a713a9dec6": [
+      {
+        "aliases": [
+          "Mitt Romney"
+        ],
+        "kind": "PERSON"
+      },
+      {
+        "aliases": [
+          "United States"
+        ],
+        "kind": "COUNTRY"
+      },
+      {
+        "aliases": [
+          "2012-08-12"
+        ],
+        "kind": "DATE"
+      }
+    ],
+    "V3-32a016a45647cb5e": [
+      {
+        "aliases": [
+          "Senate Republicans"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "Amy Coney Barrett"
+        ],
+        "kind": "PERSON"
+      },
+      {
+        "aliases": [
+          "Supreme Court"
+        ],
+        "kind": "ORG"
+      },
+      {
+        "aliases": [
+          "2020-10-10"
+        ],
+        "kind": "DATE"
+      }
+    ]
+  },
+  "schema_version": 1
+}
