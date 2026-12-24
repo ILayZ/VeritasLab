@@ -1,5 +1,7 @@
 # EVAL-03 frozen protocol v1 — synthetic diagnostic only
 
+Catalog scope remains 14 hypothesis IDs from 7 of 48 episode commentaries (1 attempted but unavailable; 40 unreviewed), with **zero independently validated deception rules**. The evidence matrix covers all 14 cataloged techniques, not the entire series. Issue #28 remains open for further commentary coverage.
+
 ## Scope and dependencies
 
 This version implements the comparison plumbing for #35; the experiment on independently validated real interviews is **blocked**, not completed. No footage requested or committed, no external model calls, no licenses or agreements signed. Do not select or train a real model on the known Holmes targets. No real holdout inference. See [external corpus screening](../external-screen/README.md) for metadata-only quarantine (#3). Existing Holmes common support was 154/156 WSJ and 120/273 CNBC; low resolution, editing and alignment loss motivate reporting both matched and standalone coverage. No historical target was used in this fixture.
