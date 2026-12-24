@@ -16,15 +16,17 @@ import json
 import math
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from .metrics import paired_intervals, score
-from .evidence_run import (load_requests, parse_forecast, private_directory, read_rows, require, stage_files,
-                           verify_run, write_private)
+from .evidence_run import (load_requests, parse_forecast, private_directory, read_rows, request_body, require,
+                           stage_files, verify_run, write_private)
 from .runner import canonical, sha256, strict_json
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPERIMENT = ROOT / "experiments/evidence-v1"
+# Everything that decides the plan or the result; frozen with the plan.
+ANALYSIS_CODE = ("evidence_ranking.py", "evidence_run.py", "metrics.py", "runner.py")
 
 
 # --- Value objects -----------------------------------------------------------
@@ -186,6 +188,7 @@ class Protocol:
     max_passages: int
     window_words: int
     window_stride: int
+    max_passage_bytes: int
     bm25_k1: float
     bm25_b: float
     max_donor_uses: int
@@ -219,9 +222,11 @@ def terms(text):
 
 
 def is_fact_check(url, text, protocol):
-    host = url_key(url).split("/")[0].split("?")[0].split(":")[0]
-    return (any(host == h or host.endswith("." + h) for h in protocol.fact_check_hosts)
-            or re.search(protocol.fact_check_pattern, urlsplit(url).path + "\n" + text, re.I) is not None)
+    """Search the whole URL, so archive wrappers and redirect parameters cannot hide a site."""
+    url = unquote(url)
+    hosts = "|".join(map(re.escape, protocol.fact_check_hosts))
+    return (re.search(rf"(?<![a-z0-9-])(?:{hosts})(?![a-z0-9-])", url, re.I) is not None
+            or re.search(protocol.fact_check_pattern, url + "\n" + text, re.I) is not None)
 
 
 def admit_sources(claim, sources, protocol):
@@ -245,7 +250,9 @@ def _windows(text, protocol):
     words = text.split()
     last = max(len(words) - protocol.window_words, 0)
     starts = [*range(0, last, protocol.window_stride), last]
-    return [" ".join(words[s:s + protocol.window_words]) for s in starts]
+    # The byte cap matters for text extracted without spaces, where one "word" can be a page.
+    return [" ".join(words[s:s + protocol.window_words]).encode()[:protocol.max_passage_bytes].decode(errors="ignore")
+            for s in starts]
 
 
 def select_packet(claim, sources, protocol):
@@ -442,7 +449,7 @@ def evaluate(cohort, trials, replies, labels, protocol, settings):
         decision = decide(protocol, support, valid, intervals)
     return {"decision": decision.value, "false_claims": support[0], "true_claims": support[1],
             "arms": summary, "contrasts": contrasts,
-            "scope": "development only; fact-checker-chosen sources are an upper bound on retrieval; "
+            "scope": "development only; fact-checker-chosen sources, so not evidence about retrieval; "
                      "intervals treat the irrelevant-evidence assignment as fixed"}
 
 
@@ -495,12 +502,14 @@ def build_plan(sources_folder):
     raw, sources = load_sources(sources_folder)
     cohort = Cohort.build(load_claims(), sources, protocol)
     trials = cohort.trials(_pinned("prompt").decode(), protocol)
+    for trial in trials:
+        request_body({"id": trial.id, "prompt": trial.prompt}, _protocol_document()["model"])
     files = {
         "blind/requests.jsonl": _dump({"id": t.id, "prompt": t.prompt} for t in trials),
         "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials)}
     files["manifest.json"] = canonical({
         "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes()),
-        "code_sha256": sha256(Path(__file__).read_bytes()), "sources_sha256": sha256(raw),
+        "code_sha256": {name: sha256((ROOT / "veritaslab" / name).read_bytes()) for name in ANALYSIS_CODE}, "sources_sha256": sha256(raw),
         "files_sha256": {name: sha256(content) for name, content in files.items()},
         "cases": len(cohort.cases), "trials": len(trials),
         "enough_cases": len(cohort.cases) >= 2 * protocol.min_cases_per_class,

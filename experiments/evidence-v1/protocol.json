@@ -26,6 +26,7 @@
     "max_passages": 3,
     "window_words": 120,
     "window_stride": 60,
+    "max_passage_bytes": 1200,
     "bm25_k1": 1.2,
     "bm25_b": 0.75,
     "max_donor_uses": 2,
@@ -39,7 +40,7 @@
       "truthorfiction.com",
       "poynter.org"
     ],
-    "fact_check_pattern": "politifact|pants on fire|pinocchio|fact[-_ ]?check",
+    "fact_check_pattern": "politifact|poligraph|truth[-_ ]o[-_ ]meter|pants on fire|pinocchio|fact[-_ ]?check",
     "order_seed": "E1-v1",
     "min_cases_per_class": 40,
     "min_valid_fraction": 0.95,
@@ -68,7 +69,7 @@
     "seed": 42,
     "max_output_tokens": 256,
     "max_reason_characters": 300,
-    "context_tokens": 4096,
+    "context_tokens": 8192,
     "threads": 6,
     "thinking": false,
     "retries": 0,
@@ -83,7 +84,7 @@
     },
     "citations": {
       "path": "experiments/evidence-v1/citations.jsonl",
-      "sha256": "922df5f414f7785b88b3f071f571eb6d08e487b52c280f0eebec57c796d6d16a"
+      "sha256": "1df1b3cd17e48ec2914331be752cd5410732f53c110c6af372e53e306ca55884"
     },
     "prompt": {
       "path": "prompts/evidence-claim-v1.txt",

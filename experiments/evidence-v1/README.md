@@ -24,10 +24,11 @@ Each claim is its own control and is sent once per arm, in a fresh context, with
 | `relevant_evidence` | passages from this claim's cited sources | the effect of evidence |
 | `date_only` | no model; later claims ranked truer | the known date shortcut |
 
-**This is an upper bound.** A fact-checker chose the cited sources while working
-towards a verdict. A real retriever would do worse. If relevant evidence fails
-here, retrieval work is hard to justify; if it succeeds, retrieval still has to
-be tested.
+**This is an oracle diagnostic, not a retrieval test.** A fact-checker chose the cited
+sources while working towards a verdict, so the choice of sources can itself carry
+the outcome. E1 asks only whether this model uses such hand-picked evidence better than
+matched controls. Success would not show that a retriever works, and failure would not
+rule one out.
 
 ## Domain model
 
@@ -54,6 +55,8 @@ be tested.
 3. The retrieved bytes are kept and checked by SHA-256. The collector copies the full
    text without picking excerpts or consulting the verdict. **Code cannot confirm that
    the text was extracted faithfully or that the reviewer was independent.**
+   A passage is also capped at 1,200 bytes, and `plan` refuses any prompt that might not
+   fit in the model context.
 4. A repeated URL, document or text counts once per claim.
 5. An irrelevant packet comes from another group, predates the claim, has the same
    number of passages and a word count within a 1.25 ratio, and shares no cited URL.

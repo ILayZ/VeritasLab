@@ -82,10 +82,13 @@ class SourceAdmission(unittest.TestCase):
 
     def test_fact_checks_are_recognized_by_host_path_or_text(self):
         for url in ("https://www.politifact.com/a", "https://factcheck.org./record",
-                    "https://paper.example/fact-checker/a",
+                    "https://paper.example/fact-checker/a", "https://radio.example/2012/06/poligraph_partl.shtml",
+                    "https://web.archive.org/web/20150101000000/http://www.snopes.com/politics/x.asp",
+                    "https://archive.org/x?url=https%3A%2F%2Fwww.fullfact.org%2Fa",
                     "https://web.archive.org/web/20140101000000/https://factcheck.org./record"):
             self.assertTrue(e.is_fact_check(url, "", PROTOCOL), url)
-        self.assertFalse(e.is_fact_check("https://notfactcheckorg.example/a", "", PROTOCOL))
+        for url in ("https://mypoynter.org/a", "https://snopes.community/a", "https://census.gov/quickfacts/me"):
+            self.assertFalse(e.is_fact_check(url, "", PROTOCOL), url)
         s = source(claim(1), text="PolitiFact rated this item1")
         self.assertEqual(self.reason(claim(1), s), {s.id: e.Exclusion.FACT_CHECK})
 
@@ -120,6 +123,11 @@ class PassageSelection(unittest.TestCase):
         for p in packet.passages:
             self.assertIn("item1", p.text)
             self.assertLessEqual(len(p.text.split()), PROTOCOL.window_words)
+
+    def test_text_without_spaces_is_capped(self):
+        c = claim(1)
+        packet = e.select_packet(c, [source(c, text=c.text + " " + "é9" * 25_000)], PROTOCOL)
+        self.assertLessEqual(len(packet.passages[0].text.encode()), PROTOCOL.max_passage_bytes)
 
     def test_last_words_of_a_document_are_reachable(self):
         c = claim(1)
@@ -279,7 +287,7 @@ class ProjectInputs(unittest.TestCase):
         with mock.patch.object(Path, "read_bytes", lambda path: opened.add(path.name) or real(path)):
             claims, rows = e.load_claims(), e.collection_worklist()
         self.assertEqual(opened, {"claims.jsonl", "citations.jsonl"})
-        self.assertEqual((len(claims), len({c.group for c in claims}), len(rows)), (120, 100, 744))
+        self.assertEqual((len(claims), len({c.group for c in claims}), len(rows)), (120, 100, 743))
         self.assertEqual({frozenset(r) for r in rows}, {frozenset({"claim_id", "url", "needed_before"})})
         for r in e.read_rows(e._pinned("claims")):
             self.assertEqual(set(r), {"id", "claim", "as_of", "group_id"})

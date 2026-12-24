@@ -18,6 +18,7 @@ import stat
 
 from .runner import Reply, canonical, sha256, strict_json
 
+TEMPLATE_TOKENS = 64         # generous allowance for the chat template
 PROBABILITIES = tuple(n / 100 for n in range(101))
 INPUTS = ("requests.jsonl", "plan-manifest.json", "support.json")
 RECEIPT = "stage.json"
@@ -36,7 +37,8 @@ def require(condition, message):
 
 
 def read_rows(raw):
-    return [strict_json(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    # Not splitlines(): it also breaks on U+2028 and similar, which are legal inside JSON text.
+    return [strict_json(line) for line in raw.decode("utf-8").split("\n") if line.strip()]
 
 
 def digest(path):
@@ -112,6 +114,9 @@ def request_body(row, settings):
     data = strict_json(row["prompt"].rsplit("\n", 1)[1])
     require(set(data) == {"id", "claim", "as_of", "passages"} and data["id"] == row["id"],
             "Prompt does not match its blind schema")
+    # A byte-level tokenizer never makes more tokens than bytes, so this always fits.
+    available = settings["context_tokens"] - settings["max_output_tokens"] - TEMPLATE_TOKENS
+    require(len(row["prompt"].encode()) <= available, f"Prompt {row['id']} may not fit in the model context")
     labels = [p["label"] for p in data["passages"]]
     return {"model": settings["name"], "messages": [{"role": "user", "content": row["prompt"]}],
             "max_tokens": settings["max_output_tokens"], "temperature": settings["temperature"],

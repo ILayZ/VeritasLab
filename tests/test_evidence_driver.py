@@ -179,7 +179,33 @@ class Workflow(unittest.TestCase):
                     driver.run(output, weights, weights, calls, expected)
         self.assertFalse(self.out.exists())
 
+    def test_prompt_that_may_not_fit_the_context_stops_the_plan(self):
+        with mock.patch.object(e.Cohort, "trials", return_value=[]):
+            e.build_plan(self.sources)
+        settings = {**d.SETTINGS, "context_tokens": 1000}
+        row = contract.read_rows((self.plan / "blind/requests.jsonl").read_bytes())[0]
+        contract.request_body(row, d.SETTINGS)
+        with self.assertRaisesRegex(ValueError, "context"):
+            contract.request_body(row, settings)
+
+    def test_changed_analysis_code_invalidates_the_plan(self):
+        real = Path.read_bytes
+        with mock.patch.object(Path, "read_bytes",
+                               lambda path: real(path) + (b"#" if path.name == "metrics.py" else b"")):
+            with self.assertRaisesRegex(ValueError, "registered"):
+                e.check_plan(self.plan, e.build_plan(self.sources)[3], self.plan_sha)
+
     # Run
+
+    def test_unusual_line_separators_in_a_reply_survive(self):
+        self.make_stage()
+
+        def transport(body):
+            return envelope(json.dumps({**json.loads(answer(body)), "reason": "a\u2028b\u2029c\u0085d"},
+                                       ensure_ascii=False))
+        self.make_run(transport)
+        report = self.score()
+        self.assertEqual(report["arms"]["relevant_evidence"]["valid_fraction"], 1)
 
     def test_failures_are_recorded_as_null_and_never_retried(self):
         self.make_stage()
