@@ -213,25 +213,57 @@ def adapt(cases, pair_manifest, windows, frames):
     features = [{"id": p["id"], "features": {
         name: results[p["a_case"]][name]-results[p["b_case"]][name]
         for name in FEATURES}} for p in valid_pairs]
-    def in_fold(p, held):
-        return ((p["split"]=="test" and p["question"]==held) or
-                (p["split"]!="test" and p["question"]!=held and
-                 held in p["shared_held_questions"]))
-    coverage = {}
-    for held in (1,2,3,4):
-        coverage[str(held)] = {
-            split: {
-                "baseline_pairs": sum(p["eligible"] and in_fold(p,held) for p in
-                    manifest.values() if p["split"]==split),
-                "complete_pairs": sum(in_fold(p,held) for p in
-                    valid_pairs if p["split"]==split),
-            } for split in FOLDS
+    questions = (1, 2, 3, 4)
+    valid_ids = {p["id"] for p in valid_pairs}
+    def planned_in_fold(p, held):
+        # #55 run.select(): planned denominator is the question relation only.
+        return (p["question"] == held) == (p["split"] == "test")
+
+    def supported_in_fold(p, held):
+        # #55 actual support requires both baseline eligibility and held
+        # reference support in every partition, including test.
+        return (planned_in_fold(p, held) and p["eligible"] and
+                held in p["shared_held_questions"])
+
+    def counts(planned, eligible, baseline, complete):
+        # Mutually exclusive removals from the planned denominator: baseline
+        # exclusion, held-question reference support, then landmark attrition.
+        return {
+            "planned_pairs": planned,
+            "baseline_eligible_pairs": eligible,
+            "baseline_excluded_pairs": planned - eligible,
+            "reference_unsupported_pairs": eligible - baseline,
+            "baseline_pairs": baseline,
+            "landmark_attrition_pairs": baseline - complete,
+            "complete_pairs": complete,
         }
+
+    coverage = {}
+    for held in questions:
+        coverage[str(held)] = {}
+        for split in FOLDS:
+            planned = [p for p in manifest.values()
+                       if p["split"] == split and planned_in_fold(p, held)]
+            baseline = [p for p in planned if supported_in_fold(p, held)]
+            coverage[str(held)][split] = counts(
+                len(planned), sum(p["eligible"] for p in planned), len(baseline),
+                sum(p["id"] in valid_ids for p in baseline),
+            )
+    eligible = sum(p["eligible"] for p in manifest.values())
     return features, {
         "scope": "synthetic_adapter_only", "planned_pairs": len(pairs),
         "complete_pairs": len(valid_pairs), "blocked_pairs": len(pairs)-len(valid_pairs),
+        # Global availability before fold-specific reference support is not
+        # scoreability. Expose both loss categories and unsupported exports.
+        "baseline_eligible_pairs": eligible,
+        "baseline_excluded_pairs": len(pairs)-eligible,
+        "landmark_attrition_pairs": eligible-len(valid_pairs),
+        "exported_pairs_without_held_fold_support": sum(
+            not any(supported_in_fold(p, held) for held in questions)
+            for p in valid_pairs
+        ),
         "planned_clips": len(clips), "valid_tracks": sum(v is not None for v in results.values()),
-        "complete_pair_clips": 2*len(features), "baseline_eligible_pairs": sum(p["eligible"] for p in manifest.values()),
+        "complete_pair_clips": 2*len(features),
         "held_fold_coverage": coverage, "quality_reasons": dict(reasons),
     }
 

@@ -93,9 +93,31 @@ A−B feature vectors in frozen pair order, IDs separated as joins, with a
 coverage-only aggregate and SHA-256 digests of all inputs/outputs. Output is
 exclusive and private. Reuse #55's four held-question folds with 100 fit,
 30 calibration and 66 test speakers; retain identical complete pairs for all
-arms. The scaffold's synthetic held-fold coverage audit filters fit/cal on
-shared held-question support, test on the held question. It reads no
-ground-truth keys and does not score models.
+arms. The scaffold's synthetic held-fold coverage audit matches #55's
+selection: planned fit/calibration pairs have question != held, planned test
+pairs have question == held; actual baseline support in **all** partitions
+also requires baseline eligibility and the held question in
+`shared_held_questions`. A complete fold pair additionally needs both valid
+landmark tracks. Per fold and partition, `planned_pairs` decomposes into
+`baseline_excluded_pairs` (source baseline lacked features),
+`reference_unsupported_pairs` (baseline eligible but reference gate absent),
+`landmark_attrition_pairs` (baseline and reference support present, face
+tracks incomplete), and `complete_pairs`. Thus `baseline_pairs`, the denominator
+for fold landmark attrition, is `baseline_eligible_pairs` minus
+`reference_unsupported_pairs`; an empty denominator is not a measured zero
+attrition rate. These counts are independent of outcomes.
+
+The global export remains a label-free join of baseline-eligible pairs with
+two valid landmark tracks; global `complete_pairs` is this export's size,
+not a fold-scoreable count. Global `blocked_pairs` is the all-planned shortfall
+and equals `baseline_excluded_pairs + landmark_attrition_pairs` before
+fold-specific reference support. Global `landmark_attrition_pairs` uses
+`baseline_eligible_pairs` as denominator. Global `exported_pairs_without_held_fold_support`
+counts exports ineligible in every applicable fold; the consuming runner must
+join to the frozen #55 manifest and filter by held fold before fitting/scoring.
+`quality_reasons` counts clip-level landmark failures across all planned
+clips, not additional pair-level attrition. It reads no ground-truth keys
+and does not score models.
 
 ## Verification / remaining work
 
@@ -105,11 +127,13 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p test_i3d_landm
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 ```
 
-Twelve synthetic tests cover pair alignment, motion-only features and transform
-invariance, static geometry exclusion, zero/missing/nonfinite data, cuts,
+Fourteen synthetic tests cover pair alignment, motion-only features and transform
+invariance (including distinct static apertures and different constant aperture
+offsets across paired arms), static geometry exclusion, zero/missing/nonfinite data, cuts,
 confidence, duplicate/missing/orphan frames and windows, explicit review
 flags, source/speaker/time/fold mismatch, cross-fold leakage, base eligibility,
-per-fold coverage, no-label exact schema, deterministic CLI replay and input
+per-fold coverage including an eligible test pair without held-reference support,
+separate attrition denominators, no-label exact schema, deterministic CLI replay and input
 hashes, the source-file inventory, the fixed-rate and normalized-aperture
 envelope guards, and no overwrite. These are synthetic acceptance tests only. Real
 data or predictions are not included. The true future comparison must

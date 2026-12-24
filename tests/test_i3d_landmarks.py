@@ -94,12 +94,36 @@ class LandmarksTest(unittest.TestCase):
 
     def test_static_geometry_not_returned(self):
         args=fixtures()
+        # Distinct constant apertures in A and B make a leaked aperture mean
+        # or other static geometry impossible to hide by cancellation.
         for f in args[-1]:
-            f["points"]["lower_lip"]=[2,3.5]
+            arm=int(f["clip_id"].rsplit("_",1)[1])
+            f["points"]["lower_lip"]=[2,3.2+.4*arm]
+            f["points"]["left_lower_lid"]=[1.25,2.3+.2*arm]
+            f["points"]["right_lower_lid"]=[2.75,2.3+.3*arm]
         features,_=face.adapt(*args)
         for row in features:
-            self.assertTrue(all(abs(v)<1e-10 for v in row["features"].values()))
             self.assertEqual(set(row),{"id","features"})
+            self.assertEqual(set(row["features"]),set(face.FEATURES))
+            self.assertTrue(all(abs(v)<1e-10 for v in row["features"].values()))
+
+    def test_velocity_features_invariant_to_different_constant_aperture_offsets(self):
+        args=fixtures()
+        original,_=face.adapt(*args)
+        for f in args[-1]:
+            arm=int(f["clip_id"].rsplit("_",1)[1])
+            for point,offset in (("lower_lip",.2),
+                                 ("left_lower_lid",.1),
+                                 ("right_lower_lid",.3)):
+                f["points"][point][1]+=offset*(arm+1)
+        shifted,_=face.adapt(*args)
+        self.assertEqual(len(original),len(shifted))
+        for a,b in zip(original,shifted):
+            self.assertEqual(a["id"],b["id"])
+            self.assertEqual(set(a["features"]),set(b["features"]))
+            for name in face.FEATURES:
+                self.assertAlmostEqual(a["features"][name],b["features"][name])
+
 
     def test_missing_window_blocks_both(self):
         c,p,w,f=fixtures()
@@ -171,13 +195,75 @@ class LandmarksTest(unittest.TestCase):
         rows,summary=face.adapt(c,p,w,f)
         self.assertEqual(len(rows),2)
         self.assertEqual(summary["baseline_eligible_pairs"],2)
+        self.assertEqual(summary["baseline_excluded_pairs"],1)
+        self.assertEqual(summary["landmark_attrition_pairs"],0)
+        self.assertEqual(summary["blocked_pairs"],1)
         self.assertEqual(summary["held_fold_coverage"]["2"]["fit"]["baseline_pairs"],0)
         self.assertEqual(summary["held_fold_coverage"]["3"]["fit"]["complete_pairs"],1)
-        self.assertEqual(summary["held_fold_coverage"]["3"]["test"]["complete_pairs"],0)
-        self.assertEqual(summary["held_fold_coverage"]["3"]["test"]["baseline_pairs"],0)
+        self.assertEqual(summary["held_fold_coverage"]["3"]["test"], {
+            "planned_pairs":1,"baseline_eligible_pairs":0,"baseline_excluded_pairs":1,
+            "reference_unsupported_pairs":0,"baseline_pairs":0,
+            "landmark_attrition_pairs":0,"complete_pairs":0,
+        })
         p[0]["a_case"]=p[0]["b_case"]
         with self.assertRaises(ValueError):
             face.adapt(c,p,w,f)
+
+    def test_held_test_gate_and_separate_attrition_denominators(self):
+        # Both landmark tracks are valid but Q3 test lacks reference support.
+        for held_support in ([], [1,2,4]):
+            with self.subTest(support=held_support):
+                c,p,w,f=fixtures()
+                p[2]["shared_held_questions"]=held_support
+                # Cal Q2 is baseline-eligible and held-Q3 supported, but loses
+                # the pair because one landmark track is invalid.
+                bad=next(frame for frame in f if frame["clip_id"]==p[1]["a_case"])
+                bad["confidence"]=.5
+                # Fit Q1 is source-excluded even though tracks are valid.
+                p[0]["eligible"]=False
+                p[0]["a_exclusions"]=["source_quality"]
+                features,summary=face.adapt(c,p,w,f)
+                self.assertEqual([r["id"] for r in features],[p[2]["id"]])
+                self.assertEqual({k:summary[k] for k in (
+                    "planned_pairs","baseline_eligible_pairs","baseline_excluded_pairs",
+                    "landmark_attrition_pairs","blocked_pairs","complete_pairs",
+                    "exported_pairs_without_held_fold_support")}, {
+                    "planned_pairs":3,"baseline_eligible_pairs":2,"baseline_excluded_pairs":1,
+                    "landmark_attrition_pairs":1,"blocked_pairs":2,"complete_pairs":1,
+                    "exported_pairs_without_held_fold_support":1,
+                })
+                h3=summary["held_fold_coverage"]["3"]
+                self.assertEqual(h3["fit"],{
+                    "planned_pairs":1,"baseline_eligible_pairs":0,"baseline_excluded_pairs":1,
+                    "reference_unsupported_pairs":0,"baseline_pairs":0,
+                    "landmark_attrition_pairs":0,"complete_pairs":0,
+                })
+                self.assertEqual(h3["cal"],{
+                    "planned_pairs":1,"baseline_eligible_pairs":1,"baseline_excluded_pairs":0,
+                    "reference_unsupported_pairs":0,"baseline_pairs":1,
+                    "landmark_attrition_pairs":1,"complete_pairs":0,
+                })
+                self.assertEqual(h3["test"],{
+                    "planned_pairs":1,"baseline_eligible_pairs":1,"baseline_excluded_pairs":0,
+                    "reference_unsupported_pairs":1,"baseline_pairs":0,
+                    "landmark_attrition_pairs":0,"complete_pairs":0,
+                })
+                # Restoring only the valid reference gate changes fold
+                # eligibility, not planned denominator or landmark features.
+                p[2]["shared_held_questions"]=[3]
+                restored,report=face.adapt(c,p,w,f)
+                self.assertEqual(features,restored)
+                self.assertEqual(report["held_fold_coverage"]["3"]["test"],{
+                    "planned_pairs":1,"baseline_eligible_pairs":1,"baseline_excluded_pairs":0,
+                    "reference_unsupported_pairs":0,"baseline_pairs":1,
+                    "landmark_attrition_pairs":0,"complete_pairs":1,
+                })
+                self.assertEqual(report["exported_pairs_without_held_fold_support"],0)
+                for fold in report["held_fold_coverage"].values():
+                    for cell in fold.values():
+                        self.assertEqual(cell["planned_pairs"],sum(cell[k] for k in (
+                            "baseline_excluded_pairs","reference_unsupported_pairs",
+                            "landmark_attrition_pairs","complete_pairs")))
 
     def test_cross_fold_and_non_synthetic_rejected(self):
         args=fixtures()
