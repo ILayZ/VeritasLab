@@ -71,8 +71,10 @@ file against that receipt before use. #55 uses 100 fit / 30 calibration /
 66 test speakers and four outer held-question folds. The pair payload has separate opaque
 `id`, `speaker`, `question` (1–4), signed A−B `features` or null and
 `shared_held_questions`; labels only in fit/cal, separate private test key.
-For each held question h, train/calibrate only on q != h with h in
-`shared_held_questions` and test only on q == h, using the exact frozen
+For each held question h, train/calibrate only on q != h and test only on
+q == h; in **both** cases require baseline eligibility and h in
+`shared_held_questions` for actual fit/calibration/scoring, preserving the
+question-relation planned denominators. Use the exact frozen
 manifest, eligibility, weights and preprocessing specified by #55 (not this
 synthetic demonstration). Unsupported cases must remain unsupported in all
 arms. The synthetic row transform below checks only the shape of
