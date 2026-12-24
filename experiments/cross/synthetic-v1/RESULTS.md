@@ -80,3 +80,11 @@ abstain. The regression uses the committed three-scene synthetic registry
 and confirms that replacing its narrative label with unknown has no effect
 on the output. The registry does not certify target head motion: separate
 reviewed speech/gesture inputs still supply that evidence.
+
+Review hardening: reviewer IDs are restricted to ASCII opaque tokens
+compared case-insensitively; whitespace/case aliases cannot manufacture
+independence. Reviewed native-to-common scale must stay within the frozen
+0.95–1.05 range and supporting-frame cadence must pass in both clocks
+(100 ms maximum gap). These engineering gates are provisional, not
+empirically estimated thresholds. Two regression tests exercise aliases,
+extreme clock scaling and a 100 ms native gap that grows to 104 ms.

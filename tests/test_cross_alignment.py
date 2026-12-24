@@ -150,8 +150,24 @@ class CrossAlignmentTests(unittest.TestCase):
     def test_explicit_independent_key(self):
         c=example();p=detect(c);k=key(c,False)
         for keyrows in ([],[k,k],[dict(k,reviewer_ids=c["review"]["reviewer_ids"])],
-                        [dict(k,mismatch=0)]):
+                        [dict(k,mismatch=0)],
+                        [dict(k,reviewer_ids=["SYNTHETIC-INPUT-A","synthetic-key-b"])],
+                        [dict(k,reviewer_ids=["same"," SAME "])]):
             with self.assertRaises(ValueError):evaluate([c],[p],keyrows)
+    def test_reviewer_alias_rejected(self):
+        for ids in (["reviewer"," reviewer "],["reviewer","REVIEWER"]):
+            c=example(); c["review"]["reviewer_ids"]=ids
+            with self.assertRaises(ValueError):detect(c)
+
+    def test_scale_and_common_clock_cadence(self):
+        c=example()
+        c["clocks"]["speech"][0]["common_end_ms"]=1000000
+        self.assertEqual(detect(c)["reason"],"speech_clock_scale_outside_frozen_bounds")
+        c=example()
+        c["clocks"]["gesture"][0]["common_end_ms"]=10400
+        c["gesture"]["frame_pts_ms"]=[1100,1200,1300,1400,1500]
+        self.assertEqual(detect(c)["reason"],"mapped_frame_gap_too_large")
+
     def test_abstain_at_uncertain_bounds(self):
         c=example()
         c["clocks"]["speech"][0]["error_bound_ms"]=101

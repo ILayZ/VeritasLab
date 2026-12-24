@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -20,6 +21,7 @@ SHIFTS = (-100, 0, 100)
 MIN_OVERLAP_MS = 60
 MAX_SYNC_ERROR_MS = 100
 MAX_FRAME_GAP_MS = 100
+CLOCK_SCALE_RANGE = (0.95, 1.05)
 CASE_FIELDS = {"id", "domain", "source_kind", "media_sha256", "speaker_id",
                "utterance", "gesture", "clocks", "review"}
 DOMAINS = {"scripted", "game_object_description", "controlled", "interview", "trial"}
@@ -45,9 +47,17 @@ def identifier(x):
     return isinstance(x, str) and bool(x.strip()) and len(x) <= 512
 
 
+def reviewer_id(x):
+    return isinstance(x, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,95}", x.casefold()) is not None and x==x.strip() and x.isascii()
+
+
+def reviewer_token(x):
+    return x.casefold()
+
+
 def reviewed_ids(xs):
-    return (isinstance(xs, list) and all(identifier(s) for s in xs)
-            and len(xs) >= 2 and len(set(xs)) == len(xs))
+    return (isinstance(xs, list) and all(reviewer_id(s) for s in xs)
+            and len(xs) >= 2 and len({reviewer_token(s) for s in xs}) == len(xs))
 
 
 def boolfields(obj, names):
@@ -66,8 +76,8 @@ def validate(case):
     review = case["review"]
     if (not isinstance(review, dict) or set(review) != REVIEW_FIELDS or
         not isinstance(review["reviewer_ids"], list) or
-        not all(identifier(x) for x in review["reviewer_ids"]) or
-        len(review["reviewer_ids"]) != len(set(review["reviewer_ids"])) or
+        not all(reviewer_id(x) for x in review["reviewer_ids"]) or
+        len(review["reviewer_ids"]) != len({reviewer_token(x) for x in review["reviewer_ids"]}) or
         not boolfields(review, REVIEW_FIELDS - {"reviewer_ids"})):
         raise ValueError("Invalid review record")
     for name, fields, labels in (
@@ -119,9 +129,13 @@ def project(cue, segments):
                 return None, "clock_unreviewed_or_uncertain"
             scale = ((seg["common_end_ms"] - seg["common_start_ms"]) /
                      (seg["native_end_ms"] - seg["native_start_ms"]))
+            if not CLOCK_SCALE_RANGE[0] <= scale <= CLOCK_SCALE_RANGE[1]:
+                return None, "clock_scale_outside_frozen_bounds"
             base = seg["common_start_ms"]
             start, end = (base + (cue[k] - seg["native_start_ms"])*scale
                           for k in ("start_ms", "end_ms"))
+            if not span(start, end):
+                return None, "degenerate_common_clock_span"
             return {"start_ms": start, "end_ms": end,
                     "native_start_ms": cue["start_ms"], "native_end_ms": cue["end_ms"],
                     "evidence_ref": cue["evidence_ref"],
@@ -170,6 +184,9 @@ def detect(case):
     support_proj, reason = project(support, case["clocks"]["gesture"])
     if reason:
         return abstain("gesture_frame_support_" + reason)
+    scale=(support_proj["end_ms"]-support_proj["start_ms"])/(pts[-1]-pts[0])
+    if any((end-start)*scale > MAX_FRAME_GAP_MS for start,end in zip(pts,pts[1:])):
+        return abstain("mapped_frame_gap_too_large")
     out["speech_span"], out["gesture_span"] = a,b
     error = a["error_bound_ms"]+b["error_bound_ms"]
     out["alignment_confidence"] = {"reviewed": True, "combined_error_bound_ms": error,
@@ -237,7 +254,8 @@ def evaluate(cases, predictions, key_rows):
             or r["id"] in keys or r["id"] not in case_by_id or
             (r["mismatch"] is not None and type(r["mismatch"]) is not bool) or
             not identifier(r["evidence_ref"]) or not reviewed_ids(r["reviewer_ids"]) or
-            set(r["reviewer_ids"]) & set(case_by_id[r["id"]]["review"]["reviewer_ids"])):
+            {reviewer_token(x) for x in r["reviewer_ids"]} &
+            {reviewer_token(x) for x in case_by_id[r["id"]]["review"]["reviewer_ids"]}):
             raise ValueError("Invalid or non-independent mismatch review key")
         keys[r["id"]]=r
     if set(keys)!=set(case_by_id):
@@ -261,7 +279,8 @@ def evaluate(cases, predictions, key_rows):
         "scope":"No claim truth, emotion or intent inference", "groups":by_domain,
         "real_evaluation_status":"reviewed_local_metadata_only" if any(r["source_kind"]=="authorized_local" for r in cases) else "BLOCKED_NO_INDEPENDENT_REAL_MISMATCH_LABELS",
         "settings":{"stress_shifts_ms":list(SHIFTS),"minimum_overlap_ms":MIN_OVERLAP_MS,
-                    "maximum_frame_gap_ms":MAX_FRAME_GAP_MS,"maximum_sync_error_ms":MAX_SYNC_ERROR_MS}}
+                    "maximum_frame_gap_ms":MAX_FRAME_GAP_MS,"maximum_sync_error_ms":MAX_SYNC_ERROR_MS,
+                    "clock_scale_range":list(CLOCK_SCALE_RANGE)}}
 
 
 def read_lines(path):

@@ -47,6 +47,10 @@
   "schema_version": 1,
   "scope": "No claim truth, emotion or intent inference",
   "settings": {
+    "clock_scale_range": [
+      0.95,
+      1.05
+    ],
     "maximum_frame_gap_ms": 100,
     "maximum_sync_error_ms": 100,
     "minimum_overlap_ms": 60,
