@@ -43,7 +43,9 @@ Four held-question fold macro accuracy, with speaker-cluster 95% intervals, from
 | Shuffled labels | .5000 | [.4622,.5378] | .2616 |
 | Seeded random | .5005 | [.4351,.5680] | .4995 |
 
-Neutral Brier = .250; Q4 pair accuracy restricted text .1905, voice .3810, fusion .2619 and length/duration .0476. No robust improvement; every reported macro interval includes chance and Brier is worse than neutral. Do not reverse held-question scores or tune on Q4. #56 question-context and #57 face incremental evaluation cannot be treated as performance evidence without verified inputs. No application of these models to independent factual support has been performed or should be made a prerequisite to interpret this report. #55 ships in [PR #62](https://github.com/ILayZ/VeritasLab/pull/62) (head `d736e7a14faf8413dca0b9b89573fbd8cd742374`, exact push/PR matrices green at snapshot); its public aggregate report SHA-256 `a9c644983be2a40c39a174750b7aabc45851b619f80d3eaec9f00897852b109c` was rechecked. The earlier complete private report receipt is distinct (`5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9`). #56 [PR #61](https://github.com/ILayZ/VeritasLab/pull/61) has an outcome-independent synthetic interaction interface only, zero real fits, and all four exact prompts still missing. #57 [PR #60](https://github.com/ILayZ/VeritasLab/pull/60) has a synthetic face-motion adapter only, zero real face pairs. Their checked public fixture/docs digests are receipts in the matrix, not evidence of real performance.
+Neutral Brier = .250; Q4 pair accuracy restricted text .1905, voice .3810, fusion .2619 and length/duration .0476. No robust improvement; every reported macro interval includes chance and Brier is worse than neutral. Do not reverse held-question scores or tune on Q4. #56 question-context and #57 face incremental evaluation cannot be treated as performance evidence without verified inputs. No application of these models to independent factual support has been performed or should be made a prerequisite to interpret this report. #55 ships in [PR #62](https://github.com/ILayZ/VeritasLab/pull/62) (head `d736e7a14faf8413dca0b9b89573fbd8cd742374`, exact push/PR matrices green at snapshot); its public aggregate report SHA-256 `a9c644983be2a40c39a174750b7aabc45851b619f80d3eaec9f00897852b109c` was rechecked. The earlier complete private report receipt is distinct (`5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9`). #56 [PR #61](https://github.com/ILayZ/VeritasLab/pull/61) has an outcome-independent synthetic interaction interface only, zero real fits, and all four exact prompts still missing. #57 [PR #60](https://github.com/ILayZ/VeritasLab/pull/60) has a synthetic face-motion adapter only, zero real face pairs. The matrix’s `i3d_face_report` receipt is the original [FACE-03 documentation](https://github.com/ILayZ/VeritasLab/blob/49b8f323db6293f002ef9c57a0b7dc6d69193e37/docs/i3d-face-03.md) at the reviewed historical revision, SHA-256 `2376f6d286ede6ba0f049d38c093c516c2936f2d18c4d17b9b848c670c33d295`, not a real-data performance report.
+
+Review correction: `i3d_question_report` now records the exact original #54 private question report SHA-256 `35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048` (164329 bytes, matching its byte-identical private replay and the [historical #54 README](https://github.com/ILayZ/VeritasLab/blob/4f350043f98813d21c434cc8e8c8611245730eec/experiments/i3d/question-shift/README.md)). The previous `cc2e664952f3e8f74a74d4e0a7b8d9e007f578d35be88f20fa2cd9ac5256fa05` receipt could not be traced to the report, its checked replay, or any file in the exact private diagnostic ZIP. Only that receipt and the derived matrix digest are corrected; no inventory counts, scientific results, blocked directions, or any prior private results have changed. The new aggregate-only #54 macro/coverage projection is separate from the private report; the historical receipt must not be silently replaced by the projection.
 
 ## A separately reviewed freeze is required before any external run
 
@@ -60,7 +62,7 @@ This inventory intentionally has **no freeze execution or model/label-key interf
 
 ## Reproduce the blocked inventory
 
-`compatibility.json` pins the five existing public repository documents/inventories by SHA-256, publicly reported input digests from prior audits, and per-corpus evidence links. The external digests are receipts from those earlier public audits; this offline command checks their format, not the underlying private or absent materials. It verifies the five committed evidence digests locally, validates a strict aggregate-only schema, and enumerates all 42 directed decisions. It opens no external network source, private recording, claim text, feature rows, predictions, or target label keys.
+`compatibility.json` pins the five existing public repository documents/inventories by SHA-256, publicly reported input digests from prior audits, and per-corpus evidence links. The external digests are receipts from those earlier public audits; this offline command checks their format, not the underlying private or absent materials. #62 and #63 are referenced by their explicitly pinned historical branch heads above, not by whatever is currently on develop; their owner-local private replays are not executable with this public checkout. This frozen v1 snapshot intentionally requires the version-specific date lock `SNAPSHOT_V1`; a later snapshot needs a separately reviewed version, not a date override. It verifies the five committed evidence digests locally, validates a strict aggregate-only schema, and enumerates all 42 directed decisions. It opens no external network source, private recording, claim text, feature rows, predictions, or target label keys.
 
 From the repository root (Python 3.11+ stdlib):
 
@@ -68,6 +70,17 @@ From the repository root (Python 3.11+ stdlib):
 python -m veritaslab.eval05 > /tmp/veritas-eval05-report.json
 cmp experiments/eval05/v1/report.aggregate.json /tmp/veritas-eval05-report.json
 python -m unittest discover -s tests -p test_eval05.py -v
+```
+
+The two original baseline reports mentioned in the PR verification are `reports/constant.json` and `reports/negation.json` (and their JSONL prediction streams), **not** the #62 paired or #63 panel aggregates. They are public, reproducible by the existing offline CI commands:
+
+```sh
+for mode in constant negation; do
+    python -m veritaslab "$mode" > "/tmp/$mode.jsonl"
+    cmp "reports/$mode.jsonl" "/tmp/$mode.jsonl"
+    python -m veritaslab score "/tmp/$mode.jsonl" > "/tmp/$mode.json"
+    cmp "reports/$mode.json" "/tmp/$mode.json"
+done
 ```
 
 The acceptance criteria are met for the documented blocker branch of #59 only. Keep real validation and #52 open. No paid resources, new outreach, agreements, private records, footage or per-person outputs in GitHub.

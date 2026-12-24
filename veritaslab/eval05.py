@@ -15,6 +15,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "experiments/eval05/v1/compatibility.json"
+# Version-specific snapshot lock; later dates need their own reviewed protocol.
+SNAPSHOT_V1 = "2026-12-24"
 CORPORA = (
     "i3d_v2", "mu3d", "polly", "decepticon", "box_of_lies",
     "real_life_trial", "independent_panel",
@@ -113,7 +115,7 @@ def validate_matrix(obj):
     keys(obj, ("schema_version", "snapshot", "scope", "local_evidence_sha256", "input_sha256", "corpora"),
          "unknown or missing matrix fields")
     require(type(obj["schema_version"]) is int and obj["schema_version"] == 1, "unsupported version")
-    require(obj["snapshot"] == "2026-12-24", "unexpected snapshot date")
+    require(obj["snapshot"] == SNAPSHOT_V1, "unexpected snapshot date")
     require(obj["scope"] == "blocked_public_inventory_no_inference", "scope must remain blocked")
     local = obj["local_evidence_sha256"]
     keys(local, LOCAL_FILES, "local evidence set must be pinned")

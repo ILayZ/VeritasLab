@@ -88,6 +88,19 @@ class Eval05InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scope"):
             eval05.validate_matrix(bad)
 
+    def test_snapshot_date_is_version_specific(self):
+        self.assertEqual(self.obj["snapshot"], eval05.SNAPSHOT_V1)
+        bad = copy.deepcopy(self.obj)
+        bad["snapshot"] = "2026-12-25"
+        with self.assertRaisesRegex(ValueError, "snapshot date"):
+            eval05.validate_matrix(bad)
+
+    def test_corrected_historical_question_report_receipt(self):
+        self.assertEqual(
+            self.obj["input_sha256"]["i3d_question_report"],
+            "35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048",
+        )
+
     def test_evidence_digest_mismatch_and_unexpected_path(self):
         bad = copy.deepcopy(self.obj)
         bad["local_evidence_sha256"][eval05.LOCAL_FILES[0]] = "0" * 64

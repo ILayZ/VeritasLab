@@ -1230,7 +1230,7 @@
     "i3d_pair_report": "5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9",
     "i3d_pilot_report": "3c4d7572ddc2acc3ca85a4a5febac2f766c61a8cc531c391aa266612f195ec65",
     "i3d_protocol": "87e84a86f29803edc8754e62f87fceab233c46685891858096af01d7c1bc5140",
-    "i3d_question_report": "cc2e664952f3e8f74a74d4e0a7b8d9e007f578d35be88f20fa2cd9ac5256fa05",
+    "i3d_question_report": "35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048",
     "mu3d_agreement": "e266ead8a17700809cef2b51a7cfc888726d2e1a5ea29f324cd8aa0e3fe8d78b",
     "panel_manifest": "15c70b5bf3cdbe5680df7a43d91c5fedae1fb8481e065bc234f6eaf20ea8edbe",
     "panel_public_report": "3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0",
@@ -1245,7 +1245,7 @@
     "experiments/eval03/external-screen/polly-screen.json": "6073272728f04f1fcf3b788962eb6bc6f62e02d2be98a52bf119d283a163ecfd",
     "experiments/eval03/v1/README.md": "702a33b7b9b111e6486605afcb1e87fb508662083d6f5b4c1449f3c4737e470a"
   },
-  "matrix_sha256": "c0faf13f9f640a0c728c275fa0c6dca38a58acb9ae04cfc84163ff45cc162142",
+  "matrix_sha256": "a7150c9511758d7e18157c50dc8f4c101c270b818e47b0eb709146a4b0717336",
   "potential_same_family_future": 8,
   "schema_version": 1,
   "snapshot": "2026-12-24",
