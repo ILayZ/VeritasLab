@@ -1,6 +1,6 @@
 # DATA-06: version 1 scripted scene annotations
 
-Purpose: validate extraction of **observable cues** in performed/scripted scenes. This is not a real-world factuality or deception corpus. #28's version 1.0.0 catalog supplies stable technique IDs; a catalog entry is a hypothesis/reference, not evidence that a cue occurred or that a person lied. Disposition in the catalog is not a truth label.
+Purpose: validate extraction of **observable cues** in performed/scripted scenes. This is not a real-world factuality or deception corpus. #28's version 1.0.0 catalog supplies stable technique IDs; the complete upstream schema is validated before any ID can be used. A catalog entry is a hypothesis/reference, not evidence that a cue occurred or that a person lied. Disposition in the catalog is not a truth label.
 
 No real media, transcripts, scripts, agreement, reviewer identities or episode/actor mapping is included. This directory contains three entirely invented examples. Their media hashes are deterministic fixture tokens, not hashes of any footage. The two reviewer names per resolved item are invented test values. Actual performance and reviewer agreement are **not measured**.
 
@@ -56,9 +56,10 @@ python -m veritaslab.scripted_scenes \
   --annotations datasets/scripted-v1/annotations.synthetic.jsonl \
   --observable-export /tmp/scripted-cues.jsonl > /tmp/scripted-report.json
 cmp datasets/scripted-v1/synthetic-report.json /tmp/scripted-report.json
+cmp /tmp/scripted-cues.jsonl.manifest.json /tmp/scripted-report.json
 ```
 
-The export must not already exist. For actual authorized material, supply **private absolute local paths outside the checkout** for both annotations and export and add `--authorized-local-copy`. No source media is opened, downloaded, or copied by the validator. A private evidence index maps each opaque reference to source, locator, reviewer information and adjudication notes; the public fixture does not include that index. The validator outputs hashes for the catalog, input and optional observable export to make a run reproducible.
+Neither the export nor its automatically generated `<export>.manifest.json` sidecar may already exist. Keep the sidecar with the cue export; its full report contains the validated catalog-byte SHA256, annotation SHA256 and export-byte SHA256. The CLI writes the same report to stdout. For actual authorized material, supply **private absolute local paths outside the checkout** for both annotations and export and add `--authorized-local-copy`. No source media is opened, downloaded, or copied by the validator. A private evidence index maps each opaque reference to source, locator, reviewer information and adjudication notes; the public fixture does not include that index. The validator outputs hashes for the catalog, input and optional observable export to make a run reproducible.
 
 ## Synthetic verification
 
