@@ -1,0 +1,1 @@
+Strategy DIRECT v1. First compare the exact question and answer; identify whether the core requested proposition is explicitly addressed, partially addressed, or not addressed. Then complete all three assessments with the shared rubric.
