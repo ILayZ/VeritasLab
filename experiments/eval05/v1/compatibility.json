@@ -1,0 +1,466 @@
+{
+  "corpora": [
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "face_unavailable",
+        "no_recordings",
+        "alignment_review",
+        "unseen_target"
+      ],
+      "endpoint_family": "instructed_condition",
+      "id": "i3d_v2",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "observed",
+        "pair_counts": {
+          "calibration": {
+            "complete_by_question": [
+              18,
+              23,
+              29,
+              27
+            ],
+            "complete_speakers": null,
+            "planned": 120,
+            "planned_speakers": 30
+          },
+          "exposed_test": {
+            "complete_by_question": [
+              42,
+              44,
+              64,
+              42
+            ],
+            "complete_speakers": 65,
+            "planned": 264,
+            "planned_speakers": 66
+          },
+          "fit": {
+            "complete_by_question": [
+              63,
+              84,
+              98,
+              76
+            ],
+            "complete_speakers": null,
+            "planned": 400,
+            "planned_speakers": 100
+          }
+        },
+        "speakers": 196,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "planned_response",
+        "units": 1568
+      },
+      "label_basis": "Author-assigned truthful/deceptive narrative condition, not independent statement factuality or documented intent.",
+      "languages": {
+        "codes": [
+          "id"
+        ],
+        "limits": "Indonesian recordings; Indonesian and English-derived text tables are not separate speech languages."
+      },
+      "modalities": {
+        "face": {
+          "availability": "unavailable",
+          "feature_contract": "v2 has no facial landmarks; v1 incomplete. #57 adapter synthetic only, zero real face pairs."
+        },
+        "text": {
+          "availability": "feature_table",
+          "feature_contract": "Author-published numerical text features; no equivalence established with external transcript extraction."
+        },
+        "voice": {
+          "availability": "feature_table",
+          "feature_contract": "Author-published acoustic/pause tables; units, extraction recipe and alignment not harmonized with any external raw recording."
+        }
+      },
+      "pair_definition": "Observed two conditions per participant and question; #55 has eligible same-participant same-question pairs; the exposed test is not a new independent external cohort.",
+      "question_context": "Four task IDs; exact wording unverified for all four. #56 synthetic adapter has zero real pair fits or scores.",
+      "references": [
+        "https://doi.org/10.5281/zenodo.24387696",
+        "https://github.com/ILayZ/VeritasLab/pull/53",
+        "https://github.com/ILayZ/VeritasLab/pull/54",
+        "https://github.com/ILayZ/VeritasLab/issues/55",
+        "https://github.com/ILayZ/VeritasLab/issues/56",
+        "https://github.com/ILayZ/VeritasLab/issues/57",
+        "https://github.com/ILayZ/VeritasLab/pull/60",
+        "https://github.com/ILayZ/VeritasLab/pull/61",
+        "https://github.com/ILayZ/VeritasLab/pull/62"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "authorization",
+        "no_recordings",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "unseen_target"
+      ],
+      "endpoint_family": "instructed_condition",
+      "id": "mu3d",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "reported",
+        "pair_counts": null,
+        "speakers": 80,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "planned_response",
+        "units": 320
+      },
+      "label_basis": "Reported honest/dishonest instructed relationship descriptions crossed with positive/negative emotional valence; independent factual truth is not established.",
+      "languages": {
+        "codes": [],
+        "limits": "Actual recording languages and translation compatibility unverified; no language asserted."
+      },
+      "modalities": {
+        "face": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "Restricted video archive not acquired; no landmarks or verified face tracks."
+        },
+        "text": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "Authorized codebook and aligned transcript required; no feature contract instantiated."
+        },
+        "voice": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "Restricted video/audio archive not acquired; extraction recipe and timestamps unavailable."
+        }
+      },
+      "pair_definition": "Reported 4 condition clips per participant; same relationship/question and label mapping to I3D require codebook review, not assumed.",
+      "question_context": "Original question wording, prompts and codebook not available.",
+      "references": [
+        "https://sc.lib.miamioh.edu/items/79ac38da-cb8e-4eff-be92-ee8765a5c72c",
+        "https://github.com/ILayZ/VeritasLab/issues/46"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "authorization",
+        "no_recordings",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "independent_evidence",
+        "unseen_target"
+      ],
+      "endpoint_family": "factual_support_candidate",
+      "id": "polly",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "observed",
+        "pair_counts": null,
+        "speakers": 76,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "archive_metadata_row",
+        "units": 148
+      },
+      "label_basis": "Public CSV clip-level T/F conventions with mainly false fact-check pointers. Atomic claim-level independent labels remain unverified; no inference of intent.",
+      "languages": {
+        "codes": [
+          "en",
+          "es",
+          "fr",
+          "pt",
+          "fil",
+          "tr"
+        ],
+        "limits": "Native language metadata includes dubbed cases; translation or dubbing is not validated native speech."
+      },
+      "modalities": {
+        "face": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "148 expected original filenames matched in Video.zip directory; no native face tracks or resolution verification."
+        },
+        "text": {
+          "availability": "annotation_only",
+          "feature_contract": "148 matched automated transcript associations; no reviewed claim extraction or harmonized text features."
+        },
+        "voice": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "Official archive inventory and audio HEAD only; no authorized recordings acquired or decoded."
+        }
+      },
+      "pair_definition": "72 both-label speakers and 59 same-source candidates; no reviewed same-question pairs. Native English only 33 both-label speakers.",
+      "question_context": "Mixed speeches/interviews/narration, clipping and translations; exact antecedent question and speaker spans unresolved.",
+      "references": [
+        "https://www.mbolonkin.info/research/polly/",
+        "https://github.com/ILayZ/VeritasLab/issues/49"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "authorization",
+        "no_recordings",
+        "no_manifest",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "independent_evidence",
+        "unseen_target"
+      ],
+      "endpoint_family": "factual_support_candidate",
+      "id": "decepticon",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "reported",
+        "pair_counts": null,
+        "speakers": 100,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "reported_statement",
+        "units": 202
+      },
+      "label_basis": "Reported six PolitiFact editorial categories; no released manifest located. Binary independent claim-evidence mapping is not established.",
+      "languages": {
+        "codes": [
+          "en"
+        ],
+        "limits": "Reported English political clips; language and exact versions cannot be verified without manifest."
+      },
+      "modalities": {
+        "face": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "No linked source video acquired."
+        },
+        "text": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "Manifest, transcripts and claim labels not released to this project."
+        },
+        "voice": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "No linked source audio acquired."
+        }
+      },
+      "pair_definition": "Reported statement clips, no verified within-person same-question pairs.",
+      "question_context": "Reported short/long clip variants; question context and exact claim boundaries unavailable.",
+      "references": [
+        "https://doi.org/10.1109/TAFFC.2025.3591205",
+        "https://github.com/ILayZ/VeritasLab/issues/47"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "authorization",
+        "no_recordings",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "independent_evidence",
+        "unseen_target"
+      ],
+      "endpoint_family": "game_description",
+      "id": "box_of_lies",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "observed",
+        "pair_counts": null,
+        "speakers": 24,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "annotation_round",
+        "units": 68
+      },
+      "label_basis": "Game description convention and object reveal; zero independently reviewed object labels. Not instructed matched factuality or general deliberate intent.",
+      "languages": {
+        "codes": [
+          "en"
+        ],
+        "limits": "English game dialogue; speaker and annotation alignment unverified."
+      },
+      "modalities": {
+        "face": {
+          "availability": "annotation_only",
+          "feature_contract": "Face/head observation spans, not independently aligned native landmark or AU feature tables."
+        },
+        "text": {
+          "availability": "annotation_only",
+          "feature_contract": "Nonempty guest/host transcript candidates; independent object and pre-reveal review missing."
+        },
+        "voice": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "No authorized source audio acquired."
+        }
+      },
+      "pair_definition": "68 annotated rounds, 23 caption-distinct guests plus recurring host; all one strict speaker-connected component, no genuine same-question matched pairs.",
+      "question_context": "Annotated verbal/gesture spans only; pre-reveal cutoff, exact question/answer and complete source clock unverified.",
+      "references": [
+        "https://aclanthology.org/N19-1175/",
+        "https://github.com/ILayZ/VeritasLab/issues/48"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "authorization",
+        "no_recordings",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "independent_evidence",
+        "unseen_target"
+      ],
+      "endpoint_family": "trial_outcome_proxy",
+      "id": "real_life_trial",
+      "inventory": {
+        "authorized_recordings": 0,
+        "basis": "observed",
+        "pair_counts": null,
+        "speakers": 56,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "archive_clip",
+        "units": 121
+      },
+      "label_basis": "Original verdict/exoneration/witness-role proxies; no independently verified claim-level evidence, prohibited substitution for either condition or factual support.",
+      "languages": {
+        "codes": [
+          "en"
+        ],
+        "limits": "Release transcripts English; no independently reviewed audiovisual language alignment."
+      },
+      "modalities": {
+        "face": {
+          "availability": "annotation_only",
+          "feature_contract": "121 gesture annotation rows, not equivalent to verified raw face features."
+        },
+        "text": {
+          "availability": "annotation_only",
+          "feature_contract": "121 nonempty transcript TXT; no proposition evidence mapping or harmonized features."
+        },
+        "voice": {
+          "availability": "reported_not_obtained",
+          "feature_contract": "No authorized courtroom recordings decoded."
+        }
+      },
+      "pair_definition": "121 matches to grouping crosswalk, 56 pseudonymous speakers, 32 trials; five both-label speakers under source proxy, not reviewed pairs.",
+      "question_context": "Transcripts/gesture CSV and ID crosswalk inspected, complete questions and target speaker/cuts unverified.",
+      "references": [
+        "https://lit.eecs.umich.edu/deceptiondetection/",
+        "https://github.com/ILayZ/VeritasLab/issues/50"
+      ]
+    },
+    {
+      "blockers": [
+        "cross_corpus_disjointness",
+        "source_fit_freeze",
+        "target_cohort_freeze",
+        "label_mapping",
+        "pair_mapping",
+        "language_harmonization",
+        "question_context",
+        "feature_contract",
+        "alignment_review",
+        "independent_evidence",
+        "unseen_target"
+      ],
+      "endpoint_family": "factual_support_candidate",
+      "id": "independent_panel",
+      "inventory": {
+        "authorized_recordings": 4,
+        "basis": "observed_candidate",
+        "pair_counts": null,
+        "speakers": 4,
+        "strict_eligible_pairs": 0,
+        "strict_eligible_speakers": 0,
+        "unit_type": "reviewed_claim_group",
+        "units": 8
+      },
+      "label_basis": "Eight independently evidence-reviewed factual groups (four supported, four contradicted); not binary clip labels, documented intent or independently aligned benchmark cases.",
+      "languages": {
+        "codes": [
+          "en"
+        ],
+        "limits": "Federal English-language source recordings; exact reviewed speech-to-face alignment and feature contract pending."
+      },
+      "modalities": {
+        "face": {
+          "availability": "private_candidate_unreviewed",
+          "feature_contract": "Native face sampling exists, but camera-cut exclusions and exact human alignment unresolved; no shared feature definition."
+        },
+        "text": {
+          "availability": "private_candidate_unreviewed",
+          "feature_contract": "Private pinned ASR/caption and evidence groups; exact approved boundaries and independent semantic dedup not complete."
+        },
+        "voice": {
+          "availability": "private_candidate_unreviewed",
+          "feature_contract": "Private native clips decoded; no same locked I3D acoustic recipe or completed independent clock review."
+        }
+      },
+      "pair_definition": "Six private contexts across four speakers/sources; four same-source opposite-label groups, two linked mixed contexts, zero distinct-context provisional matches or strict matched pairs.",
+      "question_context": "All eight groups retain exact clock/alignment/face/context/split/dedup/claim-only-input/matching-covariate blockers. No distinct-context matched pairs.",
+      "references": [
+        "https://github.com/ILayZ/VeritasLab/issues/51",
+        "https://github.com/ILayZ/VeritasLab/issues/52",
+        "https://github.com/ILayZ/VeritasLab/issues/58",
+        "https://github.com/ILayZ/VeritasLab/pull/63"
+      ]
+    }
+  ],
+  "input_sha256": {
+    "box_annotation_zip": "50072c27a02cdaa962f254edd4bcbbe20318eb59b15010b67d8a028ecbef0bfe",
+    "i3d_face_report": "2376f6d286ede6ba0f049d38c093c516c2936f2d18c4d17b9b848c670c33d295",
+    "i3d_pair_manifest": "da5bba24fe3f847da09737f56aa0deae0d5db87ab3aa4b58e7005f8a3b76b651",
+    "i3d_pair_protocol": "7cf6c52203a83d53f06260c3a0803db6f9345740f3b43d9127f2a7db2b8f89b0",
+    "i3d_pair_public_report": "a9c644983be2a40c39a174750b7aabc45851b619f80d3eaec9f00897852b109c",
+    "i3d_pair_report": "5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9",
+    "i3d_pilot_report": "3c4d7572ddc2acc3ca85a4a5febac2f766c61a8cc531c391aa266612f195ec65",
+    "i3d_protocol": "87e84a86f29803edc8754e62f87fceab233c46685891858096af01d7c1bc5140",
+    "i3d_question_report": "cc2e664952f3e8f74a74d4e0a7b8d9e007f578d35be88f20fa2cd9ac5256fa05",
+    "mu3d_agreement": "e266ead8a17700809cef2b51a7cfc888726d2e1a5ea29f324cd8aa0e3fe8d78b",
+    "panel_manifest": "15c70b5bf3cdbe5680df7a43d91c5fedae1fb8481e065bc234f6eaf20ea8edbe",
+    "panel_public_report": "3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0",
+    "polly_csv": "5cb2ea3fc9d47ed4e2d4c1b232ffafd0f75a155866636a78a58d024c1b5cd12c",
+    "polly_transcripts": "10ed5e96cbda2da8dd9f3a577141d8cf2155d4056668f21560e28f163f9dcc26",
+    "polly_video_central_directory": "c4592586da59f0ec8f5c8e7f9fb4f4385b6ac0f8b0d4dd3f03c3227f7b341c57"
+  },
+  "local_evidence_sha256": {
+    "datasets/mu3d-v1/README.md": "7dea754f0b818ca082ce5b70a633329b57a440de4f2a2a3141787474506dcd00",
+    "datasets/transfer-v1/README.md": "615c0527318134f8554edccc5fb96f4dac5bbee279a03dd232762fd54cd84ad2",
+    "experiments/box-of-lies/official-v1-inventory.json": "814bf063a7332440f042791246c5921b61f6b59569a65585312660caaf8e9203",
+    "experiments/eval03/external-screen/polly-screen.json": "6073272728f04f1fcf3b788962eb6bc6f62e02d2be98a52bf119d283a163ecfd",
+    "experiments/eval03/v1/README.md": "702a33b7b9b111e6486605afcb1e87fb508662083d6f5b4c1449f3c4737e470a"
+  },
+  "schema_version": 1,
+  "scope": "blocked_public_inventory_no_inference",
+  "snapshot": "2026-12-24"
+}
