@@ -1,6 +1,6 @@
 # E1: does relevant evidence improve claim ranking?
 
-**Status: protocol and offline code only. No sources collected, no model run, no results.**
+**Status: protocol, code and driver only. No sources collected, Qwen3-4B not run, no results.**
 
 Claim-only local models could not rank false claims: on 20 development claims
 they flagged 0 of 12. E1 asks whether the missing ingredient is evidence. It
@@ -99,6 +99,24 @@ The confirmatory set must therefore be balanced by date.
   it can hide a benefit from evidence.
 - One small model is tested. Failure would not show that larger models fail.
 
+## Model run
+
+[`driver.py`](driver.py) runs Qwen3-4B on the CPU with the settings and download
+URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
+
+- **Isolation:** the staged folder holds no arm names, claim IDs or labels, and the
+  run refuses any extra or changed file. This checks the inventory; it is not an
+  operating-system sandbox.
+- **Pinned files:** weights and llama.cpp must match their size and SHA-256.
+- **One attempt:** failed calls are stored as null and never retried. There is no
+  resume: an interrupted run is incomplete and cannot be scored. Report it before
+  starting another.
+- **Equal chance of a valid reply:** this llama.cpp build ignores numeric ranges in
+  a schema, so the allowed probabilities (0.01 steps) and citation sets are listed
+  explicitly. Otherwise formatting slips could differ between arms.
+- **Time:** up to 360 calls with an 8-hour limit. The earlier claim-only run took
+  about 10 seconds per call; prompts with passages will take longer.
+
 ## Procedure
 
 ```sh
@@ -109,14 +127,17 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 #    availability_basis is archive_capture or stated_publication
 # 3. Freeze the requests and record the manifest hashes before any model call
 python -m veritaslab.evidence_ranking plan --sources /private/sources.jsonl --output /private/plan
-# 4. Run the pinned model on plan/blind/requests.jsonl only, once per request
-#    Record {"id": ..., "response": "<raw text>"}, with null for a failed call
-# 5. Score once
+# 4. Copy the blind inputs to a new folder; prints planned_calls and stage_sha256
+python experiments/evidence-v1/driver.py stage --plan /private/plan --output /private/stage
+# 5. Run every request once, from the staged copy
+python /private/stage/driver.py run --weights /private/Qwen3-4B-Q4_K_M.gguf \
+  --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
+  --output /private/run --max-calls <planned_calls>
+# 6. Score once
 python -m veritaslab.evidence_ranking score --sources /private/sources.jsonl \
-  --plan /private/plan --replies /private/replies.jsonl
+  --plan /private/plan --replies /private/run/replies.jsonl
 ```
 
-Step 4 needs a small driver that is not written yet. Source text may be
-copyrighted: keep it, the crosswalk and the replies out of Git, and publish only
-the manifest and the aggregate report. Any change to `protocol.json`, the prompt
+Source text may be copyrighted: keep it, the crosswalk and the replies out of
+Git, and publish only the manifests and the aggregate report. Any change to `protocol.json`, the prompt
 or the module after step 3 is a new version of the experiment.

@@ -49,17 +49,30 @@
     "confidence": 0.95
   },
   "model": {
-    "weights": "Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf",
+    "name": "Qwen3-4B-Q4_K_M",
     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
-    "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
-    "runtime": "llama.cpp b13678",
+    "weights": {
+      "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf",
+      "size": 2497280256,
+      "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+    },
+    "runtime": {
+      "release": "b13678",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13678/llama-b13678-bin-ubuntu-x64.tar.gz",
+      "size": 24821060,
+      "sha256": "8b2d4ac1c4d03bf7b31e847bc091919c155cc63f5ec5f1d0d744651b6c680316"
+    },
     "temperature": 0,
     "seed": 42,
     "max_output_tokens": 256,
+    "max_reason_characters": 300,
     "context_tokens": 4096,
+    "threads": 6,
     "thinking": false,
     "retries": 0,
-    "output": "JSON-schema constrained"
+    "request_timeout_seconds": 300,
+    "run_deadline_seconds": 28800,
+    "output": "JSON-schema constrained; p_true in steps of 0.01; citations limited to supplied labels"
   },
   "inputs": {
     "claims": {
