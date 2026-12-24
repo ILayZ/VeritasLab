@@ -22,6 +22,8 @@ The catalog (#28, PR #37 commit `d079b1c5d133c484a2b6f037181e4a413f0a2440`) and 
 | T | Text only |
 | T+V | Text + voice |
 
+A numerical input safety ceiling of `abs(value) <= 1e100` is applied before vector construction and channel validation, including the two non-unit features and generic synthetic fit/predict helpers. The event-rate adapter rejects rates outside this ceiling. This is a conservative computational safeguard against aggregate overflow and pre-clipping arithmetic overflow, not a physiological measurement limit or validation of a real detector. Measured values outside the unit interval retain their existing nonnegative constraints (unit features remain in [0,1]). The frozen protocol, fixture and results are unchanged.
+
 ## Synthetic run
 
 224 total generated cases, 56 per endpoint, grouped by distinct synthetic speaker/event/source. Per endpoint: 20/24 matched fit, 12/16 calibration, 12/16 test; no cross-group or cross-domain training. Opaque synthetic identifiers use ASCII alphanumeric segments separated by single `_` or `-` after the exact `SYNTHETIC_` prefix; whitespace, controls and casefold aliases are rejected before split grouping. 448 test prediction rows (16 × 7 × 4). Synthetic quality failures create deliberate missing channels. Numeric label-associated signals are planted; values cannot establish real detection or transfer performance.

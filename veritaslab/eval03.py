@@ -33,6 +33,9 @@ FEATURES = tuple(f for v in CHANNEL_FEATURES.values() for f in v)
 REASONS = {'missing', 'unreviewed', 'quality', 'alignment', 'unsupported'}
 RESAMPLES = 500
 SEED = 35
+# Numerical safety ceiling, not a physical measurement bound. This leaves ample
+# headroom for sums, deviations and divisions by MIN_SCALE before clipping.
+MAX_SAFE_FEATURE_MAGNITUDE = 1e100
 
 
 def protocol():
@@ -66,6 +69,10 @@ def _finite(x):
         return False
 
 
+def _safe_numeric_feature(value):
+    return _finite(value) and abs(value) <= MAX_SAFE_FEATURE_MAGNITUDE
+
+
 def _fixture(id):
     """Strict ASCII opaque token; reject whitespace/control/unicode aliases."""
     return isinstance(id,str) and re.fullmatch(r'SYNTHETIC_[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*',id) is not None
@@ -82,8 +89,8 @@ def _vector(row, names):
     if not _fixture(row.get('id')) or not isinstance(row.get('features'),dict):
         raise ValueError('only synthetic fixture rows supported')
     values = [row['features'].get(f) for f in names]
-    if any(v is not None and not _finite(v) for v in values):
-        raise ValueError('invalid numeric feature')
+    if any(v is not None and not _safe_numeric_feature(v) for v in values):
+        raise ValueError('invalid numeric feature or unsafe magnitude')
     return None if any(v is None for v in values) else [float(v) for v in values]
 
 
@@ -159,7 +166,7 @@ def cue_adapter(*, supported_events=None, valid_exposure_seconds=None, event_sta
             not _finite(valid_exposure_seconds) or valid_exposure_seconds<=0):
             raise ValueError('valid event detector status requires count and exposure')
         rate=supported_events/valid_exposure_seconds
-        if not math.isfinite(rate): raise ValueError('nonfinite rate')
+        if not _safe_numeric_feature(rate): raise ValueError('invalid event rate or unsafe magnitude')
         features['supported_short_event_rate_per_s']=rate
     elif supported_events is not None or valid_exposure_seconds is not None:
         raise ValueError('unavailable event channel cannot supply measurements')
@@ -195,8 +202,8 @@ def validate_cases(rows,labels):
             if status=='valid':
                 for name in names:
                     v=f.get(name)
-                    if not _finite(v) or v<0 or (name not in ('f0_iqr_hz','supported_short_event_rate_per_s') and v>1):
-                        raise ValueError('invalid numeric feature in valid channel')
+                    if not _safe_numeric_feature(v) or v<0 or (name not in ('f0_iqr_hz','supported_short_event_rate_per_s') and v>1):
+                        raise ValueError(f'invalid numeric feature or unsafe magnitude in valid channel: {name}')
             elif not isinstance(status,str) or status not in REASONS or any(name in f for name in names):
                 raise ValueError('invalid unavailable channel or leaked features')
         for k,mapping in groups.items():

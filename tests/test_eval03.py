@@ -94,6 +94,30 @@ class Eval03Tests(unittest.TestCase):
         for suffix in (' ','\n','\x00'):
             with self.assertRaises(ValueError):e.fit_model(fit,[dict(r,id=r['id']+suffix) for r in cal],('shared',))
 
+    def test_finite_extreme_features_rejected_before_numeric_overflow(self):
+        for name in ('f0_iqr_hz','supported_short_event_rate_per_s'):
+            rows=copy.deepcopy(self.rows)
+            for row in rows[:2]: row['features'][name]=1e308
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError,'unsafe magnitude'):
+                    e.validate_cases(rows,self.labels)
+                with self.assertRaisesRegex(ValueError,'unsafe magnitude'):
+                    e.evaluate(rows,self.labels)
+        # Shared helper callers do not necessarily call validate_cases.
+        fit=[{'id':f'SYNTHETIC_fit_{i}','features':{'shared':i},'label':i%2} for i in range(4)]
+        cal=[dict(r,id=r['id'].replace('fit','cal'),features=dict(r['features'])) for r in fit]
+        model=e.fit_model(fit,cal,('shared',))
+        with self.assertRaisesRegex(ValueError,'unsafe magnitude'):
+            e.predict_model(model,{'id':'SYNTHETIC_test','features':{'shared':-1e308}})
+        fit[0]['features']['shared']=1e308
+        fit[1]['features']['shared']=1e308
+        with self.assertRaisesRegex(ValueError,'unsafe magnitude'):
+            e.fit_model(fit,cal,('shared',))
+        # Even a finite ratio can exceed the numerical safety domain.
+        with self.assertRaisesRegex(ValueError,'unsafe magnitude'):
+            e.cue_adapter(supported_events=1,valid_exposure_seconds=1e-200,
+                          event_status='valid',alignment_status='missing')
+
     def test_adapter_counts_zero_vs_unavailable(self):
         f,s=e.cue_adapter(supported_events=0,valid_exposure_seconds=3,event_status='valid',alignment_status='unreviewed')
         self.assertEqual(f,{'supported_short_event_rate_per_s':0});self.assertEqual(s['speech_gesture'],'unreviewed')

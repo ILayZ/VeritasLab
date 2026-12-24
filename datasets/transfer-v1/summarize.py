@@ -21,7 +21,11 @@ def summarize(path):
                                       "accuracy_decided","coverage","valid_coverage")}
             metrics.update(ece_5_bins=m["calibration"]["ece_5_bins"],raw_brier=raw["brier"],
                            predictions_sha256=a["predictions_sha256"],raw_predictions_sha256=a["raw_predictions_sha256"],
-                           model_sha256=fit["model_sha256"],nuisance_counterfactuals={
+                           model_sha256=fit["model_sha256"],
+                           unique_fit_count=fit["fit_receipts"]["unique_fit_count"],
+                           unique_fit_ids_sha256=fit["fit_receipts"]["unique_fit_ids_sha256"],
+                           stage_unique_fit_counts=[s["unique_fit_count"] for s in fit["fit_receipts"]["stages"]],
+                           nuisance_counterfactuals={
                                k:{i:z[i] for i in ("mean_abs_probability_delta","decision_changes","delta_brier")}
                                for k,z in a["nuisance_counterfactuals"].items()})
             q["arms"][arm]=metrics

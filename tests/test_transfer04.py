@@ -88,6 +88,12 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(sum(s["iterations"] for s in stages),ITERATIONS)
             self.assertEqual([s["n"] for s in stages],[24,24])
             self.assertEqual(a["fit_receipts"]["calibration_count"],12)
+            receipt=a["fit_receipts"]
+            self.assertEqual(receipt["unique_fit_count"],len(set(receipt["unique_fit_ids"])))
+            self.assertEqual(receipt["unique_fit_count"],48 if transfer.TRAIN_DOMAINS[name]==transfer.DOMAINS
+                             and name!=transfer.SENSITIVITY_ARM else 24)
+            self.assertEqual([s["unique_fit_count"] for s in stages],
+                             [12,12] if name==transfer.SENSITIVITY_ARM else [24,24])
             self.assertEqual(stages[0]["initial_weights"],[0.] * len(stages[0]["initial_weights"]))
             self.assertEqual(stages[1]["initial_weights"],stages[0]["end_weights"])
             self.assertNotEqual(stages[0]["initial_weights"],stages[0]["end_weights"])
@@ -101,6 +107,22 @@ class TransferTests(unittest.TestCase):
         self.assertNotEqual(warm[1]["initial_weights"],real[1]["initial_weights"])
         self.assertEqual(arms["scripted_only"]["fit_receipts"]["calibration_domain"],"simulated_scripted")
         self.assertEqual(arms["simulated_real_only"]["fit_receipts"]["calibration_ids_sha256"],arms["scripted_pretrain_simulated_real_fit"]["fit_receipts"]["calibration_ids_sha256"])
+
+    def test_unique_example_sensitivity(self):
+        sensitivity=self.report["arms"][transfer.SENSITIVITY_ARM]["fit_receipts"]
+        ids=set(sensitivity["unique_fit_ids"])
+        selected=[r for r in self.rows if r["id"] in ids]
+        self.assertEqual(len(selected),24)
+        self.assertTrue(all(r["split"]=="fit" for r in selected))
+        for domain in transfer.DOMAINS:
+            cohort=[r for r in selected if r["domain"]==domain]
+            self.assertEqual(len(cohort),12)
+            self.assertEqual(len({r["speaker"] for r in cohort}),6)
+            self.assertEqual(sum(self.labels[r["id"]] for r in cohort),6)
+            for r in cohort:
+                self.assertTrue(all(v["id"] in ids for v in self.rows if v["speaker"]==r["speaker"]))
+        for result in self.report["domains"].values():
+            self.assertIn(f"{transfer.SENSITIVITY_ARM}_minus_simulated_real_only",result["paired_contrasts"])
 
     def test_stage_continuation_matches_existing_optimizer_on_same_data(self):
         x=[[-1., .3],[.2,-.4],[.8,.9],[-.2,.7]];y=[0,0,1,1]
@@ -128,7 +150,7 @@ class TransferTests(unittest.TestCase):
                 self.assertEqual(a["matched_metrics"]["n"],14)
                 self.assertEqual(a["raw_all_test_metrics"]["valid"],14)
                 self.assertEqual(set(a["nuisance_counterfactuals"]),set(transfer.NUISANCES)|{"+".join(transfer.NUISANCES)})
-                if arm in transfer.ARM_DOMAINS:
+                if arm in transfer.ARM_DOMAINS or arm==transfer.SENSITIVITY_ARM:
                     self.assertTrue(all(v["mean_abs_probability_delta"]==0 and v["decision_changes"]==0
                                         for v in a["nuisance_counterfactuals"].values()))
                 if arm=="shortcut_only":

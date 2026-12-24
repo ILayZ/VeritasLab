@@ -34,10 +34,12 @@ ARM_DOMAINS = {
 }
 # Nuisance diagnostics intentionally learn the contextual metadata; the primary
 # arms prohibit using it. These flags describe no actual music/media retrieval.
+SENSITIVITY_ARM = "transfer_unique_example_matched"
 ARM_FEATURES = {name: SIGNALS for name in ARM_DOMAINS}
+ARM_FEATURES[SENSITIVITY_ARM] = SIGNALS
 ARM_FEATURES.update({"shortcut_only": NUISANCES, "scripted_with_shortcuts": ALL_FEATURES,
                      "transfer_with_shortcuts": ALL_FEATURES})
-TRAIN_DOMAINS = {**ARM_DOMAINS, "shortcut_only": ARM_DOMAINS["scripted_only"],
+TRAIN_DOMAINS = {**ARM_DOMAINS, SENSITIVITY_ARM: DOMAINS, "shortcut_only": ARM_DOMAINS["scripted_only"],
                  "scripted_with_shortcuts": ARM_DOMAINS["scripted_only"],
                  "transfer_with_shortcuts": DOMAINS}
 CASE_FIELDS = {"id", "fixture", "domain", "endpoint", "technique_id", "speaker", "actor_id", "episode_id",
@@ -153,7 +155,12 @@ def protocol():
             "interval_reference": "EVAL-03 paired endpoint speaker-cluster bootstrap",
             "calibration_policy": "disjoint final fitting domain only, equal sample budget; scripted-only has no simulated spontaneous calibration",
             "primary_contrast": "scripted_pretrain_simulated_real_fit minus simulated_real_only on identical simulated spontaneous test cases",
-            "secondary_contrasts": ["scripted_pretrain_simulated_real_fit minus scripted_only"],
+            "secondary_contrasts": ["scripted_pretrain_simulated_real_fit minus scripted_only",
+                                    f"{SENSITIVITY_ARM} minus simulated_real_only",
+                                    f"{SENSITIVITY_ARM} minus scripted_only"],
+            "unique_example_sensitivity": "fixed lexicographic first half of fit speakers in each domain, "
+                "both classes balanced; each selected case repeated twice per stage to retain the row and gradient budget. "
+                "Same total unique case count as single-domain arms; no test selection.",
             "eligible_policy": "all planned test rows; unavailable quality -> abstain; matched metric subset additionally requires valid signals",
             "counterfactuals": "flip one synthetic nuisance bit (and jointly all five) on same held-out rows, with fixed labels and models",
             "nuisance_controls": "contextual metadata only; no footage/audio or character identities are retrieved, generated or used as features",
@@ -189,14 +196,26 @@ def _fit_arm(strata, labels, arm):
     loc, scale = [.5]*len(names), [.5]*len(names)
     weights = [0.0]*(len(names)+1)
     stages = []
+    unique_ids = set()
     for domain in TRAIN_DOMAINS[arm]:
         rows = strata[domain, "fit"]
+        if arm == SENSITIVITY_ARM:
+            speakers = sorted({r["speaker"] for r in rows})
+            require(len(speakers) % 2 == 0, "sensitivity needs an even fit speaker count")
+            selected = set(speakers[:len(speakers)//2])
+            half = [r for r in rows if r["speaker"] in selected]
+            require(len(half)*2 == len(rows) and Counter(labels[r["id"]] for r in half)
+                    == {y: n//2 for y,n in Counter(labels[r["id"]] for r in rows).items()},
+                    "sensitivity needs balanced half-speaker fit groups")
+            rows = half + half
+        unique_ids.update(r["id"] for r in rows)
         y = [labels[r["id"]] for r in rows]
         x = [transform([r["features"][n] for n in names],loc,scale) for r in rows]
         initial = weights[:]
         weights = stage_fit(x,y,initial)
         stages.append({"domain":domain,"iterations":STAGE_STEPS,"n":len(rows),
                        "fit_ids_sha256":_hash([r["id"] for r in rows]),
+                       "unique_fit_count":len({r["id"] for r in rows}),
                        "initial_weights":initial,"end_weights":weights[:]})
     cal_domain = TRAIN_DOMAINS[arm][-1]
     cal = strata[cal_domain,"calibration"]
@@ -204,6 +223,7 @@ def _fit_arm(strata, labels, arm):
     calibration = logistic_fit(logits,[labels[r["id"]] for r in cal])
     return {"features":list(names),"neutral":False,"loc":loc,"scale":scale,
             "weights":weights,"calibration":calibration}, {"stages":stages,
+            "unique_fit_count":len(unique_ids),"unique_fit_ids":sorted(unique_ids),"unique_fit_ids_sha256":_hash(sorted(unique_ids)),
             "calibration_domain":cal_domain,"calibration_count":len(cal),"calibration_ids_sha256":_hash([r["id"] for r in cal])}
 
 
@@ -273,10 +293,10 @@ def evaluate(rows, labels, catalog_ids):
                 "raw_all_test_metrics":endpoint_score(y,raw,ENDPOINT),
                 "predictions":preds,"predictions_sha256":_hash(preds),"raw_predictions":raw,"raw_predictions_sha256":_hash(raw),
                 "nuisance_counterfactuals":_counterfactuals(model,test,y,preds)}
-        for baseline in ("simulated_real_only","scripted_only"):
-            comparison = "scripted_pretrain_simulated_real_fit"
-            row["paired_contrasts"][f"{comparison}_minus_{baseline}"] = endpoint_paired_intervals(
-                y,predictions[comparison],predictions[baseline],people)
+        for comparison in ("scripted_pretrain_simulated_real_fit", SENSITIVITY_ARM):
+            for baseline in ("simulated_real_only","scripted_only"):
+                row["paired_contrasts"][f"{comparison}_minus_{baseline}"] = endpoint_paired_intervals(
+                    y,predictions[comparison],predictions[baseline],people)
         neutral = {i:.5 if i in matched else None for i in y}
         row["neutral_control"] = endpoint_score(y,neutral,ENDPOINT)
         result["domains"][domain] = row
