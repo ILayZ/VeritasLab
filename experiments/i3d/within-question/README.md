@@ -37,7 +37,12 @@ the separate inference command has written forecasts.
   nuisance indicators cancelling exactly. Explicit seven-feature length/duration
   control and eight-feature #53 nuisance control (side, question, duration,
   quality, SNR), shuffled restricted fusion, neutral .5 and hash-seeded random.
-  No identifiers as features, no model selection or post-hoc inversion.
+  The shuffled control uses **one fixed label permutation per question, per
+  endpoint and per fit/calibration partition**, using that partition's ordered
+  eligible rows. A fixed seed does not define the same permutation after ID
+  regeneration: changed opaque-ID ordering changes label assignments. Random
+  coin scores also depend on opaque IDs. No identifiers as features, no model
+  selection or post-hoc inversion.
 - Accuracy awards half credit for probability ties within 1e-12; ROC-AUC
   compares positive and negative orientation/condition scores (exact ties half);
   Brier is squared error of calibrated probabilities. For pairs it is the
@@ -46,7 +51,10 @@ the separate inference command has written forecasts.
   denominator for coverage. One joint seeded 1,000-by-66 speaker-count matrix
   shared across **both** endpoints, all questions and arms; paired deltas on that
   same sample. 95% percentile intervals conditional on the fitted models and
-  four known questions; diagnostic, no multiplicity correction.
+  four known questions; diagnostic, no multiplicity correction. In particular,
+  shuffled-control intervals resample participants **conditional on the fixed
+  shuffled fit**; they exclude between-permutation variation and are not an
+  estimated permutation null or a test of departure from chance.
 
 The historical #54 single-response forecast used NumPy 2.5.5, while #62 and
 this experiment use NumPy 2.3.5. We compare exact archived forecasts (not
@@ -153,8 +161,10 @@ the displayed tables.
 ## Interpretation
 
 - For within-question pairs, restricted text, voice, and fusion macro accuracy
-  intervals are above chance; their matched held-question counterparts include
-  chance. The difference is large for all three and strongest for length/duration.
+  intervals are above the fixed neutral 0.5 reference; their matched
+  held-question counterparts include 0.5. This is a conditional, descriptive
+  comparison, not inference against a permutation null. The difference is
+  large for all three and strongest for length/duration.
   Length-only reaches 87.7% (Q4 95.2% vs held-Q4 4.8%); nuisance-only reaches
   84.3%. These controls are stronger than the restricted modality arms. Single
   response length-only AUC 0.823 and nuisance-only 0.797 also exceed restricted
@@ -162,7 +172,10 @@ the displayed tables.
   answer structure, recording conditions, or assigned task design.
 - Familiar questions differ substantially: restricted pair fusion 90.5% on Q1,
   68.2% Q2, 68.8% Q3, 85.7% Q4. The restricted arm is not demonstrably
-  shortcut-free. Shuffled and random controls are near chance overall.
+  shortcut-free. The published fixed shuffled and random realizations are
+  numerically near 0.5 overall, but these single realizations and their
+  participant-bootstrap intervals do not establish that a shuffled-label
+  control is reliably at chance.
 - We cannot interpret these findings as evidence of universal behavioral
   deception signals or real-world truth assessment. Test cases were previously
   exposed, questions are familiar, the endpoint is an author-assigned task
@@ -170,6 +183,44 @@ the displayed tables.
   corpus are still absent. Strict #52 media-eligible count stays 0/50. No
   additional held-out experiment or model selection was done. Future validation
   should preregister an independent question/context-balanced cohort.
+
+## Independent review rebuilds (post-hoc sensitivity)
+
+The reviewer [reported two independent rebuilds](https://github.com/ILayZ/VeritasLab/pull/71#issuecomment-8046086372)
+from the public Zenodo v2 tables, verifying all seven published MD5 pins, with a
+fresh random pseudonym key on each rebuild. Reported support counts matched
+every question, split and endpoint. Macro accuracy and Brier matched to four
+decimals for all fitted non-shuffled arms, including the held-question
+baselines; single-response macro AUC matched to four decimals. Pair AUC varied
+by up to about 0.02 because fresh IDs change the A/B orientation manifest.
+Changing opaque-ID ordering also changes which speakers receive each seeded
+bootstrap weight; the reviewer reports that no real arm's macro-delta interval
+changed whether it excluded zero.
+
+The [shuffle review](https://github.com/ILayZ/VeritasLab/pull/71#discussion_r5050121724)
+reported the following single-draw results; reproduced control accuracy is
+sensitive to pseudonym-dependent row order even when the seed is fixed.
+
+| Endpoint | Frozen macro accuracy (95% participant CI) | Review rebuild 1 | Review rebuild 2 |
+|---|---|---|---|
+| single | 0.524 [0.492, 0.554] | 0.576 [0.551, 0.605] | 0.548 [0.523, 0.575] |
+| pair | 0.506 [0.470, 0.544] | 0.538 [0.479, 0.597] | 0.518 [0.470, 0.572] |
+
+Both single-response rebuild intervals exclude 0.5, unlike the frozen one.
+These are review-reported sensitivity checks, not a population of independent
+validation experiments, an adequate permutation distribution or evidence that
+the control is at chance. The original seed and result remain frozen; no
+further shuffle draws or new fits were added in this review round. A future
+preregistered repeated-permutation study would be needed to characterize that
+variation.
+
+The reviewer used Python 3.12.3 rather than 3.12.16 with the pinned direct
+numerical dependencies and replaced only the ID-dependent digest and Python
+version pins in a scratch copy. The fresh keys were not the original private
+key; consequently this review corroborates aggregate numerical results under
+ID changes, not byte identity of the original private forecasts/report.
+Original private receipts and reproducibility instructions below remain
+unchanged.
 
 ## Reproduce privately
 
