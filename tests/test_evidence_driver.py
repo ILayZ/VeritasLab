@@ -356,7 +356,18 @@ class Workflow(unittest.TestCase):
         self.assertEqual((report["reviewed"], report["reviewed_relevant"], report["sources"]), (1, 1, CASES))
         self.assertEqual([t["relevant_sources_rejected"] for t in report["thresholds"]], [0, 1, 1])
         self.assertEqual([t["claims_with_passages"] for t in report["thresholds"]], [CASES, CASES - 1, CASES - 1])
+        self.assertEqual(report["threshold_to_freeze"], 0.2)      # the one relevant source is rejected
         self.assertEqual(self.label_reads, [])
+
+    def test_threshold_rule(self):
+        audit = e._protocol_document()["threshold_audit"]
+
+        def choose(rejected, relevant, impossible=False):
+            options = [{"min_claim_coverage": t, "relevant_sources_rejected": rejected,
+                        "class_minimum_impossible": impossible} for t in audit["min_claim_coverage"]]
+            return e.choose_threshold(options, relevant, 0.3, audit)
+        self.assertEqual([choose(0, 50), choose(5, 50), choose(6, 50), choose(0, 50, True), choose(0, 0)],
+                         [0.3, 0.3, 0.2, 0.2, None])
 
     def test_stale_or_altered_audit_is_refused(self):
         audit = self.tmp / "audit"

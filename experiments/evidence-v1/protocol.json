@@ -60,7 +60,10 @@
       0.4
     ],
     "status": "0.3 is provisional until audited on collected sources, before any request is frozen",
-    "basis": "human relevance marks, coverage and attrition; never verdicts or model accuracy"
+    "basis": "human relevance marks, coverage and attrition; never verdicts or model accuracy",
+    "max_relevant_rejected": 0.1,
+    "fallback": 0.2,
+    "rule": "use the fallback if 0.3 rejects more than max_relevant_rejected of the reviewed relevant sources, or makes the class minimum impossible; otherwise keep 0.3; 0.4 is for comparison only"
   },
   "model": {
     "name": "Qwen3-4B-Q4_K_M",

@@ -594,6 +594,15 @@ def write_audit(sources_folder, output):
     return receipt
 
 
+def choose_threshold(options, relevant, current, audit):
+    """Predeclared rule. Returns None if no reviewed source was marked relevant."""
+    if not relevant:
+        return None
+    (option,) = [o for o in options if o["min_claim_coverage"] == current]
+    too_strict = option["relevant_sources_rejected"] > audit["max_relevant_rejected"] * relevant
+    return audit["fallback"] if too_strict or option["class_minimum_impossible"] else current
+
+
 def audit_thresholds(sources_folder, audit_folder):
     """Coverage and attrition at each candidate threshold. Never uses verdicts or model output."""
     protocol = Protocol.load()
@@ -606,12 +615,12 @@ def audit_thresholds(sources_folder, audit_folder):
     marks = {r["source_id"]: r["relevant"] for r in rows}
     require(all(m is None or type(m) is bool for m in marks.values()), "`relevant` must be true, false or null")
     claims, shared = load_claims(), {s.id: closest_window(c, s, protocol)[0] for c, s in pairs}
-    result = []
-    for threshold in _protocol_document()["threshold_audit"]["min_claim_coverage"]:
+    relevant, other = ({i for i, m in marks.items() if m is value} for value in (True, False))
+    result, audit = [], _protocol_document()["threshold_audit"]
+    for threshold in audit["min_claim_coverage"]:
         option = replace(protocol, min_claim_coverage=threshold)
         kept = {s.id for c, s in pairs if shared[s.id] >= shared_terms_needed(c, option)}
         cohort = Cohort.build(claims, sources, option)
-        relevant, other = ({i for i, m in marks.items() if m is value} for value in (True, False))
         result.append({
             "min_claim_coverage": threshold, "sources_kept": len(kept), "sources_rejected": len(pairs) - len(kept),
             "relevant_sources_rejected": len(relevant - kept), "irrelevant_sources_kept": len(other & kept),
@@ -622,7 +631,8 @@ def audit_thresholds(sources_folder, audit_folder):
             # Fewer cases than this cannot give both classes the minimum, whatever the labels are.
             "class_minimum_impossible": len(cohort.cases) < 2 * protocol.min_cases_per_class})
     return {**receipt, "review_sha256": sha256(review), "reviewed": sum(m is not None for m in marks.values()),
-            "reviewed_relevant": sum(m is True for m in marks.values()), "sources": len(pairs), "thresholds": result}
+            "reviewed_relevant": len(relevant), "sources": len(pairs), "thresholds": result,
+            "threshold_to_freeze": choose_threshold(result, len(relevant), protocol.min_claim_coverage, audit)}
 
 
 def write_plan(sources_folder, output):

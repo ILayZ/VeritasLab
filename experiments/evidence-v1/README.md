@@ -86,7 +86,11 @@ Once sources are collected, compare thresholds of 20%, 30% and 40%:
 3. `audit` refuses a sheet whose claims, passages, sources or protocol have changed. It reports, per threshold, the relevant sources rejected, irrelevant ones kept,
    claims with passages, final cases and exclusions. It never opens labels or model output.
 
-Keep 30% unless it rejects too many relevant sources or leaves too few cases. Fewer than
+**Rule, fixed before any source was collected:** use 20% if 30% rejects more than 10% of the
+sources marked relevant, or makes 40 claims per class impossible. Otherwise keep 30%. The
+40% option is only for comparison. `audit` prints the result as `threshold_to_freeze`; it is
+null if nothing was marked relevant. The 10% is measured on reviewed rows, so review enough
+of them for it to mean something. Fewer than
 80 cases makes 40 per class impossible (`class_minimum_impossible`); with 80 or more,
 `attest` still has to confirm it. Record any change in `protocol.json` before `plan`.
 
