@@ -2,7 +2,6 @@
 import copy
 import hashlib
 import json
-import math
 import subprocess
 import sys
 import tempfile
@@ -158,6 +157,10 @@ class LandmarksTest(unittest.TestCase):
     def test_cross_fold_and_non_synthetic_rejected(self):
         args=fixtures()
         args[0][2]["speaker_id"]=args[0][0]["speaker_id"]
+        with self.assertRaises(ValueError):
+            face.adapt(*args)
+        args=fixtures()
+        args[0][1]["media_sha256"]=args[0][0]["media_sha256"]
         with self.assertRaises(ValueError):
             face.adapt(*args)
         args=fixtures()
