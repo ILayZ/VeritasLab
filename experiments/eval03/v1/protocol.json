@@ -1,0 +1,122 @@
+{
+  "abstention_policy": "exact 0.5 abstains; missing channel unavailable, never imputed",
+  "arms": {
+    "A_neutral": [],
+    "B_static_au": [
+      "au01_mean",
+      "au04_mean",
+      "au12_mean"
+    ],
+    "C_observable_cues": [
+      "supported_short_event_rate_per_s",
+      "aligned_detector_disagreement_fraction"
+    ],
+    "D_standard": [
+      "answer_relevance",
+      "lexical_consistency",
+      "f0_iqr_hz",
+      "internal_pause_fraction",
+      "au01_mean",
+      "au04_mean",
+      "au12_mean"
+    ],
+    "E_hybrid": [
+      "answer_relevance",
+      "lexical_consistency",
+      "f0_iqr_hz",
+      "internal_pause_fraction",
+      "au01_mean",
+      "au04_mean",
+      "au12_mean",
+      "supported_short_event_rate_per_s",
+      "aligned_detector_disagreement_fraction"
+    ],
+    "text_only": [
+      "answer_relevance",
+      "lexical_consistency"
+    ],
+    "text_voice": [
+      "answer_relevance",
+      "lexical_consistency",
+      "f0_iqr_hz",
+      "internal_pause_fraction"
+    ]
+  },
+  "budget": "same matched IDs and fixed iterations for each learned arm; neutral baseline untrained",
+  "calibration": "logistic calibration on disjoint raw logits, fit-only scaling",
+  "catalog_commit": "d079b1c5d133c484a2b6f037181e4a413f0a2440",
+  "channel_features": {
+    "brief_events": [
+      "supported_short_event_rate_per_s"
+    ],
+    "speech_gesture": [
+      "aligned_detector_disagreement_fraction"
+    ],
+    "static_au": [
+      "au01_mean",
+      "au04_mean",
+      "au12_mean"
+    ],
+    "text": [
+      "answer_relevance",
+      "lexical_consistency"
+    ],
+    "voice": [
+      "f0_iqr_hz",
+      "internal_pause_fraction"
+    ]
+  },
+  "cue_direction": "No directional deception hypothesis assumed; learn coefficients only from compatible endpoint labels. Detector predictions must be independent of held-out human endpoint labels.",
+  "dataset_kind": "synthetic_only",
+  "evidence_matrix_commit": "5dbc57a911e9a24b68be8ec58042069e9bb2368a",
+  "excluded_from_cue_arm": [
+    "EK-CAUSE-TARGET",
+    "EK-GAZE",
+    "EK-LOW-EXPRESSION",
+    "EK-NOSTRIL"
+  ],
+  "feature_adapter_contract": {
+    "brief_events": "EK-MICRO: count detector-supported short movement events divided by reviewed valid exposure seconds; quality/cut/track gates first",
+    "speech_gesture": "EK-HEAD-SPEECH: fraction of detector-decisive aligned utterances flagged mismatch; reviewed context is an eligibility gate, not the target annotation; unresolved windows unavailable",
+    "static_au": "reviewed numeric action-unit means; no blendshape-to-AU equivalence assumption"
+  },
+  "group_domains": [
+    "corpus",
+    "endpoint"
+  ],
+  "intervals": {
+    "cluster": "speaker",
+    "confidence": 0.95,
+    "resamples": 500,
+    "seed": 35
+  },
+  "model": {
+    "iterations": 300,
+    "learning_rate": 0.1,
+    "min_scale": 1e-12,
+    "ridge": 0.01,
+    "z_clip": 20.0
+  },
+  "positive_endpoints": {
+    "evasion": "evasive_answer",
+    "factual_support": "unsupported_claim",
+    "instructed_deception": "instructed_false_statement",
+    "observable_disagreement": "observable_mismatch"
+  },
+  "primary_contrast": "E_hybrid minus D_standard",
+  "real_data_gate": "LOCKED: independent aligned reviewed endpoint labels and permission needed; Holmes excluded from confirmatory training/selection",
+  "split_disjoint_keys": [
+    "speaker",
+    "event",
+    "source"
+  ],
+  "split_roles": [
+    "fit",
+    "calibration",
+    "test"
+  ],
+  "standalone_policy": "same matched-trained model applied to all eligible test IDs where its own features exist",
+  "threshold_p_positive": 0.5,
+  "unsupported_other_measurements": "No remaining cue ID operationalized in v1 without a reviewed adapter; do not silently substitute related features.",
+  "version": 1
+}

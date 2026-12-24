@@ -1,0 +1,83 @@
+{
+  "actual_media_hashes_available": 0,
+  "countries": 18,
+  "distinct_raw_sources": 88,
+  "distinct_raw_speakers": 76,
+  "duration_range_seconds": [
+    10,
+    600
+  ],
+  "eligible_confirmatory_cases": 0,
+  "ignored_macos_metadata": 8,
+  "independently_reviewed_complete_question_answer": 0,
+  "input_sha256": {
+    "polly_table": "5cb2ea3fc9d47ed4e2d4c1b232ffafd0f75a155866636a78a58d024c1b5cd12c",
+    "polly_transcripts": "10ed5e96cbda2da8dd9f3a577141d8cf2155d4056668f21560e28f163f9dcc26",
+    "v3.1_blind": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5",
+    "v3.1_keys": "5ff91cb5a5014cd9d3b63b6035e7855cab6946de7c079df4307e5cca6a178679",
+    "v3_audit": "56f690a23a65563da8ede7bca4006b88eede1e5e2e556fa8dd79e415728dc1db"
+  },
+  "labels": {
+    "F": 75,
+    "T": 73
+  },
+  "language": {
+    "English": 71,
+    "English Dubbed": 2,
+    "Fillipino": 1,
+    "French": 4,
+    "Portuguese": 4,
+    "Spanish": 64,
+    "Turkish": 1,
+    "Turkish+English Dubbed": 1
+  },
+  "limits": [
+    "research-only terms; no raw materials in Git",
+    "Name normalization, URL matching and text fingerprints miss aliases, translations, paraphrases and events; zero matches is not proof of disjointness.",
+    "No recording bytes; no clip verification, event linkage, speaker verification or alignment.",
+    "Filename association is not independent validation; fact-check links mainly false claims.",
+    "All candidates quarantined from confirmatory evaluation pending rights and independent evidence."
+  ],
+  "malformed_time_spans": 1,
+  "nonpositive_time_spans": 0,
+  "normalized_speakers": 76,
+  "overlap_candidate_pairs": {
+    "source_pointer": 0,
+    "speaker": 0,
+    "text_candidate": 0
+  },
+  "overlap_candidates_by_v3_1_split": {},
+  "paired_same_canonical_source": 59,
+  "paired_speakers": 72,
+  "quarantined_external_rows_from_overlap": 0,
+  "rows": 148,
+  "schema_version": 1,
+  "source_urls": {
+    "dataset": "https://www.mbolonkin.info/research/polly/",
+    "readme": "https://www.mbolonkin.info/research/polly/dataset/README.txt",
+    "table": "https://www.mbolonkin.info/research/polly/dataset/dataset.csv",
+    "transcripts": "https://www.mbolonkin.info/research/polly/dataset/Transcripts.zip"
+  },
+  "status": "METADATA_SCREEN_ONLY_NO_REAL_EVALUATION",
+  "transcripts": {
+    "automated_translation": {
+      "duplicate_keys": 0,
+      "files": 169,
+      "matched_metadata_keys": 148,
+      "unmatched_file_keys": 21,
+      "unmatched_metadata_keys": 0
+    },
+    "mturk_translation": {
+      "duplicate_keys": 0,
+      "files": 68,
+      "matched_metadata_keys": 68,
+      "unmatched_file_keys": 0,
+      "unmatched_metadata_keys": 80
+    }
+  },
+  "valid_time_spans": 147,
+  "verification_url_counts": {
+    "F": 73,
+    "T": 1
+  }
+}

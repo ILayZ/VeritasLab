@@ -1,0 +1,1631 @@
+{
+  "domains": [
+    {
+      "arms": {
+        "A_neutral": {
+          "matched": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          }
+        },
+        "B_static_au": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0013312370197990735,
+            "coverage": 1.0,
+            "ece_5_bins": 0.02383214529172219,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.014329593360687651,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.052843768839098845,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        },
+        "C_observable_cues": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0022737764386985093,
+            "coverage": 1.0,
+            "ece_5_bins": 0.02250917495240286,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.002004442576334688,
+            "coverage": 0.875,
+            "ece_5_bins": 0.021329046007018675,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "D_standard": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 1.7410165093838717e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.002780775385840241,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0004077003629560119,
+            "coverage": 0.875,
+            "ece_5_bins": 0.008680247439090866,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "E_hybrid": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 6.0257314033958616e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.005000409771982004,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 6.0257314033958616e-05,
+            "coverage": 0.75,
+            "ece_5_bins": 0.005000409771982004,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.75,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.75
+          }
+        },
+        "text_only": {
+          "matched": {
+            "accuracy_decided": 0.9166666666666666,
+            "brier": 0.06379197078830687,
+            "coverage": 1.0,
+            "ece_5_bins": 0.03889068167065315,
+            "false_positive_rate": 0.16666666666666666,
+            "n": 12,
+            "precision": 0.8571428571428571,
+            "recall": 1.0,
+            "roc_auc": 0.9444444444444444,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.875,
+            "brier": 0.09553606854214974,
+            "coverage": 1.0,
+            "ece_5_bins": 0.09956667132487408,
+            "false_positive_rate": 0.25,
+            "n": 16,
+            "precision": 0.8,
+            "recall": 1.0,
+            "roc_auc": 0.9375,
+            "valid_coverage": 1.0
+          }
+        },
+        "text_voice": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0004148310654632985,
+            "coverage": 1.0,
+            "ece_5_bins": 0.00905060805486709,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0007279800528737273,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.012781226600499065,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        }
+      },
+      "corpus": "SYNTHETIC_evasion",
+      "endpoint": "evasion",
+      "paired_all_eligible": {
+        "clusters": 8,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              3.0069989276499205e-07,
+              0.00012197669121522058
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          }
+        },
+        "n": 16,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": 4.28471489401199e-05,
+          "coverage": -0.125,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": -0.125,
+          "roc_auc": 0.0,
+          "valid_coverage": -0.125
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "paired_matched": {
+        "clusters": 6,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -3.142866318680149e-07,
+              0.00012239184081714252
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 12,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": 4.28471489401199e-05,
+          "coverage": 0.0,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "roc_auc": 0.0,
+          "valid_coverage": 0.0
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "partitions": {
+        "calibration": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        },
+        "fit": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 20,
+          "total": 24
+        },
+        "test": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        }
+      }
+    },
+    {
+      "arms": {
+        "A_neutral": {
+          "matched": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          }
+        },
+        "B_static_au": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.009801220602626328,
+            "coverage": 1.0,
+            "ece_5_bins": 0.047529649310896094,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.9333333333333333,
+            "brier": 0.025839686881563736,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.07269668483336718,
+            "false_positive_rate": 0.125,
+            "n": 16,
+            "precision": 0.8888888888888888,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        },
+        "C_observable_cues": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 9.768804811321395e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.00447913575333188,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0004757137395197008,
+            "coverage": 0.875,
+            "ece_5_bins": 0.00972146968744691,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "D_standard": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0011602342911375102,
+            "coverage": 1.0,
+            "ece_5_bins": 0.018192399956769748,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0013439876434254636,
+            "coverage": 0.875,
+            "ece_5_bins": 0.02205682023032237,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "E_hybrid": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.00011060897893311741,
+            "coverage": 1.0,
+            "ece_5_bins": 0.005354188995112458,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.00011060897893311741,
+            "coverage": 0.75,
+            "ece_5_bins": 0.005354188995112458,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.75,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.75
+          }
+        },
+        "text_only": {
+          "matched": {
+            "accuracy_decided": 0.9166666666666666,
+            "brier": 0.06365186223815784,
+            "coverage": 1.0,
+            "ece_5_bins": 0.10092101593230218,
+            "false_positive_rate": 0.16666666666666666,
+            "n": 12,
+            "precision": 0.8571428571428571,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.8125,
+            "brier": 0.12232526909213597,
+            "coverage": 1.0,
+            "ece_5_bins": 0.1729048192749614,
+            "false_positive_rate": 0.25,
+            "n": 16,
+            "precision": 0.7777777777777778,
+            "recall": 0.875,
+            "roc_auc": 0.953125,
+            "valid_coverage": 1.0
+          }
+        },
+        "text_voice": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.014787853516010458,
+            "coverage": 1.0,
+            "ece_5_bins": 0.06582643133800166,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.02658195683740399,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.09588519724144759,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        }
+      },
+      "corpus": "SYNTHETIC_factual_support",
+      "endpoint": "factual_support",
+      "paired_all_eligible": {
+        "clusters": 8,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.002136373878721349,
+              -4.599933937642638e-05
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          }
+        },
+        "n": 16,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -0.0010496253122043928,
+          "coverage": -0.125,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": -0.125,
+          "roc_auc": 0.0,
+          "valid_coverage": -0.125
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "paired_matched": {
+        "clusters": 6,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.002260700346241677,
+              -0.00014987122744744176
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 12,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -0.0010496253122043928,
+          "coverage": 0.0,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "roc_auc": 0.0,
+          "valid_coverage": 0.0
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "partitions": {
+        "calibration": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        },
+        "fit": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 20,
+          "total": 24
+        },
+        "test": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        }
+      }
+    },
+    {
+      "arms": {
+        "A_neutral": {
+          "matched": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          }
+        },
+        "B_static_au": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.04175674328189177,
+            "coverage": 1.0,
+            "ece_5_bins": 0.06999967650973654,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.037243765135261474,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.07262655055382652,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        },
+        "C_observable_cues": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 6.418596771069304e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.006035344925474428,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0008457772590578104,
+            "coverage": 0.875,
+            "ece_5_bins": 0.012976111903466075,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "D_standard": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 9.613686281832219e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.005590687539795805,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 9.970103477478388e-05,
+            "coverage": 0.875,
+            "ece_5_bins": 0.005979940949289961,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "E_hybrid": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 1.222871420503311e-05,
+            "coverage": 1.0,
+            "ece_5_bins": 0.00236441591318294,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 1.222871420503311e-05,
+            "coverage": 0.75,
+            "ece_5_bins": 0.00236441591318294,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.75,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.75
+          }
+        },
+        "text_only": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.004384644259936667,
+            "coverage": 1.0,
+            "ece_5_bins": 0.03364975603792877,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0034694924677792617,
+            "coverage": 1.0,
+            "ece_5_bins": 0.028739669798568998,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          }
+        },
+        "text_voice": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.002600826567848675,
+            "coverage": 1.0,
+            "ece_5_bins": 0.024431714605654922,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.0025787582428657184,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.026127550887781636,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        }
+      },
+      "corpus": "SYNTHETIC_instructed_deception",
+      "endpoint": "instructed_deception",
+      "paired_all_eligible": {
+        "clusters": 8,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.00021099544218412236,
+              -2.5242304832828244e-06
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          }
+        },
+        "n": 16,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -8.390814861328908e-05,
+          "coverage": -0.125,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": -0.125,
+          "roc_auc": 0.0,
+          "valid_coverage": -0.125
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "paired_matched": {
+        "clusters": 6,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.0002194159082643765,
+              -2.4360944097669072e-06
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 12,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -8.390814861328908e-05,
+          "coverage": 0.0,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "roc_auc": 0.0,
+          "valid_coverage": 0.0
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "partitions": {
+        "calibration": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        },
+        "fit": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 20,
+          "total": 24
+        },
+        "test": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        }
+      }
+    },
+    {
+      "arms": {
+        "A_neutral": {
+          "matched": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": null,
+            "brier": 0.25,
+            "coverage": 0.0,
+            "ece_5_bins": 0.0,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": null,
+            "recall": 0.0,
+            "roc_auc": 0.5,
+            "valid_coverage": 1.0
+          }
+        },
+        "B_static_au": {
+          "matched": {
+            "accuracy_decided": 0.9166666666666666,
+            "brier": 0.06364374996327697,
+            "coverage": 1.0,
+            "ece_5_bins": 0.12202202566570823,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 0.8333333333333334,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.9333333333333333,
+            "brier": 0.058997294847040485,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.12730637947711168,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        },
+        "C_observable_cues": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.004961005262236965,
+            "coverage": 1.0,
+            "ece_5_bins": 0.031067370958558268,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.004252362176280698,
+            "coverage": 0.875,
+            "ece_5_bins": 0.026730526455633563,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "D_standard": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.006739179063927921,
+            "coverage": 1.0,
+            "ece_5_bins": 0.04933817292724022,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.005776581950884541,
+            "coverage": 0.875,
+            "ece_5_bins": 0.042416528735434444,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.875
+          }
+        },
+        "E_hybrid": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.00030020841604887666,
+            "coverage": 1.0,
+            "ece_5_bins": 0.012379425374433322,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 1.0,
+            "brier": 0.00030020841604887666,
+            "coverage": 0.75,
+            "ece_5_bins": 0.012379425374433322,
+            "false_positive_rate": 0.0,
+            "n": 16,
+            "precision": 1.0,
+            "recall": 0.75,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.75
+          }
+        },
+        "text_only": {
+          "matched": {
+            "accuracy_decided": 0.5833333333333334,
+            "brier": 0.2731501642105651,
+            "coverage": 1.0,
+            "ece_5_bins": 0.29259665237296767,
+            "false_positive_rate": 0.3333333333333333,
+            "n": 12,
+            "precision": 0.6,
+            "recall": 0.5,
+            "roc_auc": 0.7777777777777778,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.625,
+            "brier": 0.2604916114592882,
+            "coverage": 1.0,
+            "ece_5_bins": 0.27509924534751096,
+            "false_positive_rate": 0.375,
+            "n": 16,
+            "precision": 0.625,
+            "recall": 0.625,
+            "roc_auc": 0.796875,
+            "valid_coverage": 1.0
+          }
+        },
+        "text_voice": {
+          "matched": {
+            "accuracy_decided": 1.0,
+            "brier": 0.02421447790524886,
+            "coverage": 1.0,
+            "ece_5_bins": 0.10545939794551908,
+            "false_positive_rate": 0.0,
+            "n": 12,
+            "precision": 1.0,
+            "recall": 1.0,
+            "roc_auc": 1.0,
+            "valid_coverage": 1.0
+          },
+          "standalone": {
+            "accuracy_decided": 0.9333333333333333,
+            "brier": 0.05358165345697379,
+            "coverage": 0.9375,
+            "ece_5_bins": 0.13250521058232181,
+            "false_positive_rate": 0.125,
+            "n": 16,
+            "precision": 0.875,
+            "recall": 0.875,
+            "roc_auc": 1.0,
+            "valid_coverage": 0.9375
+          }
+        }
+      },
+      "corpus": "SYNTHETIC_observable_disagreement",
+      "endpoint": "observable_disagreement",
+      "paired_all_eligible": {
+        "clusters": 8,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.011333033038550678,
+              -0.001340600314311607
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.375,
+              0.0
+            ]
+          }
+        },
+        "n": 16,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -0.006438970647879044,
+          "coverage": -0.125,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": -0.125,
+          "roc_auc": 0.0,
+          "valid_coverage": -0.125
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "paired_matched": {
+        "clusters": 6,
+        "confidence": 0.95,
+        "delta": "model_minus_baseline",
+        "method": "speaker_cluster_percentile",
+        "metrics": {
+          "accuracy_decided": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "brier": {
+            "defined_resamples": 500,
+            "interval": [
+              -0.011704777330900936,
+              -0.0017004385776755674
+            ]
+          },
+          "coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "false_positive_rate": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "precision": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "recall": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "roc_auc": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          },
+          "valid_coverage": {
+            "defined_resamples": 500,
+            "interval": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 12,
+        "n_common_valid": 12,
+        "point_estimates": {
+          "accuracy_decided": 0.0,
+          "brier": -0.006438970647879044,
+          "coverage": 0.0,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "roc_auc": 0.0,
+          "valid_coverage": 0.0
+        },
+        "probability_clusters": 6,
+        "resamples": 500,
+        "seed": 35
+      },
+      "partitions": {
+        "calibration": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        },
+        "fit": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 20,
+          "total": 24
+        },
+        "test": {
+          "by_channel_reason": {
+            "brief_events": {
+              "unreviewed": 1
+            },
+            "speech_gesture": {
+              "alignment": 1
+            },
+            "static_au": {
+              "quality": 1
+            },
+            "text": {},
+            "voice": {
+              "missing": 1
+            }
+          },
+          "matched": 12,
+          "total": 16
+        }
+      }
+    }
+  ],
+  "input_sha256": {
+    "inputs.jsonl": "e8684bfff55837ead491ab56a41e6baa47708bc93c2d2355e1c6e79dbc2f3121",
+    "labels.json": "a029b6b6da3494eb0ba7e8a369b4e5ce1fdbf179342793aa7868fb079c03e4e2",
+    "protocol.json": "496dab5cb26cbcd6f8b5d8b80872fd78943cda001ee45d5a7063b9609f041eb1"
+  },
+  "prediction_sha256": "c291ea1d0e393d81b849d432e8149c02fb1fd99b4ae8290d09cfe73397ca17cf",
+  "real_evaluation_status": "BLOCKED_NO_INDEPENDENT_ALIGNED_MULTIMODAL_CASES"
+}
