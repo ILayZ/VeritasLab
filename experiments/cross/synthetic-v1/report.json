@@ -1,0 +1,59 @@
+{
+  "endpoint": "observable_speech_gesture_disagreement",
+  "groups": {
+    "synthetic:game_object_description": {
+      "abstention_reasons": {},
+      "correct": 1,
+      "coverage": 1.0,
+      "decided": 1,
+      "error_ids": [],
+      "n": 1,
+      "precision": 1.0,
+      "recall_all_reviewed_mismatch": 1.0,
+      "reviewed_known": 1,
+      "unknown": 0
+    },
+    "synthetic:scripted": {
+      "abstention_reasons": {
+        "alignment_shift_sensitive": 1,
+        "ambiguous_gesture": 1,
+        "ambiguous_semantics_backchannel": 1,
+        "ambiguous_semantics_double_negation": 1,
+        "ambiguous_semantics_quotation": 1,
+        "duplicate_discontinuous_or_sparse_frame_pts": 2,
+        "gesture_quality": 3,
+        "independent_speaker_question_answer_sync_or_shot_review_missing": 1,
+        "missing_modality": 1,
+        "speech_outside_segment_or_join_spanning": 1,
+        "wrong_speaker": 1
+      },
+      "correct": 6,
+      "coverage": 0.4,
+      "decided": 6,
+      "error_ids": [],
+      "n": 20,
+      "precision": 1.0,
+      "recall_all_reviewed_mismatch": 0.2,
+      "reviewed_known": 15,
+      "unknown": 5
+    }
+  },
+  "input_sha256": {
+    "cases": "fff18a42a67b2b20e135255785b8743e27923eec28eab9e643d39450ea1228ae",
+    "key": "2e759f37b8019c05b41aebcd2a827705af18613f6d7b9c2fb214c66a79df9dcc"
+  },
+  "predictions_sha256": "d8a29757249b46b0444188658b607a9d6ec07f5bcd5bcc165effb07bba1dbf3e",
+  "real_evaluation_status": "BLOCKED_NO_INDEPENDENT_REAL_MISMATCH_LABELS",
+  "schema_version": 1,
+  "scope": "No claim truth, emotion or intent inference",
+  "settings": {
+    "maximum_frame_gap_ms": 100,
+    "maximum_sync_error_ms": 100,
+    "minimum_overlap_ms": 60,
+    "stress_shifts_ms": [
+      -100,
+      0,
+      100
+    ]
+  }
+}
