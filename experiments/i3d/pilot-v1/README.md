@@ -24,7 +24,20 @@ All-question test, n=528 planned, 453 valid (85.8% coverage, all 66 speakers). A
 
 Fusion minus text AUC −.0139, 95% interval [−.0559,+.0303]. Fusion minus nuisance AUC −.0065 [−.0607,+.0478]. No demonstrated fusion improvement. Text-alone performs somewhat above neutral on this fixed controlled cohort, but nuisance-only is comparable. Both presentation sides separately show similar ranking (different sample sizes). No claim of useful accuracy.
 
-**Question shift:** fixed question 4 only, fit/calibrate cases from questions 1–3 on disjoint people. 132 planned, 108 supported, 66 speakers. AUC: text .113, voice .137, fusion .120 (95% [.057,.194]), nuisance .085, neutral .500. Fusion Brier .4178 versus neutral .25. No threshold re-selection or reversal attempted. Post-score descriptive diagnostic over the source (not used to fit or select models): median assigned-positive minus assigned-negative Indonesian word count across paired participants by question is −23, −4, −5, +15; duration difference seconds −17.161, −1.825, −2.474, +13.825; pause ratio difference +.220, +.076, +.049, −.112. This is compatible with a task-specific reversal, not evidence that these measurements identify lying. Question holdout is not independently verified event-disjoint. Generalization failure and nuisance confounding argue against advancing to operational use.
+**Question shift:** fixed question 4 only, fit/calibrate cases from questions 1–3 on disjoint people. 132 planned, 108 supported, 66 speakers. The verified frozen training/calibration support on Q1–Q3 is 540/600 fit rows (99/100 speakers) and 160/180 calibration rows (30/30 speakers). AUC: text .113, voice .137, fusion .120 (95% [.057,.194]), nuisance .085, neutral .500. Fusion Brier .4178 versus neutral .25. No threshold re-selection or reversal attempted. Post-score descriptive diagnostic over the source (not used to fit or select models): median assigned-positive minus assigned-negative Indonesian word count across paired participants by question is −23, −4, −5, +15; duration difference seconds −17.161, −1.825, −2.474, +13.825; pause ratio difference +.220, +.076, +.049, −.112. This is compatible with a task-specific reversal, not evidence that these measurements identify lying. Question holdout is not independently verified event-disjoint. Generalization failure and nuisance confounding argue against advancing to operational use.
+
+## Archive integrity and post-review receipt
+
+The original preregistered runner is preserved byte-for-byte as `run_frozen.py` (SHA-256 `76c2dd64ba7c3313e2c5cf6d6ea03400f86996feea57870b2b1d175ce120b957`) and `report.aggregate.json` remains unchanged (SHA-256 `3c4d7572ddc2acc3ca85a4a5febac2f766c61a8cc531c391aa266612f195ec65`). Do not use the historical runner to prepare new partitions: it created the HMAC key with the process default file permissions, albeit inside a private directory. The current `run.py` creates that key exclusively with owner-only permissions (POSIX mode `0600`), preserves the original model and metric calculation, and now includes metric definitions and fit/calibration support in freshly scored reports.
+
+The supplemental `report.metadata.json` ties the frozen aggregate to byte-verified private prepared partitions and gives the exact planned-label denominators and training/calibration counts. No historical metrics or private rows are changed or exposed. Owners with the original prepared partitions can regenerate the receipt, without running model inference or accessing the test answer key:
+
+```sh
+python -m veritaslab.i3d_pilot_receipt experiments/i3d/pilot-v1/report.aggregate.json /private/original-blind > /private/report.metadata.json
+cmp experiments/i3d/pilot-v1/report.metadata.json /private/report.metadata.json
+```
+
+The public tests pin the historical artifact bytes, protocol constants and aggregate receipt, verify exclusive key creation, reject split leakage and modified prepared inputs, and exercise the planned-label denominator convention. The owner-local numerical replay requires the private artifacts and is not a public CI claim.
 
 ## Reproduction
 Exact runtime Python 3.12.16, NumPy 2.3.5, pandas 2.2.3, scikit-learn 1.8.0, SciPy 1.17.0; offline CPU; no paid services. Obtain only permitted v2 tables from the DOI and keep outside Git. Run from repository root with these dependencies installed:
