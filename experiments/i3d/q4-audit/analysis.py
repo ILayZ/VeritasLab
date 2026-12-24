@@ -535,12 +535,43 @@ PRIMARY_PUBLIC_COUNTS = (
 )
 
 
+def git_worktree_marker(directory):
+    """Identify Git metadata without mistaking an empty sandbox marker for Git.
+
+    Treat incomplete nonempty markers and unreadable/broken metadata as unsafe.
+    A valid checkout has a .git metadata directory (HEAD/config), or a .git
+    pointer file (gitdir: ...), including linked worktrees and submodules.
+    """
+    import stat
+    marker = directory / ".git"
+    try:
+        mode = marker.stat().st_mode
+    except FileNotFoundError:
+        # A dangling symlink is ambiguous, not an ordinary absent marker.
+        return marker.is_symlink()
+    except OSError:
+        return True
+    try:
+        if stat.S_ISDIR(mode):
+            # Real Git metadata contains HEAD/config and/or other entries.
+            # Empty execution-sandbox sentinel directories are not repositories.
+            return next(marker.iterdir(), None) is not None
+        if stat.S_ISREG(mode):
+            # A worktree pointer is nonempty; refuse malformed nonempty markers
+            # too, rather than risk directing a detailed audit into a checkout.
+            with marker.open("rb") as stream:
+                return bool(stream.read(1))
+        return True
+    except OSError:
+        return True
+
+
 def private_destination(path):
     """Refuse any resolved destination inside this repository or another Git tree."""
     target = path.resolve()
     repo = ROOT.parents[2].resolve()
     need(not target.is_relative_to(repo), "Detailed audit must be written outside the repository")
-    need(not any((p / ".git").exists() for p in (target, *target.parents)),
+    need(not any(git_worktree_marker(p) for p in (target, *target.parents)),
          "Detailed audit must be written outside any Git working tree")
     return target
 

@@ -59,11 +59,26 @@ class Q4AuditTests(unittest.TestCase):
             audit.private_destination(ROOT / "detailed")
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
-            (base / ".git").mkdir()
+            marker = base / ".git"
+            marker.mkdir()
+            # Some managed execution environments install an empty .git
+            # sentinel in the temp ancestor; it is not repository metadata.
+            self.assertEqual(audit.private_destination(base / "nested/detailed"), base.resolve() / "nested/detailed")
+            (marker / "HEAD").write_text("ref: refs/heads/main\n")
             with self.assertRaisesRegex(ValueError, "outside any Git working tree"):
                 audit.private_destination(base / "nested" / "detailed")
+            link = base / "linked"
+            link.symlink_to(base, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "outside any Git working tree"):
+                audit.private_destination(link / "detailed")
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(audit.private_destination(Path(d) / "detailed"), Path(d).resolve() / "detailed")
+            base = Path(d)
+            marker = base / ".git"
+            marker.touch()
+            self.assertEqual(audit.private_destination(base / "detailed"), base.resolve() / "detailed")
+            marker.write_text("gitdir: /synthetic/worktree-metadata\n")
+            with self.assertRaisesRegex(ValueError, "outside any Git working tree"):
+                audit.private_destination(base / "nested/detailed")
 
     @unittest.skipUnless(HAS_NUMPY, "Local numerical audit requires NumPy")
     def test_weighted_paired_statistics_and_constant_dz(self):
