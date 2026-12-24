@@ -1,0 +1,34 @@
+{
+  "artifact_id": 17725119109,
+  "audit_sha256": "56f690a23a65563da8ede7bca4006b88eede1e5e2e556fa8dd79e415728dc1db",
+  "cases": 200,
+  "cases_with_transcript_candidate_urls": 41,
+  "delay_seconds": 10.1,
+  "link_omissions": 25,
+  "note": "Review metadata checks only; original media and independent factual adjudication not verified.",
+  "original_artifact_zip_sha256": "b541a27b0df1bcf4713b0e80e386f05aebd78645fc4505385e48742132fc0b7b",
+  "original_audit_sha256": "90f444dfe4c47ca51f94b8246a8b40a36130f9c98cc64ae57f9db2abc11dbd64",
+  "projection": "Public metadata projection; URLs with opaque access, session or tracking query keys omitted, no verdict/status changes.",
+  "rating_matches": 200,
+  "rows_with_link_omissions": 20,
+  "run_head": "5ed47eb92bf2fed276b7e493d00f78fce7ae10a3",
+  "run_id": 51477614212,
+  "status_by_split": {
+    "development": {
+      "review_metadata_mismatch": 4,
+      "verified_review_metadata": 116
+    },
+    "test": {
+      "verified_review_metadata": 40
+    },
+    "validation": {
+      "verified_review_metadata": 40
+    }
+  },
+  "statuses": {
+    "review_metadata_mismatch": 4,
+    "verified_review_metadata": 196
+  },
+  "stop_reason": null,
+  "transcript_candidate_urls": 44
+}

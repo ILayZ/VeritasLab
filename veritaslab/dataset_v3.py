@@ -13,7 +13,12 @@ import unicodedata
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / 'datasets/v3'
+DATA = ROOT / 'datasets/v3'  # historical frozen dataset used in archived experiments
+LATEST_DATA = ROOT / 'datasets/v3.1'
+ORIGINAL_REPORT_SHA = '39de14121b1e4e8450274fd6655e1e8a5b56f64e2bbe105afd5ad7d4b26a640c'
+OBAMA_RELATED_ROWS = {6768, 11332, 14239}
+AUDIT_MISMATCH_IDS = {'V3-5eba6ded215c997e', 'V3-66580ad45ec229c2',
+                      'V3-8ca19efdbd8fddcb', 'V3-a843c424ecb70282'}
 SOURCE_SHA = '0017ff31633ff2d5c03749f284ba68224b417c92446d7954a35badde6155ad44'
 SPLITS = {'development': 30, 'validation': 10, 'test': 10}
 CELLS = ('true_negative', 'true_affirmative', 'false_negative', 'false_affirmative')
@@ -239,15 +244,119 @@ def output_data(out, blind, key, split):
     return stats
 
 
+def revision_files(original=DATA):
+    """Deterministically repair known event leakage, preserving archived v3 bytes.
+
+    The first 20 development IDs were already used in an LLM pilot. Never move
+    them or any member of their connected components into either holdout.
+    This is a new partition, not a retroactive correction of archived runs.
+    """
+    raw_report = (original/'report.json').read_bytes()
+    if digest(raw_report) != ORIGINAL_REPORT_SHA:
+        raise ValueError('Unexpected original v3 report')
+    report = json.loads(raw_report)
+    paths = ('blind/en.jsonl','key/evidence.jsonl','split.jsonl')
+    if set(report['files_sha256']) != set(paths):
+        raise ValueError('Unexpected original v3 file inventory')
+    if any(digest((original/name).read_bytes()) != sha
+           for name,sha in report['files_sha256'].items()):
+        raise ValueError('Unexpected original v3 file hash')
+    blind,key,split = [load_jsonl(original/p) for p in paths]
+    validate(blind,key,split)
+    before = {r['id']:r['split'] for r in key}
+    exposed = set(sorted(oid for oid,s in before.items() if s=='development')[:20])
+    # Conservative protection of all original components containing exposed IDs.
+    exposed_groups = {r['group_id'] for r in key if r['id'] in exposed}
+    protected = {r['id'] for r in key if r['group_id'] in exposed_groups}
+    by_id = {r['id']:r for r in blind}
+    if {r['source_row'] for r in key if r['source_row'] in OBAMA_RELATED_ROWS} != OBAMA_RELATED_ROWS:
+        raise ValueError('Expected known Obama employment claim family')
+    rows = [dict(r,claim=by_id[r['id']]['claim']) for r in key]
+    for row in rows:
+        if row['source_row'] in OBAMA_RELATED_ROWS:
+            row['related_event_tags'] = sorted(set(row['related_event_tags'])|{'obama-business-employment'})
+    groups = group_rows(rows)
+    family = next(g for g in groups if any(r['source_row'] in OBAMA_RELATED_ROWS for r in g))
+    if {r['source_row'] for r in family} != OBAMA_RELATED_ROWS:
+        raise ValueError('Unexpected expanded claim family, review required')
+    move_in = sorted(r['id'] for r in family if r['split']=='test')
+    if len(move_in)!=2 or any(r['cell']!='false_negative' for r in family):
+        raise ValueError('Unexpected claim-family cells or initial split')
+    for row in family:
+        row['split']='development'
+    # Lexical ID ordering is fixed and independent of predictions / outcomes.
+    # Preserve the exact quotas by swapping two untouched singleton dev cases.
+    # These are not new unknown claims: the corpus is public and the new
+    # holdout is only a partition, never an externally blinded test.
+    candidates = sorted((g[0] for g in groups if len(g)==1 and
+        g[0]['split']=='development' and g[0]['cell']=='false_negative' and
+        g[0]['id'] not in protected|AUDIT_MISMATCH_IDS),key=lambda r:r['id'])
+    if len(candidates)<len(move_in):
+        raise ValueError('Insufficient eligible development swap candidates')
+    selected=candidates[:len(move_in)]
+    for row in selected:row['split']='test'
+    rows.sort(key=lambda r:r['id'])
+    revised_key=[{k:v for k,v in r.items() if k!='claim'} for r in rows]
+    revised_split=[{'id':r['id'],'split':r['split']} for r in rows]
+    stats=validate(blind,revised_key,revised_split)
+    if any(r['split']!='development' for r in revised_split if r['id'] in protected):
+        raise ValueError('Exposed development component moved to holdout')
+    changed=[{'id':r['id'],'from':before[r['id']],'to':r['split']}
+             for r in revised_split if r['split']!=before[r['id']]]
+    files={'blind/en.jsonl':jsonl(blind),'key/evidence.jsonl':jsonl(revised_key),
+           'split.jsonl':jsonl(revised_split)}
+    # Preserve exact historical blind inputs and labels, dates, source IDs.
+    if files['blind/en.jsonl']!=(original/'blind/en.jsonl').read_bytes():
+        raise ValueError('Frozen blind input changed')
+    stats.update(baselines=baseline(blind,revised_key),source_sha256=SOURCE_SHA,
+                 files_sha256={k:digest(v) for k,v in files.items()},
+                 revision={'version':'3.1','original_report_sha256':ORIGINAL_REPORT_SHA,
+                           'original_files_sha256':report['files_sha256'],
+                           'reason':'Known Obama business/employment claim-family leakage',
+                           'protected_experiment_ids':sorted(exposed),
+                           'protected_experiment_components_ids':sorted(protected),
+                           'split_changes':changed})
+    files['report.json']=(json.dumps(stats,indent=2,sort_keys=True)+'\n').encode()
+    return files
+
+
+def revise(original, output):
+    files=revision_files(original)
+    # Check all existing files before writing any replacement.
+    for name,data in files.items():
+        path=output/name
+        if path.exists() and path.read_bytes()!=data:
+            raise ValueError(f'Refusing to overwrite differing frozen output {name}')
+    for name,data in files.items():
+        path=output/name
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(data)
+    return json.loads(files['report.json'])
+
+
+def validate_revision(data=LATEST_DATA, original=DATA):
+    files=revision_files(original)
+    for name,raw in files.items():
+        if (data/name).read_bytes()!=raw:
+            raise ValueError(f'Revised v3.1 frozen bytes differ: {name}')
+    return json.loads(files['report.json'])
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='command',required=True)
     b=sub.add_parser('build'); b.add_argument('source',type=Path); b.add_argument('--selection',type=Path,default=DATA/'selection.json'); b.add_argument('--related',type=Path,default=DATA/'related-events.json'); b.add_argument('--output',type=Path,required=True)
+    r=sub.add_parser('revise'); r.add_argument('--original',type=Path,default=DATA); r.add_argument('--output',type=Path,required=True)
     v=sub.add_parser('validate'); v.add_argument('--data',type=Path,default=DATA)
-    prep=sub.add_parser('prepare'); prep.add_argument('--data',type=Path,default=DATA); prep.add_argument('--split',choices=SPLITS,required=True)
+    vr=sub.add_parser('validate-revision'); vr.add_argument('--data',type=Path,default=LATEST_DATA); vr.add_argument('--original',type=Path,default=DATA)
+    prep=sub.add_parser('prepare'); prep.add_argument('--data',type=Path,default=LATEST_DATA); prep.add_argument('--split',choices=SPLITS,required=True)
     args=p.parse_args()
     if args.command=='build':
         print(json.dumps(output_data(args.output,*build(args.source,args.selection,args.related)),sort_keys=True))
+    elif args.command=='revise':
+        print(json.dumps(revise(args.original,args.output),sort_keys=True))
+    elif args.command=='validate-revision':
+        print(json.dumps(validate_revision(args.data,args.original),sort_keys=True))
     elif args.command=='validate':
         x,y,z=[load_jsonl(args.data/p) for p in ('blind/en.jsonl','key/evidence.jsonl','split.jsonl')]
         report=validate(x,y,z); print(json.dumps(report,sort_keys=True))
@@ -255,6 +364,8 @@ def main():
         if any(digest((args.data/name).read_bytes())!=expected for name,expected in frozen['files_sha256'].items()):
             raise ValueError('Frozen bytes differ from report')
     else:
+        if args.data.resolve()==DATA.resolve() and args.split!='development':
+            raise ValueError('v3 holdouts are retired due to a known event-family overlap; use v3.1')
         # This path deliberately has no key access, and does not include speaker/label/URL/group metadata.
         prompt=(ROOT/'prompts/claim-only-v1.txt').read_text().strip()
         assignments=load_jsonl(args.data/'split.jsonl')

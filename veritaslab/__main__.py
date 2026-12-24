@@ -6,19 +6,28 @@ import json
 import re
 from pathlib import Path
 
+from veritaslab.metrics import clustered_intervals, paired_intervals, score
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "datasets/v2"
 
 
-def read_rows(path):
+def read_rows(path, *, allow_empty=False):
     rows = {}
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        row = json.loads(line)
-        key = row["id"]
-        if not isinstance(key, str) or not key or key in rows:
-            raise ValueError(f"Invalid or duplicate ID {key}")
+    for lineno, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{lineno}: invalid JSON: {exc.msg}") from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}:{lineno}: expected a JSON object")
+        key = row.get("id")
+        if not isinstance(key, str) or not key.strip() or key in rows:
+            raise ValueError(f"{path}:{lineno}: invalid, missing or duplicate ID {key!r}")
         rows[key] = row
-    if not rows:
+    if not rows and not allow_empty:
         raise ValueError("Empty file")
     return rows
 
@@ -33,36 +42,23 @@ def blind(lang):
     return rows
 
 
-def evidence():
+def evidence_with_speakers():
     key = {}
+    speakers = {}
     with (DATA / "key/evidence.csv").open(encoding="utf-8-sig") as file:
         for row in csv.DictReader(file):
             name = row["id"]
             if name in key or row["true"] not in ("0", "1") or not all(row.values()):
                 raise ValueError(f"Invalid evidence for {name}")
             key[name] = int(row["true"])
+            speakers[name] = row["speaker"]
     if key.keys() != blind("en").keys() or key.keys() != blind("ru").keys():
         raise ValueError("Input and evidence IDs differ")
-    return key
+    return key, speakers
 
 
-def score(key, predictions):
-    if key.keys() != predictions.keys():
-        raise ValueError(f"ID mismatch {key.keys() ^ predictions.keys()}")
-    correct = abstain = 0
-    errors = []
-    for name, label in key.items():
-        p = predictions[name]["p_true"]
-        if type(p) not in (int, float) or not 0 <= p <= 1:
-            raise ValueError(f"Invalid probability for {name}")
-        errors.append((p - label) ** 2)
-        if p == 0.5:
-            abstain += 1
-        else:
-            correct += (p > 0.5) == label
-    decided = len(key) - abstain
-    return dict(n=len(key), brier=sum(errors) / len(key), correct=correct,
-                abstain=abstain, accuracy_decided=correct / decided if decided else None)
+def evidence():
+    return evidence_with_speakers()[0]
 
 
 def generate(mode, lang):
@@ -88,12 +84,31 @@ def main():
         commands.add_parser(mode).add_argument("--lang", choices=["en", "ru"], default="en")
     check = commands.add_parser("score")
     check.add_argument("predictions", type=Path)
+    check.add_argument("--compare", type=Path, action="append", default=[], metavar="BASELINE")
+    check.add_argument("--resamples", type=int, default=2000)
+    check.add_argument("--seed", type=int, default=0)
+    check.add_argument("--confidence", type=float, default=0.95)
     args = parser.parse_args()
     if args.command == "score":
-        result = score(evidence(), read_rows(args.predictions))
+        key, speakers = evidence_with_speakers()
+        try:
+            predictions = read_rows(args.predictions, allow_empty=True)
+            baselines = [(path, read_rows(path, allow_empty=True)) for path in args.compare]
+        except ValueError as exc:
+            parser.error(str(exc))
+        opts = dict(resamples=args.resamples, seed=args.seed, confidence=args.confidence)
+        result = score(key, predictions, allow_incomplete=True)
+        result["bootstrap"] = clustered_intervals(key, predictions, speakers, **opts)
+        if args.compare:
+            result["comparisons"] = []
+            for path, baseline in baselines:
+                comparison = paired_intervals(key, predictions, baseline, speakers, **opts)
+                comparison["baseline_sha256"] = digest(path)
+                comparison["baseline_score"] = score(key, baseline, allow_incomplete=True)
+                result["comparisons"].append(comparison)
         result.update(predictions_sha256=digest(args.predictions),
                       key_sha256=digest(DATA / "key/evidence.csv"))
-        print(json.dumps(result, sort_keys=True))
+        print(json.dumps(result, sort_keys=True, allow_nan=False))
     else:
         for row in generate(args.command, args.lang):
             print(json.dumps(row, ensure_ascii=False))
