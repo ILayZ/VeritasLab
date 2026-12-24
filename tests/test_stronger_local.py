@@ -39,7 +39,22 @@ class StrongerLocal(unittest.TestCase):
             self.assertEqual({str(x.relative_to(out)) for x in out.rglob('*') if x.is_file()},
                              set(d.CODE_FILES)|{'plan/'+n for n in d.PLAN_FILES})
 
+    def test_archive_inventory(self):
+        expected = {
+            'README.md', 'RESULTS.md', 'driver.py', 'score.py',
+            '../../../tests/test_stronger_local.py',
+            *('plan/' + n for n in d.PLAN_FILES),
+            *('results/' + n for n in ('manifest.json', 'predictions.jsonl',
+                                      'requests.jsonl', 'score.json', 'summary.json')),
+        }
+        entries = [line.split('  ', 1) for line in (P/'SHA256SUMS').read_text().splitlines()]
+        self.assertEqual(len(entries), len(expected))
+        self.assertEqual({name for _, name in entries}, expected)
+        for digest, name in entries:
+            self.assertEqual(d.digest(P/name), digest, name)
+
     def test_frozen_real_results_replay(self):
+        """Post-run regression of the archived outcome, not a preregistered criterion."""
         actual=d.verify_results(P/'plan',P/'results')
         self.assertEqual(len(actual),20)
         self.assertTrue(all(r['status']=='valid' and r['p_true']==.5 for r in actual.values()))

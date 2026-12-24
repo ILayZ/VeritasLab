@@ -68,6 +68,14 @@ all 4B models fail, nor does it test any validation/test examples.
   [requests](results/requests.jsonl), [raw responses](results/predictions.jsonl)
   and [SHA-256 inventory](SHA256SUMS).
 
+The checksum inventory covers the frozen plan, raw and scored results, driver,
+scorer, experiment documentation, and repository replay test. The inventory is
+a post-run archival integrity check (not the preregistration commitment);
+`plan-manifest.json` independently binds the inference driver and runner code.
+The archived outcome-specific `test_frozen_real_results_replay` was added after
+inference as a regression check, not an acceptance criterion frozen before the
+run. No plan, request, prediction, or score bytes were modified in this review.
+
 Offline replay from repository root, no network/weights required:
 ```bash
 P=experiments/llm/20261224-v3-stronger-local
