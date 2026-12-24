@@ -23,14 +23,24 @@ The direct emphasis gave better observed directness agreement than combined on t
 
 ## Verify without model calls
 
-From repository root:
+From repository root, verify the current index and immutable run artifacts. The review hardened `score()` to reject a runner hash mismatch. Replay this original run with the pinned historical archive revision, not the updated runner. The following commands verify the historical manifest hash against the exact runner bytes before offline scoring; no model is started. Only this reproduction note has been updated after the original run; its raw data, manifest, frozen plan, report and staged inventory are unchanged.
 
 ```sh
 sha256sum -c datasets/behavior-v1/SHA256SUMS
 sha256sum -c experiments/llm/20261224-behavior-qwen3-local/SHA256SUMS
-python -O -m veritaslab.behavior score --plan datasets/behavior-v1/diagnostic-plan.json \
-  --run experiments/llm/20261224-behavior-qwen3-local/results > /tmp/behavior-replay.json
-cmp /tmp/behavior-replay.json experiments/llm/20261224-behavior-qwen3-local/results/report.json
+(
+  set -eu
+  replay=$(mktemp -d)
+  trap 'rm -rf -- "$replay"' EXIT
+  git archive c2783932bfb41074f6828d9a6652039829f2ad72 | tar -x -C "$replay"
+  cd "$replay"
+  python -c 'import json, hashlib, pathlib; p=pathlib.Path("experiments/llm/20261224-behavior-qwen3-local/results/manifest.json"); h=json.loads(p.read_bytes())["runner_sha256"]; actual=hashlib.sha256(pathlib.Path("veritaslab/behavior.py").read_bytes()).hexdigest(); raise SystemExit(0 if h == actual else "Runner hash mismatch")'
+  sha256sum -c datasets/behavior-v1/SHA256SUMS
+  sha256sum -c experiments/llm/20261224-behavior-qwen3-local/SHA256SUMS
+  python -O -m veritaslab.behavior score --plan datasets/behavior-v1/diagnostic-plan.json \
+    --run experiments/llm/20261224-behavior-qwen3-local/results > behavior-replay.json
+  cmp behavior-replay.json experiments/llm/20261224-behavior-qwen3-local/results/report.json
+)
 ```
 
 All file digests and raw-response replay verified. The exact local weights and binary are not redistributed. The complete result report is an exploratory descriptive study only.

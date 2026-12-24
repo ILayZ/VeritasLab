@@ -77,3 +77,15 @@ class Behavior(unittest.TestCase):
             statuses=r['groups']['all']['arms'][rows[0]['arm']]['request_statuses'];self.assertEqual(statuses['missing'],5)
             rows[0]['prediction']['directness']='DIRECT';p.write_bytes(b.dump(rows[:1]))
             with self.assertRaisesRegex(ValueError,'raw response'):b.score(b.DATA,b.PROMPTS,mp,run)
+
+    def test_scoring_rejects_missing_or_mismatched_runner_hash(self):
+        with tempfile.TemporaryDirectory() as t:
+            out=Path(t); mp=out/'plan';plan,_=b.frozen_plan(b.DATA,b.PROMPTS,'diagnostic','fixture');mp.write_bytes(b.canonical(plan))
+            run=out/'run';b.run(b.DATA,b.PROMPTS,'diagnostic','fixture',mp,run,24)
+            manifest=run/'manifest.json'; original=json.loads(manifest.read_text())
+            self.assertEqual(original['runner_sha256'],b.sha256(Path(b.__file__).read_bytes()))
+            self.assertEqual(b.score(b.DATA,b.PROMPTS,mp,run)['recorded'],24)
+            for tampered in ({k:v for k,v in original.items() if k!='runner_sha256'},dict(original,runner_sha256='0'*64)):
+                manifest.write_bytes(b.canonical(tampered))
+                with self.assertRaisesRegex(ValueError,'Recorded runner hash'):
+                    b.score(b.DATA,b.PROMPTS,mp,run)

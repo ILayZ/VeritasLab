@@ -173,6 +173,7 @@ def score(data,prompts,plan_path,run_dir):
     require(plan==expected,'Unexpected plan')
     run_dir=Path(run_dir);manifest=strict_json((run_dir/'manifest.json').read_text())
     require(all(manifest[k]==v for k,v in plan.items()),'Run manifest mismatch')
+    require(manifest.get('runner_sha256')==sha256(Path(__file__).read_bytes()),'Recorded runner hash does not match scoring code; use the pinned run revision for historical replay')
     require((run_dir/'requests.jsonl').read_bytes()==dump(requests),'Requests are not frozen payloads')
     cases={r['id']:r for r in read_cases(data)}
     gold={g['id']:g for g in validate_data(data)}
