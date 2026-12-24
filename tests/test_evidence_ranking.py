@@ -1,27 +1,35 @@
 """Synthetic tests for E1: leakage guards, matched controls and the decision rule."""
 from dataclasses import replace
 from datetime import date
+import importlib.util
 import json
 from pathlib import Path
-import tempfile
 import unittest
 from unittest import mock
 
 from veritaslab import evidence_ranking as e
+from veritaslab.evidence_run import Forecast, parse_forecast, reply_schema
 
 PROTOCOL = replace(e.Protocol.load(), min_cases_per_class=10, resamples=200)
+SETTINGS = e._protocol_document()["model"]
 TOPICS = ("harbor bridge toll", "school lunch budget", "wheat export tariff", "river dam repair",
           "hospital nurse ratio", "prison bail reform", "solar panel rebate", "library book fund")
 
 
 def claim(n, group=None, day=None):
     text = f"The {TOPICS[n % len(TOPICS)]} item{n} grew by {n} percent"
-    return e.Claim(f"C{n:02}", text, day or date(2015, 1, 1), group or f"G{n:02}")
+    return e.Claim(f"C{n:02}", text, day or date(2015, 1, 1), group or f"G{n:02}",
+                   frozenset(f"example.org/{n}/{x}" for x in "abcde"))
 
 
-def source(c, suffix="a", day=date(2014, 1, 1), url="https://example.org/report", text=None):
-    return e.Source(f"{c.id}-{suffix}", c.id, url, day, "archive_capture",
-                    text or f"Official record: {c.text} according to annual data.")
+def source(c, suffix="a", day=date(2014, 1, 1), text=None, **changes):
+    text = text or f"Official record {int(c.id[1:])}{suffix}: {c.text} according to annual data."
+    url = f"https://example.org/{int(c.id[1:])}/{suffix}"
+    values = dict(id=f"{c.id}-{suffix}", claim_id=c.id, cited_url=url, kind="archive_capture",
+                  retrieved_url=f"https://web.archive.org/web/{day:%Y%m%d}120000/{url}", available_on=day,
+                  date_evidence="capture timestamp", document_sha256=e.sha256(b"raw" + text.encode()),
+                  text=text, text_sha256=e.sha256(text.encode()), collector="A", reviewer=None)
+    return e.Source(**{**values, **changes})
 
 
 def cohort(size=24):
@@ -33,24 +41,66 @@ def reply(trial, p, cited=()):
     return json.dumps({"id": trial.id, "p_true": p, "cited_passages": list(cited), "reason": "x"})
 
 
-class SourceAdmission(unittest.TestCase):
-    def test_fact_checks_are_excluded_by_host_path_or_text(self):
+class SourceProvenance(unittest.TestCase):
+    def test_capture_must_match_the_cited_page_and_date(self):
         c = claim(1)
-        for s in (source(c, url="https://www.politifact.com/a"),
-                  source(c, url="https://paper.example/fact-checker/a"),
-                  source(c, text=f"PolitiFact rated this: {c.text}")):
-            self.assertEqual(e.source_exclusion(s, c, PROTOCOL), e.Exclusion.FACT_CHECK)
-        lookalike = source(c, url="https://notpolitifact.example/a")
-        self.assertIsNone(e.source_exclusion(lookalike, c, PROTOCOL))
+        for change in ({"retrieved_url": "https://web.archive.org/web/20140101120000/https://other.example/x"},
+                       {"retrieved_url": "https://web.archive.org/web/2014/https://example.org/1/a"},
+                       {"retrieved_url": "https://example.org/1/a"},
+                       {"available_on": date(2013, 1, 1)}, {"text_sha256": "0" * 64}, {"document_sha256": "x"},
+                       {"kind": "stated_publication"}, {"date_evidence": " "}):
+            with self.assertRaises(ValueError, msg=change):
+                source(c, **change)
+
+    def test_live_pages_need_to_be_reviewed_pdfs(self):
+        pdf = dict(kind="fixed_document", cited_url="https://example.org/1/a.pdf",
+                   retrieved_url="http://www.example.org/1/a.pdf")
+        source(claim(1), **pdf, reviewer="B")
+        for reviewer in (None, " ", "A"):
+            with self.assertRaises(ValueError):
+                source(claim(1), **pdf, reviewer=reviewer)
+        with self.assertRaises(ValueError):
+            source(claim(1), kind="fixed_document", retrieved_url="https://example.org/1/a", reviewer="B")
+
+    def test_uncited_source_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "not cited"):
+            e.Cohort.build([claim(1)], [source(claim(1), "z")], PROTOCOL)
+
+    def test_equivalent_urls_share_one_key(self):
+        key = "example.org/a"
+        for url in ("http://example.org/a/", "https://www.EXAMPLE.org./a", "https://example.org:443/a#x",
+                    "https://web.archive.org/web/20140101000000id_/http://example.org/a"):
+            self.assertEqual(e.url_key(url), key)
+        for url in ("ftp://example.org/a", "https://user:pw@example.org/a", "/a"):
+            with self.assertRaises(ValueError):
+                e.url_key(url)
+
+
+class SourceAdmission(unittest.TestCase):
+    def reason(self, c, *sources):
+        return e.admit_sources(c, sources, PROTOCOL)[1]
+
+    def test_fact_checks_are_recognized_by_host_path_or_text(self):
+        for url in ("https://www.politifact.com/a", "https://factcheck.org./record",
+                    "https://paper.example/fact-checker/a",
+                    "https://web.archive.org/web/20140101000000/https://factcheck.org./record"):
+            self.assertTrue(e.is_fact_check(url, "", PROTOCOL), url)
+        self.assertFalse(e.is_fact_check("https://notfactcheckorg.example/a", "", PROTOCOL))
+        s = source(claim(1), text="PolitiFact rated this item1")
+        self.assertEqual(self.reason(claim(1), s), {s.id: e.Exclusion.FACT_CHECK})
 
     def test_evidence_must_strictly_predate_the_claim(self):
         c = claim(1)
-        self.assertEqual(e.source_exclusion(source(c, day=c.as_of), c, PROTOCOL), e.Exclusion.NOT_BEFORE_CLAIM)
-        self.assertIsNone(e.source_exclusion(source(c, day=date(2014, 12, 31)), c, PROTOCOL))
+        s = source(c, day=c.as_of)
+        self.assertEqual(self.reason(c, s), {s.id: e.Exclusion.NOT_BEFORE_CLAIM})
+        self.assertEqual(self.reason(c, source(c, day=date(2014, 12, 31))), {})
 
-    def test_undocumented_date_is_rejected(self):
-        with self.assertRaises(ValueError):
-            replace(source(claim(1)), availability_basis="assumed")
+    def test_repeated_url_or_content_counts_once(self):
+        c = claim(1)
+        same_text = source(c, "b", text=source(c).text)
+        same_url = source(c, id="C01-z", text="Different item1 text")
+        self.assertEqual(self.reason(c, source(c), same_text, same_url),
+                         {s.id: e.Exclusion.DUPLICATE for s in (same_text, same_url)})
 
     def test_every_lost_case_has_a_reason(self):
         a, b, c, d = (claim(n) for n in range(4))
@@ -64,7 +114,7 @@ class PassageSelection(unittest.TestCase):
     def test_finds_the_matching_window_and_limits_passages(self):
         c = claim(1)
         long = "filler " * 500 + c.text + " filler" * 500
-        packet = e.select_packet(c, [source(c, s, text=long) for s in "abcde"], PROTOCOL)
+        packet = e.select_packet(c, [source(c, s, text=long + s) for s in "abcde"], PROTOCOL)
         self.assertEqual(len(packet.passages), PROTOCOL.max_passages)
         self.assertEqual(len({p.source_id for p in packet.passages}), PROTOCOL.max_passages)
         for p in packet.passages:
@@ -97,6 +147,23 @@ class DonorMatching(unittest.TestCase):
         self.assertEqual([c.claim.id for c in built.cases], [late.id])
         self.assertEqual(built.case_exclusions, {early.id: e.Exclusion.NO_DONOR})
 
+    def test_length_count_and_shared_source_mismatches_have_no_donor(self):
+        a, b = claim(1), claim(2)
+        shared = replace(b, cited=b.cited | {"example.org/1/a"})
+        for claims, sources in (
+                ((a, b), [source(a), source(b, text="item2 " + "filler " * 60)]),
+                ((a, b), [source(a), source(b, "a"), source(b, "b")]),
+                ((a, shared), [source(a), source(shared)])):
+            built = e.Cohort.build(claims, sources, PROTOCOL)
+            self.assertIn(e.Exclusion.NO_DONOR, built.case_exclusions.values())
+            for case in built.cases:
+                self.assertNotEqual(case.claim.id, claims[1].id)
+
+    def test_matching_is_reported(self):
+        report = cohort().matching()
+        self.assertLessEqual(report["largest_length_ratio"], PROTOCOL.max_length_ratio)
+        self.assertLessEqual(report["most_uses_of_one_donor"], PROTOCOL.max_donor_uses)
+
     def test_a_case_cannot_be_built_with_leaky_evidence(self):
         good = cohort().cases[0]
         for change in ({"donor_group": good.claim.group}, {"irrelevant": good.relevant},
@@ -120,12 +187,30 @@ class Trials(unittest.TestCase):
 
     def test_malformed_replies_are_not_repaired(self):
         trial = next(t for t in cohort().trials("Judge.", PROTOCOL) if t.labels)
-        self.assertEqual(e.parse_forecast(reply(trial, 0.2, ["P1"]), trial), e.Forecast(0.2, ("P1",)))
+
+        def parse(raw):
+            return parse_forecast(raw, trial.id, trial.labels, SETTINGS)
+        self.assertEqual(parse(reply(trial, 0.2, ["P1"])), Forecast(0.2, ("P1",)))
         good = json.loads(reply(trial, 0.2))
         for bad in (None, "", "```json\n{}\n```", "[]", reply(trial, 1.2), reply(trial, True), reply(trial, 0.2, ["P9"]),
                     json.dumps({**good, "id": "other"}), json.dumps({**good, "extra": 1}),
                     json.dumps({**good, "cited_passages": [["P1"]]})):
-            self.assertIsNone(e.parse_forecast(bad, trial), bad)
+            self.assertIsNone(parse(bad), bad)
+
+    def test_scorer_and_decoder_accept_the_same_replies(self):
+        labels = ("P1", "P2")
+        fields = reply_schema("x", labels, SETTINGS)["properties"]
+        longest = fields["reason"]["maxLength"]
+
+        def parse(**change):
+            row = {"id": "x", "p_true": 0.12, "reason": "r", "cited_passages": [], **change}
+            return parse_forecast(json.dumps(row), "x", labels, SETTINGS)
+        for p in (*fields["p_true"]["enum"], 0.123, -0.01, 1.01, 90, "0.5", None):
+            self.assertEqual(parse(p_true=p) is not None, p in fields["p_true"]["enum"], p)
+        for cited in (*fields["cited_passages"]["enum"], ["P2", "P1"], ["P1", "P1"], ["P3"], "P1", None):
+            self.assertEqual(parse(cited_passages=cited) is not None, cited in fields["cited_passages"]["enum"], cited)
+        for reason, allowed in (("", False), ("r" * longest, True), ("r" * (longest + 1), False), (1, False)):
+            self.assertEqual(parse(reason=reason) is not None, allowed)
 
 
 class Evaluation(unittest.TestCase):
@@ -137,7 +222,7 @@ class Evaluation(unittest.TestCase):
     def run_with(self, informative, protocol=PROTOCOL):
         replies = {t.id: reply(t, (0.1, 0.9)[self.labels[t.claim_id]] if t.arm in informative else 0.5)
                    for t in self.trials}
-        return e.evaluate(self.cohort, self.trials, replies, self.labels, protocol)
+        return e.evaluate(self.cohort, self.trials, replies, self.labels, protocol, SETTINGS)
 
     def test_relevant_signal_advances(self):
         report = self.run_with({e.Arm.RELEVANT})
@@ -156,19 +241,24 @@ class Evaluation(unittest.TestCase):
     def test_wrong_direction_never_advances(self):
         replies = {t.id: reply(t, (0.9, 0.1)[self.labels[t.claim_id]] if t.arm is e.Arm.RELEVANT else 0.5)
                    for t in self.trials}
-        report = e.evaluate(self.cohort, self.trials, replies, self.labels, PROTOCOL)
+        report = e.evaluate(self.cohort, self.trials, replies, self.labels, PROTOCOL, SETTINGS)
         self.assertEqual(report["decision"], "stop_no_useful_gain")
 
     def test_small_or_mostly_unusable_runs_are_invalid(self):
         self.assertEqual(self.run_with({e.Arm.RELEVANT}, replace(PROTOCOL, min_cases_per_class=13))["decision"],
                          "invalid_run")
-        report = e.evaluate(self.cohort, self.trials, {t.id: None for t in self.trials}, self.labels, PROTOCOL)
+        report = e.evaluate(self.cohort, self.trials, {t.id: None for t in self.trials}, self.labels, PROTOCOL, SETTINGS)
         self.assertEqual(report["decision"], "invalid_run")
         self.assertEqual(report["arms"]["relevant_evidence"]["roc_auc"], 0.5)
 
+    def test_empty_cohort_is_invalid_not_a_crash(self):
+        empty = e.Cohort.build([claim(1)], [], PROTOCOL)
+        self.assertEqual(e.evaluate(empty, [], {}, {}, PROTOCOL, SETTINGS)["decision"], "invalid_run")
+        self.assertIsNone(empty.matching())
+
     def test_missing_trial_is_an_error_not_a_silent_drop(self):
         with self.assertRaises(ValueError):
-            e.evaluate(self.cohort, self.trials, {}, self.labels, PROTOCOL)
+            e.evaluate(self.cohort, self.trials, {}, self.labels, PROTOCOL, SETTINGS)
 
     def test_wide_interval_is_inconclusive(self):
         intervals = {"relevant_minus_irrelevant": (-0.02, 0.2), "relevant_minus_claim_only": (0.01, 0.2),
@@ -184,44 +274,27 @@ class Evaluation(unittest.TestCase):
 
 
 class ProjectInputs(unittest.TestCase):
-    def test_pinned_inputs_load_without_the_label_file(self):
-        opened, real = [], e._pinned
-        with mock.patch.object(e, "_pinned", lambda name: opened.append(name) or real(name)):
-            claims = e.load_claims()
-            rows = list(e.collection_worklist(e.Protocol.load()))
-        self.assertEqual((len(claims), len({c.group for c in claims})), (120, 100))
-        self.assertNotIn("labels", opened)
+    def test_planning_opens_only_development_files_without_verdicts(self):
+        opened, real = set(), Path.read_bytes
+        with mock.patch.object(Path, "read_bytes", lambda path: opened.add(path.name) or real(path)):
+            claims, rows = e.load_claims(), e.collection_worklist()
+        self.assertEqual(opened, {"claims.jsonl", "citations.jsonl"})
+        self.assertEqual((len(claims), len({c.group for c in claims}), len(rows)), (120, 100, 744))
         self.assertEqual({frozenset(r) for r in rows}, {frozenset({"claim_id", "url", "needed_before"})})
-        self.assertFalse([r for r in rows if "politifact" in r["url"].lower()])
+        for r in e.read_rows(e._pinned("claims")):
+            self.assertEqual(set(r), {"id", "claim", "as_of", "group_id"})
 
-    def test_every_pinned_hash_matches_and_groups_agree_with_the_key(self):
-        for name in ("claims", "split", "groups", "cited_urls", "prompt", "labels"):
+    def test_curated_inputs_are_reproducible_and_development_only(self):
+        spec = importlib.util.spec_from_file_location("e1_curate", e.EXPERIMENT / "curate.py")
+        curate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(curate)
+        for name, rows in curate.curate().items():
+            self.assertEqual((e.EXPERIMENT / name).read_bytes(), e._dump(rows), name)
+        for name in ("claims", "citations", "prompt", "labels"):
             e._pinned(name)
-        key = {r["id"]: r["group_id"] for r in e._rows(e._pinned("labels"))}
-        for r in e._rows(e._pinned("groups")):
-            self.assertEqual(r, {"id": r["id"], "group_id": key[r["id"]]})
-
-    def test_plan_and_score_round_trip_and_tampering(self):
-        claims = e.load_claims()
-        rows = [{"id": f"S-{c.id}", "claim_id": c.id, "url": "https://example.org/x", "available_on": "2000-01-01",
-                 "availability_basis": "archive_capture", "text": "Synthetic record. " + c.text} for c in claims]
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            sources, plan, replies = folder / "sources.jsonl", folder / "plan", folder / "replies.jsonl"
-            sources.write_bytes(e._dump(rows))
-            manifest = e.write_plan(sources, plan)
-            self.assertEqual(manifest["trials"], 3 * manifest["cases"])
-            self.assertNotIn("relevant_evidence", (plan / "blind/requests.jsonl").read_text())
-            with self.assertRaises(FileExistsError):
-                e.write_plan(sources, plan)
-            planned = e._rows((plan / "blind/requests.jsonl").read_bytes())
-            replies.write_bytes(e._dump({"id": r["id"], "response": None} for r in planned))
-            quick = replace(e.Protocol.load(), resamples=20)
-            with mock.patch.object(e.Protocol, "load", return_value=quick):
-                self.assertEqual(e.score_run(sources, plan, replies)["decision"], "invalid_run")
-                (plan / "blind/requests.jsonl").write_text("{}\n")
-                with self.assertRaises(ValueError):
-                    e.score_run(sources, plan, replies)
+        development = {r["id"] for r in e.read_rows((e.ROOT / "datasets/v3.1/split.jsonl").read_bytes())
+                       if r["split"] == "development"}
+        self.assertEqual({r["id"] for r in e.read_rows(e._pinned("labels"))}, development)
 
 
 if __name__ == "__main__":

@@ -1,15 +1,21 @@
-"""E1 driver tests: staging isolation, one call per request, honest journals. No model."""
+"""E1 workflow tests: plan, attest, stage, run and score with a fixture model only."""
+from dataclasses import replace
+from datetime import date
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import stat
 import tempfile
 import unittest
 from unittest import mock
 
-from veritaslab import evidence_ranking as e
-from veritaslab.runner import Reply
+from veritaslab import evidence_ranking as e, evidence_run as contract
+from veritaslab.runner import Reply, canonical, sha256
 
 DRIVER = Path(__file__).resolve().parents[1] / "experiments/evidence-v1/driver.py"
+CASES = 12
+PROTOCOL = replace(e.Protocol.load(), min_cases_per_class=3, resamples=20)
 
 
 def load_driver(path=DRIVER):
@@ -20,6 +26,24 @@ def load_driver(path=DRIVER):
 
 
 d = load_driver()
+CLAIMS = [e.Claim(f"SYNTH-{n:02}", f"Invented topic{n} doubled", date(2015, 1, 1), f"G{n}",
+                  frozenset({f"example.org/{n}"})) for n in range(CASES)]
+LABELS = {c.id: n % 2 for n, c in enumerate(CLAIMS)}
+
+
+def write_sources(folder):
+    (folder / "documents").mkdir(parents=True)
+    rows = []
+    for n, c in enumerate(CLAIMS):
+        text = f"Synthetic record. {c.text}"
+        document = b"<html>" + text.encode()
+        (folder / "documents" / sha256(document)).write_bytes(document)
+        rows.append({"id": f"S{n}", "claim_id": c.id, "cited_url": f"https://example.org/{n}",
+                     "kind": "archive_capture", "available_on": "2014-01-01",
+                     "retrieved_url": f"https://web.archive.org/web/20140101000000/https://example.org/{n}",
+                     "date_evidence": "capture timestamp", "document_sha256": sha256(document), "text": text,
+                     "text_sha256": sha256(text.encode()), "collector": "A", "reviewer": None})
+    (folder / "sources.jsonl").write_bytes(e._dump(rows))
 
 
 def envelope(text, model=None, finish="stop"):
@@ -28,126 +52,235 @@ def envelope(text, model=None, finish="stop"):
 
 
 def answer(body):
-    schema = body["response_format"]["schema"]["properties"]
-    return json.dumps({"id": schema["id"]["const"], "p_true": 0.3, "reason": "fixture",
-                       "cited_passages": schema["cited_passages"]["enum"][-1]})
+    fields = body["response_format"]["schema"]["properties"]
+    return json.dumps({"id": fields["id"]["const"], "p_true": 0.3, "reason": "fixture",
+                       "cited_passages": fields["cited_passages"]["enum"][-1]})
 
 
-class Driver(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        cls.shared = Path(folder.name)
-        claims = e.load_claims()[:6]
-        cls.sources = cls.shared / "sources.jsonl"
-        cls.sources.write_bytes(e._dump(
-            {"id": f"S-{c.id}-{n}", "claim_id": c.id, "url": "https://example.org/x", "available_on": "2000-01-01",
-             "availability_basis": "archive_capture", "text": "Synthetic record. " + c.text}
-            for c in claims for n in range(2)))
-        with mock.patch.object(e, "load_claims", return_value=claims):
-            cls.manifest = e.write_plan(cls.sources, cls.shared / "plan")
-            cls.trials = {t.id: t for t in e._build(cls.sources.read_bytes())[2]}
-
+class Workflow(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.tmp = Path(folder.name)
-        self.stage = self.tmp / "stage"
-        self.receipt = d.stage(self.shared / "plan", self.stage)
+        self.sources, self.plan = self.tmp / "sources", self.tmp / "plan"
+        self.stage, self.out = self.tmp / "stage", self.tmp / "out"
+        self.label_reads = []
+        for name, value in (("load_claims", lambda: CLAIMS),
+                            ("_load_labels", lambda: self.label_reads.append(1) or LABELS)):
+            patch = mock.patch.object(e, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.use_protocol(PROTOCOL)
+        write_sources(self.sources)
+        self.manifest = e.write_plan(self.sources, self.plan)
+        self.plan_sha = self.manifest["plan_sha256"]
+        self.trials = {t.id: t for t in e.build_plan(self.sources)[2]}
 
-    def collect(self, transport):
-        summary = d.collect(d.verify_stage(self.stage), self.tmp / "out", transport, {"fixture": True})
-        rows = {name: d.read_rows((self.tmp / "out" / f"{name}.jsonl").read_bytes()) for name in ("journal", "replies")}
-        return summary, rows["journal"], rows["replies"]
+    def use_protocol(self, protocol):
+        patch = mock.patch.object(e.Protocol, "load", return_value=protocol)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def make_stage(self):
+        e.attest_support(self.sources, self.plan, self.plan_sha)
+        self.label_reads.clear()
+        receipt = d.stage(self.plan, self.stage)
+        self.stage_sha = receipt["stage_sha256"]
+        return receipt
+
+    def make_run(self, transport=lambda body: envelope(answer(body))):
+        requests = d.verify_stage(self.stage, self.stage_sha)
+        return d.collect(requests, self.out, transport, contract.provenance(self.stage_sha, 1234, d.SETTINGS))
+
+    def score(self, **change):
+        return e.score_run(**{**dict(sources_folder=self.sources, plan=self.plan, run=self.out,
+                                     plan_sha256=self.plan_sha, stage_sha256=self.stage_sha), **change})
+
+    def rows(self, name):
+        return contract.read_rows((self.out / name).read_bytes())
+
+    # Plan and support
+
+    def test_changed_document_bytes_are_refused(self):
+        next((self.sources / "documents").iterdir()).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "missing or changed"):
+            e.build_plan(self.sources)
+
+    def test_stage_requires_enough_cases_and_attested_support(self):
+        with self.assertRaises(FileNotFoundError):
+            d.stage(self.plan, self.stage)
+        with mock.patch.dict(LABELS, dict.fromkeys(LABELS, 1)):
+            self.assertFalse(e.attest_support(self.sources, self.plan, self.plan_sha)["sufficient"])
+        with self.assertRaisesRegex(ValueError, "attested"):
+            d.stage(self.plan, self.stage)
+        self.use_protocol(replace(PROTOCOL, min_cases_per_class=40))
+        small = self.tmp / "small"
+        result = e.write_plan(self.sources, small)
+        self.assertFalse(result["enough_cases"])
+        e.attest_support(self.sources, small, result["plan_sha256"])
+        with self.assertRaisesRegex(ValueError, "too few"):
+            d.stage(small, self.stage)
+        self.assertFalse(self.stage.exists())
+
+    def test_attestation_reveals_no_counts(self):
+        self.assertEqual(e.attest_support(self.sources, self.plan, self.plan_sha),
+                         {"plan_sha256": self.plan_sha, "minimum_per_class": 3, "sufficient": True})
+
+    # Stage
 
     def test_stage_has_no_arm_case_or_label_information(self):
-        self.assertEqual(self.receipt["planned_calls"], self.manifest["trials"])
+        self.assertEqual(self.make_stage()["planned_calls"], 3 * CASES)
         names = {p.relative_to(self.stage).as_posix() for p in self.stage.rglob("*") if p.is_file()}
         self.assertEqual(names, {*d.CODE, *d.INPUTS, d.RECEIPT})
         requests = (self.stage / "requests.jsonl").read_text()
-        for trial in self.trials.values():
-            self.assertNotIn(trial.claim_id, requests)
-            self.assertNotIn(trial.arm.value, requests)
+        for secret in ("SYNTH-", "relevant_evidence", "claim_only", "example.org"):
+            self.assertNotIn(secret, requests)
 
-    def test_changed_extra_or_linked_files_are_refused(self):
-        original = (self.stage / "requests.jsonl").read_bytes()
-        (self.stage / "requests.jsonl").write_bytes(original + b"\n")
-        with self.assertRaises(ValueError):
-            d.verify_stage(self.stage)
-        (self.stage / "requests.jsonl").write_bytes(original)
-        d.verify_stage(self.stage)
+    def test_changed_extra_linked_or_resealed_stage_is_refused(self):
+        self.make_stage()
+        path = self.stage / "requests.jsonl"
+        original, receipt = path.read_bytes(), (self.stage / d.RECEIPT).read_bytes()
+        changed = original.replace(b"topic1 ", b"topic9 ")
+        path.write_bytes(changed)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            d.verify_stage(self.stage, self.stage_sha)
+        # Recomputing every receipt inside the folder must not help.
+        plan = contract.strict_json((self.stage / "plan-manifest.json").read_text())
+        plan["files_sha256"]["blind/requests.jsonl"] = sha256(changed)
+        (self.stage / "plan-manifest.json").write_bytes(canonical(plan))
+        (self.stage / d.RECEIPT).write_bytes(canonical(
+            {"files_sha256": {n: d.digest(self.stage / n) for n in (*d.CODE, *d.INPUTS)}}))
+        with self.assertRaisesRegex(ValueError, "registered"):
+            d.verify_stage(self.stage, self.stage_sha)
+        shutil.rmtree(self.stage)
+        d.stage(self.plan, self.stage)
+        self.assertEqual((self.stage / d.RECEIPT).read_bytes(), receipt)
         (self.stage / "crosswalk.jsonl").write_text("{}\n")
-        with self.assertRaises(ValueError):
-            d.verify_stage(self.stage)
+        with self.assertRaisesRegex(ValueError, "leakage"):
+            d.verify_stage(self.stage, self.stage_sha)
         (self.stage / "crosswalk.jsonl").unlink()
-        (self.stage / "link").symlink_to(self.shared)
-        with self.assertRaises(ValueError):
-            d.verify_stage(self.stage)
+        (self.stage / "link").symlink_to(self.tmp)
+        with self.assertRaisesRegex(ValueError, "link"):
+            d.verify_stage(self.stage, self.stage_sha)
 
-    def test_schema_allows_exactly_what_the_scorer_accepts(self):
-        for request_id, body in d.verify_stage(self.stage):
-            trial = self.trials[request_id]
-            fields = body["response_format"]["schema"]["properties"]
-            self.assertEqual(len(fields["cited_passages"]["enum"]), 2 ** len(trial.labels))
-            for cited in fields["cited_passages"]["enum"]:
-                reply = json.dumps({"id": fields["id"]["const"], "p_true": 1, "reason": "x", "cited_passages": cited})
-                self.assertIsNotNone(e.parse_forecast(reply, trial))
-            self.assertEqual((min(fields["p_true"]["enum"]), max(fields["p_true"]["enum"])), (0, 1))
-            self.assertEqual(body["messages"], [{"role": "user", "content": trial.prompt}])
+    def test_run_refuses_before_starting_a_server(self):
+        self.make_stage()
+        weights = self.tmp / "weights.gguf"
+        weights.write_bytes(b"wrong")
+        count, sha = 3 * CASES, self.stage_sha
+        staged = load_driver(self.stage / "driver.py")
+        with mock.patch.object(staged.subprocess, "Popen", side_effect=AssertionError("started")), \
+                mock.patch.object(staged.signal, "signal"):
+            for driver, output, calls, expected, message in (
+                    (d, self.out, count, sha, "staged folder"), (staged, self.stage / "out", count, sha, "outside"),
+                    (staged, self.out, count, "0" * 64, "registered"),
+                    (staged, self.out, count - 1, sha, "max-calls"), (staged, self.out, count, sha, "pinned")):
+                with self.assertRaisesRegex(ValueError, message):
+                    driver.run(output, weights, weights, calls, expected)
+        self.assertFalse(self.out.exists())
 
-    def test_each_request_is_sent_once_and_replies_reach_the_scorer(self):
-        sent = []
-        summary, _, replies = self.collect(lambda body: sent.append(body) or envelope(answer(body)))
-        self.assertEqual([r["id"] for r in replies], sorted(self.trials))
-        self.assertEqual(len(sent), len(self.trials))
-        self.assertEqual(summary["statuses"], {"completed": len(sent)})
-        for r in replies:
-            self.assertEqual(e.parse_forecast(r["response"], self.trials[r["id"]]).p_true, 0.3)
+    # Run
 
     def test_failures_are_recorded_as_null_and_never_retried(self):
+        self.make_stage()
         bad = [Reply("transport_error", error="TimeoutError"), Reply("http_error", "{}", 400),
-               envelope("{}", finish="length"), envelope("{}", model="other"), Reply("http_ok", "[]", 200),
-               envelope("bad \ud800"), envelope(None)]
+               Reply("response_too_large", http_status=200), envelope("{}", finish="length"),
+               envelope("{}", model="other"), Reply("http_ok", "[]", 200), envelope("bad \ud800"), envelope(None)]
         queue, sent = list(bad), []
 
         def transport(body):
             sent.append(body)
             return queue.pop(0) if queue else envelope("not json")
-        _, journal, replies = self.collect(transport)
-        self.assertEqual(len(sent), len(self.trials))
-        self.assertEqual([r["status"] for r in journal[:7]],
-                         ["transport_error", "http_error", "incomplete_response", "model_mismatch",
-                          "invalid_response", "invalid_response", "invalid_response"])
-        self.assertEqual([r["response"] for r in replies[:7]], [None] * 7)
-        self.assertEqual(journal[2]["raw_body"], bad[2].raw_body)
-        # Bad content is stored unrepaired for the scorer to judge.
-        self.assertEqual(replies[7]["response"], "not json")
+        self.make_run(transport)
+        self.assertEqual(len(sent), 3 * CASES)
+        self.assertEqual([r["status"] for r in self.rows("journal.jsonl")[:8]],
+                         ["transport_error", "http_error", "response_too_large", "incomplete_response",
+                          "model_mismatch", "invalid_response", "invalid_response", "invalid_response"])
+        self.assertEqual([r["response"] for r in self.rows("replies.jsonl")[:9]], [None] * 8 + ["not json"])
+        # A complete run full of failures is still a real run: scored, and invalid.
+        self.assertEqual(self.score()["decision"], "invalid_run")
 
     def test_deadline_stops_calls_but_keeps_every_row(self):
+        self.make_stage()
         with mock.patch.dict(d.SETTINGS, run_deadline_seconds=0):
-            summary, _, replies = self.collect(lambda body: self.fail("called after the deadline"))
-        self.assertEqual(summary["statuses"], {"not_attempted_deadline": len(self.trials)})
-        self.assertEqual(len(replies), len(self.trials))
+            summary = self.make_run(lambda body: self.fail("called after the deadline"))
+        self.assertEqual(summary["statuses"], {"not_attempted_deadline": 3 * CASES})
+        self.assertEqual(self.score()["decision"], "invalid_run")
 
-    def test_run_refuses_before_starting_a_server(self):
-        weights = self.tmp / "weights.gguf"
-        weights.write_bytes(b"wrong")
-        count = self.receipt["planned_calls"]
-        staged = load_driver(self.stage / "driver.py")
-        with mock.patch.object(staged.subprocess, "Popen", side_effect=AssertionError("started")), \
-                mock.patch.object(staged.signal, "signal"):
-            for driver, output, calls, message in (
-                    (d, self.tmp / "out", count, "staged folder"), (staged, self.stage / "out", count, "outside"),
-                    (staged, self.tmp / "out", count - 1, "max-calls"), (staged, self.tmp / "out", count, "pinned")):
-                with self.assertRaisesRegex(ValueError, message):
-                    driver.run(output, weights, weights, calls)
-        self.assertFalse((self.tmp / "out").exists())
-
-    def test_an_earlier_run_is_never_overwritten(self):
-        self.collect(lambda body: envelope(answer(body)))
+    def test_outputs_are_owner_only_and_never_overwritten(self):
+        self.make_stage()
+        self.make_run()
+        for root in (self.plan, self.stage, self.out):
+            for path in (root, *root.rglob("*")):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700 if path.is_dir() else 0o600, path)
         with self.assertRaises(FileExistsError):
-            self.collect(lambda body: self.fail("must not call"))
+            self.make_run(lambda body: self.fail("must not call"))
+
+    def test_private_output_is_refused_in_repositories_and_open_folders(self):
+        (self.tmp / "repo/.git").mkdir(parents=True)
+        (self.tmp / "open").mkdir()
+        (self.tmp / "open").chmod(0o777)
+        for parent in ("repo", "repo/new/deep", "open", "open/new"):
+            with self.assertRaises(ValueError):
+                contract.private_directory(self.tmp / parent / "out")
+        self.assertFalse((self.tmp / "repo/new").exists() or (self.tmp / "open/new").exists())
+
+    # Scoring
+
+    def test_complete_run_scores_after_verification(self):
+        self.make_stage()
+        relevant = {t.id: LABELS[t.claim_id] for t in self.trials.values() if t.arm is e.Arm.RELEVANT}
+
+        def transport(body):
+            row = json.loads(answer(body))
+            row["p_true"] = (0.1, 0.9)[relevant[row["id"]]] if row["id"] in relevant else 0.5
+            return envelope(json.dumps(row))
+        self.make_run(transport)
+        report = self.score()
+        self.assertEqual(report["decision"], "advance_to_new_confirmatory_set")
+        self.assertEqual(report["stage_sha256"], self.stage_sha)
+        self.assertEqual(self.label_reads, [1])
+
+    def reseal(self):
+        summary = json.loads((self.out / "summary.json").read_text())
+        for name in ("manifest.json", "journal.jsonl", "replies.jsonl"):
+            summary[name.split(".")[0] + "_sha256"] = d.digest(self.out / name)
+        (self.out / "summary.json").write_bytes(canonical(summary))
+
+    def test_unbacked_or_altered_runs_never_open_the_labels(self):
+        self.make_stage()
+        self.make_run()
+        saved = {p.name: p.read_bytes() for p in self.out.iterdir()}
+        journal, replies = self.rows("journal.jsonl"), self.rows("replies.jsonl")
+        manifest = json.loads(saved["manifest.json"])
+        better = {**replies[0], "response": replies[0]["response"].replace("0.3", "0.9")}
+        attacks = {
+            "handwritten replies only": {n: None for n in saved if n != "replies.jsonl"},
+            "interrupted": {"summary.json": None},
+            "extra file": {"notes.txt": b""},
+            "edited reply": {"replies.jsonl": e._dump([better, *replies[1:]])},
+            "missing row": {"journal.jsonl": e._dump(journal[1:]), "replies.jsonl": e._dump(replies[1:])},
+            "reordered": {"journal.jsonl": e._dump(journal[::-1]), "replies.jsonl": e._dump(replies[::-1])},
+            "other request": {"journal.jsonl": e._dump([{**journal[0], "request_sha256": "0" * 64}, *journal[1:]])},
+            "other status": {"journal.jsonl": e._dump([{**journal[0], "status": "http_error"}, *journal[1:]])},
+            "other weights": {"manifest.json": canonical({**manifest, "weights_sha256": "0" * 64})},
+            "other flags": {"manifest.json": canonical({**manifest, "server_flags": []})},
+            "other stage": {"manifest.json": canonical({**manifest, "stage_sha256": "0" * 64})}}
+        for name, changes in attacks.items():
+            with self.subTest(name):
+                shutil.rmtree(self.out)
+                self.out.mkdir()
+                for file, raw in {**saved, **changes}.items():
+                    if raw is not None:
+                        (self.out / file).write_bytes(raw)
+                if (self.out / "summary.json").exists() and (self.out / "manifest.json").exists():
+                    self.reseal()       # consistent local hashes must not be enough
+                with self.assertRaises(ValueError):
+                    self.score()
+        for change in ({"plan_sha256": "0" * 64}, {"stage_sha256": "0" * 64}):
+            with self.assertRaisesRegex(ValueError, "registered"):
+                self.score(**change)
+        self.assertEqual(self.label_reads, [])
 
 
 if __name__ == "__main__":

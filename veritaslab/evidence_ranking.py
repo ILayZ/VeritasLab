@@ -1,7 +1,8 @@
 """E1 domain model: does relevant evidence improve the ranking of claims for review?
 
 Offline only: this module never fetches a source or calls a model. Planning sees
-claims, opaque group IDs and source text; only `evaluate` receives labels.
+claims, opaque group IDs and source text; labels are opened only to attest class
+support and, after the run is verified, to score it.
 See experiments/evidence-v1/README.md for the protocol.
 """
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 import json
 import math
@@ -18,7 +19,9 @@ import re
 from urllib.parse import urlsplit
 
 from .metrics import paired_intervals, score
-from .runner import canonical, sha256, strict_json, write_exclusive
+from .evidence_run import (load_requests, parse_forecast, private_directory, read_rows, require, stage_files,
+                           verify_run, write_private)
+from .runner import canonical, sha256, strict_json
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPERIMENT = ROOT / "experiments/evidence-v1"
@@ -35,10 +38,11 @@ class Arm(str, Enum):
 class Exclusion(str, Enum):
     """Why a source or a whole case is not admitted. Never depends on a label."""
     FACT_CHECK = "fact_check_source"
+    DUPLICATE = "duplicate_source_or_content"
     NOT_BEFORE_CLAIM = "not_available_before_claim"
     NO_MATCHING_PASSAGE = "no_matching_passage"
     NO_SOURCE = "case_has_no_admissible_source"
-    NO_DONOR = "case_has_no_irrelevant_donor"
+    NO_DONOR = "case_has_no_matched_irrelevant_donor"
 
 
 class Decision(str, Enum):
@@ -49,35 +53,79 @@ class Decision(str, Enum):
     INCONCLUSIVE = "inconclusive"
 
 
+WAYBACK = re.compile(r"https?://web\.archive\.org/web/(\d{4,14})(?:id_|if_)?/(.+)", re.I)
+
+
+def url_key(url):
+    """One identity for the same page: ignores scheme, www, trailing dot or slash, and archive wrapping."""
+    wrapped = WAYBACK.fullmatch(url)
+    if wrapped:
+        url = wrapped[2] if "://" in wrapped[2] else "http://" + wrapped[2]
+    parts = urlsplit(url)
+    host = (parts.hostname or "").rstrip(".").removeprefix("www.")
+    if parts.scheme.lower() not in ("http", "https") or not host or parts.username or parts.password:
+        raise ValueError("Source needs an absolute HTTP(S) URL without credentials")
+    port = f":{parts.port}" if parts.port not in (None, 80, 443) else ""
+    return host + port + (parts.path.rstrip("/") or "") + (f"?{parts.query}" if parts.query else "")
+
+
 @dataclass(frozen=True)
 class Claim:
     id: str
     text: str
     as_of: date
-    group: str      # related speaker/event component; opaque and label-free
+    group: str                      # related speaker/event component; opaque and label-free
+    cited: frozenset[str]           # url_key of every source this claim may use
 
 
 @dataclass(frozen=True)
 class Source:
+    """One retrieved document with evidence of when these exact bytes existed.
+
+    `archive_capture`: the Wayback capture of the cited URL; its timestamp sets the date.
+    `fixed_document`: a dated PDF fetched from the cited URL. Code cannot check the
+    printed date, so a second person must confirm it.
+    """
     id: str
     claim_id: str
-    url: str
+    cited_url: str
+    kind: str
+    retrieved_url: str
     available_on: date
-    availability_basis: str     # how the date is known, never "assumed"
+    date_evidence: str
+    document_sha256: str
     text: str
-
-    BASES = ("archive_capture", "stated_publication")
+    text_sha256: str
+    collector: str
+    reviewer: str | None
 
     def __post_init__(self):
-        if self.availability_basis not in self.BASES:
-            raise ValueError("Source availability must be documented")
-        if not self.text.strip() or not urlsplit(self.url).hostname:
-            raise ValueError("Source needs text and an absolute URL")
+        require(self.text.strip() and sha256(self.text.encode()) == self.text_sha256, "Text digest mismatch")
+        require(re.fullmatch(r"[0-9a-f]{64}", self.document_sha256), "Missing document digest")
+        require(url_key(self.retrieved_url) == self.key, "Retrieved page is not the cited one")
+        require(self.collector.strip() and self.date_evidence.strip(), "Missing collection record")
+        capture = WAYBACK.fullmatch(self.retrieved_url)
+        if self.kind == "archive_capture":
+            require(capture and len(capture[1]) == 14, "Archive capture needs a full timestamp")
+            require(datetime.strptime(capture[1], "%Y%m%d%H%M%S").date() == self.available_on,
+                    "Availability date differs from the capture")
+        elif self.kind == "fixed_document":
+            require(not capture and urlsplit(self.retrieved_url).path.lower().endswith(".pdf"),
+                    "Only a directly retrieved PDF counts as a fixed document")
+            require(self.reviewer and self.reviewer.strip() and self.reviewer != self.collector,
+                    "A fixed document's date needs an independent reviewer")
+        else:
+            raise ValueError("Unknown source kind")
+
+    @property
+    def key(self):
+        return url_key(self.cited_url)
 
 
 @dataclass(frozen=True)
 class Passage:
     source_id: str
+    source_key: str
     available_on: date
     text: str
 
@@ -134,12 +182,6 @@ class Trial:
 
 
 @dataclass(frozen=True)
-class Forecast:
-    p_true: float
-    cited: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class Protocol:
     max_passages: int
     window_words: int
@@ -147,6 +189,7 @@ class Protocol:
     bm25_k1: float
     bm25_b: float
     max_donor_uses: int
+    max_length_ratio: float
     fact_check_hosts: tuple[str, ...]
     fact_check_pattern: str
     order_seed: str
@@ -176,18 +219,26 @@ def terms(text):
 
 
 def is_fact_check(url, text, protocol):
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
+    host = url_key(url).split("/")[0].split("?")[0].split(":")[0]
     return (any(host == h or host.endswith("." + h) for h in protocol.fact_check_hosts)
-            or re.search(protocol.fact_check_pattern, parts.path + "\n" + text, re.I) is not None)
+            or re.search(protocol.fact_check_pattern, urlsplit(url).path + "\n" + text, re.I) is not None)
 
 
-def source_exclusion(source, claim, protocol):
-    if is_fact_check(source.url, source.text, protocol):
-        return Exclusion.FACT_CHECK
-    if source.available_on >= claim.as_of:
-        return Exclusion.NOT_BEFORE_CLAIM
-    return None
+def admit_sources(claim, sources, protocol):
+    """Split one claim's sources into admitted ones and reasons for the rest."""
+    admitted, dropped, seen = [], {}, set()
+    for source in sorted(sources, key=lambda s: s.id):
+        identity = {source.key, source.text_sha256, source.document_sha256}
+        if is_fact_check(source.cited_url, source.text, protocol):
+            dropped[source.id] = Exclusion.FACT_CHECK
+        elif source.available_on >= claim.as_of:
+            dropped[source.id] = Exclusion.NOT_BEFORE_CLAIM
+        elif identity & seen:
+            dropped[source.id] = Exclusion.DUPLICATE
+        else:
+            admitted.append(source)
+            seen |= identity
+    return admitted, dropped
 
 
 def _windows(text, protocol):
@@ -211,7 +262,7 @@ def select_packet(claim, sources, protocol):
                     for t in sorted(query & counts.keys()))
         rank = (-value, position)
         if value > 0 and (source.id not in best or rank < best[source.id][0]):
-            best[source.id] = rank, Passage(source.id, source.available_on, text)
+            best[source.id] = rank, Passage(source.id, source.key, source.available_on, text)
     chosen = sorted(best.items(), key=lambda item: (item[1][0][0], item[0]))[:protocol.max_passages]
     return Packet(claim.id, tuple(passage for _, (_, passage) in chosen))
 
@@ -221,8 +272,18 @@ def _claim_coverage(claim, packet):
     return len(wanted & packet.terms) / len(wanted) if wanted else 0.0
 
 
+def is_match(claim, own, donor, protocol):
+    """A donor packet is unrelated to the claim but otherwise comparable to its own."""
+    return (donor.available_before(claim.as_of)
+            and len(donor.passages) == len(own.passages)
+            and max(donor.words, own.words) <= protocol.max_length_ratio * min(donor.words, own.words)
+            and not {p.source_key for p in donor.passages} & claim.cited
+            and not {p.text for p in donor.passages} & {p.text for p in own.passages}
+            and _claim_coverage(claim, donor) < _claim_coverage(claim, own))
+
+
 def assign_donors(claims, packets, protocol):
-    """Match each claim to an unrelated, equally available packet of similar length.
+    """Give each claim one matched packet from another group; without one it is excluded.
 
     The earliest claims have the fewest possible donors, so they choose first.
     """
@@ -233,8 +294,7 @@ def assign_donors(claims, packets, protocol):
             (uses[i], abs(packet.words - own.words), sha256(f"{protocol.order_seed}:{claim.id}:{i}".encode()), i)
             for i, packet in packets.items()
             if claims[i].group != claim.group and uses[i] < protocol.max_donor_uses
-            and packet.available_before(claim.as_of)
-            and _claim_coverage(claim, packet) < _claim_coverage(claim, own)]
+            and is_match(claim, own, packet, protocol)]
         if candidates:
             donors[claim.id] = min(candidates)[-1]
             uses[donors[claim.id]] += 1
@@ -252,16 +312,13 @@ class Cohort:
         claims = {c.id: c for c in claims}
         if len({s.id for s in sources}) != len(sources) or any(s.claim_id not in claims for s in sources):
             raise ValueError("Duplicate source or source for an unknown claim")
-        dropped, packets = {}, {}
-        admitted = {i: [] for i in claims}
-        for source in sorted(sources, key=lambda s: s.id):
-            reason = source_exclusion(source, claims[source.claim_id], protocol)
-            if reason:
-                dropped[source.id] = reason
-            else:
-                admitted[source.claim_id].append(source)
-        for i, own in sorted(admitted.items()):
-            packet = select_packet(claims[i], own, protocol)
+        if any(s.key not in claims[s.claim_id].cited for s in sources):
+            raise ValueError("Source was not cited for its claim")
+        dropped, packets, admitted = {}, {}, {}
+        for i, claim in sorted(claims.items()):
+            admitted[i], reasons = admit_sources(claim, [s for s in sources if s.claim_id == i], protocol)
+            dropped.update(reasons)
+            packet = select_packet(claim, admitted[i], protocol)
             if packet.passages:
                 packets[i] = packet
         donors = assign_donors(claims, packets, protocol)
@@ -271,6 +328,17 @@ class Cohort:
         cases = tuple(Case(claims[i], packets[i], packets[d], claims[d].group)
                       for i, d in sorted(donors.items()))
         return cls(cases, dropped, excluded)
+
+    def matching(self):
+        """How comparable the two evidence arms are; safe to publish."""
+        if not self.cases:
+            return None
+        ratios = [max(c.relevant.words, c.irrelevant.words) / min(c.relevant.words, c.irrelevant.words)
+                  for c in self.cases]
+        return {"mean_words_relevant": sum(c.relevant.words for c in self.cases) / len(ratios),
+                "mean_words_irrelevant": sum(c.irrelevant.words for c in self.cases) / len(ratios),
+                "largest_length_ratio": max(ratios),
+                "most_uses_of_one_donor": max(Counter(c.irrelevant.claim_id for c in self.cases).values())}
 
     def trials(self, instructions, protocol):
         """Every arm uses the same instructions; only the passages list changes."""
@@ -285,22 +353,6 @@ class Cohort:
                 result.append(Trial(trial_id, case.claim.id, arm, tuple(p["label"] for p in passages),
                                     instructions.strip() + "\n" + canonical(body).decode().strip()))
         return sorted(result, key=lambda t: t.id)   # hashed IDs also randomize the order
-
-
-def parse_forecast(raw, trial):
-    """Return None for any malformed reply; replies are never repaired or retried."""
-    try:
-        row = strict_json(raw)
-        if set(row) != {"id", "p_true", "cited_passages", "reason"} or row["id"] != trial.id:
-            return None
-        p, cited, reason = row["p_true"], row["cited_passages"], row["reason"]
-        if (type(p) not in (int, float) or not 0 <= p <= 1 or not isinstance(reason, str) or not reason.strip()
-                or not isinstance(cited, list) or len(set(cited)) != len(cited)
-                or not set(cited) <= set(trial.labels)):
-            return None
-        return Forecast(float(p), tuple(cited))
-    except (ValueError, TypeError, AttributeError, RecursionError):
-        return None
 
 
 # --- Evaluation (the only code that receives labels) -------------------------
@@ -340,13 +392,15 @@ def decide(protocol, support, valid_fraction, contrasts):
     return Decision.INCONCLUSIVE
 
 
-def evaluate(cohort, trials, replies, labels, protocol):
+def evaluate(cohort, trials, replies, labels, protocol, settings):
     """Score frozen replies. `labels` maps claim ID to 1 (true) or 0 (false)."""
     if set(replies) != {t.id for t in trials}:
         raise ValueError("Every planned trial needs exactly one recorded reply or null")
+    if not cohort.cases:
+        return {"decision": Decision.INVALID.value, "false_claims": 0, "true_claims": 0}
     key = {c.claim.id: labels[c.claim.id] for c in cohort.cases}
     groups = {c.claim.id: c.claim.group for c in cohort.cases}
-    forecasts = {(t.arm, t.claim_id): parse_forecast(replies[t.id], t) for t in trials}
+    forecasts = {(t.arm, t.claim_id): parse_forecast(replies[t.id], t.id, t.labels, settings) for t in trials}
     # An unusable reply gives the reviewer no ranking information: count it as 0.5.
     arms = {arm: {i: (f.p_true if (f := forecasts[arm, i]) else 0.5) for i in key} for arm in Arm}
     days = {c.claim.id: c.claim.as_of.toordinal() for c in cohort.cases}
@@ -388,22 +442,23 @@ def evaluate(cohort, trials, replies, labels, protocol):
         decision = decide(protocol, support, valid, intervals)
     return {"decision": decision.value, "false_claims": support[0], "true_claims": support[1],
             "arms": summary, "contrasts": contrasts,
-            "scope": "development only; fact-checker-chosen sources are an upper bound on retrieval"}
+            "scope": "development only; fact-checker-chosen sources are an upper bound on retrieval; "
+                     "intervals treat the irrelevant-evidence assignment as fixed"}
 
 
 # --- Files -------------------------------------------------------------------
-
-def _rows(raw):
-    return [strict_json(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
-
 
 def _dump(rows):
     return b"".join(canonical(r) for r in rows)
 
 
-def _pinned(name, experiment=EXPERIMENT):
+def _protocol_document():
+    return strict_json((EXPERIMENT / "protocol.json").read_text())
+
+
+def _pinned(name):
     """Read an input only if it still matches the hash in the protocol."""
-    entry = strict_json((experiment / "protocol.json").read_text())["inputs"][name]
+    entry = _protocol_document()["inputs"][name]
     raw = (ROOT / entry["path"]).read_bytes()
     if sha256(raw) != entry["sha256"]:
         raise ValueError(f"Input {name} differs from the protocol")
@@ -411,98 +466,125 @@ def _pinned(name, experiment=EXPERIMENT):
 
 
 def load_claims():
-    """Development claims only, without opening the evidence key."""
-    groups = {r["id"]: r["group_id"] for r in _rows(_pinned("groups"))}
-    development = {r["id"] for r in _rows(_pinned("split")) if r["split"] == "development"}
-    if set(groups) != development:
-        raise ValueError("Groups must cover exactly the development split")
-    return [Claim(r["id"], r["claim"], date.fromisoformat(r["as_of"]), groups[r["id"]])
-            for r in _rows(_pinned("claims")) if r["id"] in development]
+    """Development claims and allowed citations, from files that hold nothing else."""
+    cited = {}
+    for r in read_rows(_pinned("citations")):
+        cited.setdefault(r["claim_id"], set()).add(url_key(r["url"]))
+    return [Claim(r["id"], r["claim"], date.fromisoformat(r["as_of"]), r["group_id"],
+                  frozenset(cited.get(r["id"], ()))) for r in read_rows(_pinned("claims"))]
 
 
-def load_sources(raw):
-    return [Source(**{**r, "available_on": date.fromisoformat(r["available_on"])}) for r in _rows(raw)]
+def load_sources(folder):
+    """Read sources.jsonl and check each retrieved document's bytes in documents/<sha256>."""
+    raw = (Path(folder) / "sources.jsonl").read_bytes()
+    sources = [Source(**{**r, "available_on": date.fromisoformat(r["available_on"])}) for r in read_rows(raw)]
+    for source in sources:
+        document = Path(folder) / "documents" / source.document_sha256
+        require(document.is_file() and sha256(document.read_bytes()) == source.document_sha256,
+                f"Retrieved document for {source.id} is missing or changed")
+    return raw, sources
 
 
-def collection_worklist(protocol):
-    """Cited URLs to collect. The audit also holds verdicts; only ID and URLs are kept."""
-    development = {c.id: c for c in load_claims()}
-    for row in sorted(_rows(_pinned("cited_urls")), key=lambda r: r["id"]):
-        if row["id"] in development:
-            for url in sorted(set(row["cited_urls"] or [])):
-                if urlsplit(url).hostname and not is_fact_check(url, "", protocol):
-                    yield {"claim_id": row["id"], "url": url,
-                           "needed_before": development[row["id"]].as_of.isoformat()}
+def collection_worklist():
+    needed = {c.id: c.as_of.isoformat() for c in load_claims()}
+    return [{**r, "needed_before": needed[r["claim_id"]]} for r in read_rows(_pinned("citations"))]
 
 
-def _build(sources_raw):
+def build_plan(sources_folder):
     protocol = Protocol.load()
-    cohort = Cohort.build(load_claims(), load_sources(sources_raw), protocol)
-    return protocol, cohort, cohort.trials(_pinned("prompt").decode(), protocol)
-
-
-def _plan_files(sources_raw):
-    _, cohort, trials = _build(sources_raw)
+    raw, sources = load_sources(sources_folder)
+    cohort = Cohort.build(load_claims(), sources, protocol)
+    trials = cohort.trials(_pinned("prompt").decode(), protocol)
     files = {
         "blind/requests.jsonl": _dump({"id": t.id, "prompt": t.prompt} for t in trials),
         "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials)}
-    manifest = {
+    files["manifest.json"] = canonical({
         "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes()),
-        "code_sha256": sha256(Path(__file__).read_bytes()), "sources_sha256": sha256(sources_raw),
-        "files_sha256": {name: sha256(raw) for name, raw in files.items()},
+        "code_sha256": sha256(Path(__file__).read_bytes()), "sources_sha256": sha256(raw),
+        "files_sha256": {name: sha256(content) for name, content in files.items()},
         "cases": len(cohort.cases), "trials": len(trials),
+        "enough_cases": len(cohort.cases) >= 2 * protocol.min_cases_per_class,
+        "matching": cohort.matching(),
         "source_exclusions": dict(sorted(Counter(r.value for r in cohort.source_exclusions.values()).items())),
-        "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items()))}
-    return {**files, "manifest.json": canonical(manifest)}
+        "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items()))})
+    return protocol, cohort, trials, files
 
 
-def write_plan(sources_path, output):
-    files = _plan_files(Path(sources_path).read_bytes())
-    output = Path(output)
+def write_plan(sources_folder, output):
+    *_, files = build_plan(sources_folder)
+    output = private_directory(output)
     for folder in ("blind", "private"):
-        (output / folder).mkdir(parents=True)       # never overwrite an earlier plan
+        private_directory(output / folder)
     for name, raw in files.items():
-        write_exclusive(output / name, raw)
-    return strict_json(files["manifest.json"].decode())
+        write_private(output / name, raw)
+    return {**strict_json(files["manifest.json"].decode()), "plan_sha256": sha256(files["manifest.json"])}
 
 
-def score_run(sources_path, plan, replies_path):
-    """Rebuild the plan, confirm it is the frozen one, and only then open the labels."""
-    sources_raw = Path(sources_path).read_bytes()
-    for name, raw in _plan_files(sources_raw).items():
-        if (Path(plan) / name).read_bytes() != raw:
-            raise ValueError(f"Plan file {name} differs from its frozen inputs")
-    protocol, cohort, trials = _build(sources_raw)
-    replies_raw = Path(replies_path).read_bytes()
-    recorded = _rows(replies_raw)
-    replies = {r["id"]: r["response"] for r in recorded}
-    if len(replies) != len(recorded):
-        raise ValueError("Duplicate reply")
-    labels = {r["id"]: r["true"] for r in _rows(_pinned("labels"))}
-    return {**evaluate(cohort, trials, replies, labels, protocol),
-            "replies_sha256": sha256(replies_raw),
-            "plan_sha256": sha256((Path(plan) / "manifest.json").read_bytes())}
+def check_plan(plan, files, plan_sha256):
+    require(sha256(files["manifest.json"]) == plan_sha256, "Plan is not the registered one")
+    for name, raw in files.items():
+        require((Path(plan) / name).read_bytes() == raw, f"Plan file {name} differs from its frozen inputs")
+
+
+def _load_labels():
+    return {r["id"]: r["true"] for r in read_rows(_pinned("labels"))}
+
+
+def attest_support(sources_folder, plan, plan_sha256):
+    """Curator step: record only whether both classes reach the minimum, not the counts."""
+    protocol, cohort, _, files = build_plan(sources_folder)
+    check_plan(plan, files, plan_sha256)
+    labels = _load_labels()
+    counts = Counter(labels[c.claim.id] for c in cohort.cases)
+    result = {"plan_sha256": plan_sha256, "minimum_per_class": protocol.min_cases_per_class,
+              "sufficient": min(counts[0], counts[1]) >= protocol.min_cases_per_class}
+    write_private(Path(plan) / "private/support.json", canonical(result))
+    return result
+
+
+def score_run(sources_folder, plan, run, plan_sha256, stage_sha256):
+    """Score a completed run. Labels are opened only after every receipt checks out."""
+    protocol, cohort, trials, files = build_plan(sources_folder)
+    check_plan(plan, files, plan_sha256)
+    settings = _protocol_document()["model"]
+    code = {name: (EXPERIMENT if "/" not in name else ROOT) / name for name in
+            ("driver.py", "protocol.json", "veritaslab/__init__.py", "veritaslab/runner.py",
+             "veritaslab/evidence_run.py")}
+    staged = stage_files(plan, code, settings, sha256((EXPERIMENT / "protocol.json").read_bytes()))
+    require(sha256(staged["stage.json"]) == stage_sha256, "Stage is not the registered one")
+    requests = load_requests(files["blind/requests.jsonl"], strict_json(files["manifest.json"].decode()), settings)
+    replies = verify_run(run, requests, stage_sha256, settings)
+    return {**evaluate(cohort, trials, replies, _load_labels(), protocol, settings),
+            "matching": cohort.matching(), "plan_sha256": plan_sha256, "stage_sha256": stage_sha256,
+            "run_summary_sha256": sha256((Path(run) / "summary.json").read_bytes())}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worklist", help="list cited URLs to collect")
-    plan = commands.add_parser("plan", help="freeze requests from collected sources")
-    plan.add_argument("--sources", type=Path, required=True)
-    plan.add_argument("--output", type=Path, required=True)
-    scoring = commands.add_parser("score", help="score recorded replies once")
-    scoring.add_argument("--sources", type=Path, required=True)
-    scoring.add_argument("--plan", type=Path, required=True)
-    scoring.add_argument("--replies", type=Path, required=True)
+    planning = commands.add_parser("plan", help="freeze requests from collected sources")
+    support = commands.add_parser("attest", help="curator: confirm both classes are large enough")
+    scoring = commands.add_parser("score", help="score a completed run once")
+    for command in (planning, support, scoring):
+        command.add_argument("--sources", type=Path, required=True, help="folder with sources.jsonl and documents/")
+    planning.add_argument("--output", type=Path, required=True)
+    for command in (support, scoring):
+        command.add_argument("--plan", type=Path, required=True)
+        command.add_argument("--plan-sha256", required=True, help="the hash registered after planning")
+    scoring.add_argument("--run", type=Path, required=True)
+    scoring.add_argument("--stage-sha256", required=True, help="the hash registered after staging")
     args = parser.parse_args()
     if args.command == "worklist":
-        for row in collection_worklist(Protocol.load()):
-            print(canonical(row).decode(), end="")
-    elif args.command == "plan":
-        print(json.dumps(write_plan(args.sources, args.output), indent=2, sort_keys=True))
+        print(_dump(collection_worklist()).decode(), end="")
+        return
+    if args.command == "plan":
+        result = write_plan(args.sources, args.output)
+    elif args.command == "attest":
+        result = attest_support(args.sources, args.plan, args.plan_sha256)
     else:
-        print(json.dumps(score_run(args.sources, args.plan, args.replies), indent=2, sort_keys=True))
+        result = score_run(args.sources, args.plan, args.run, args.plan_sha256, args.stage_sha256)
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

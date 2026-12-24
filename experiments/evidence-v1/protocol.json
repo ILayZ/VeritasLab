@@ -7,8 +7,8 @@
   "scope": "v3.1 development split only; validation and test stay unopened",
   "arms": {
     "claim_only": "empty passages list",
-    "irrelevant_evidence": "length-matched passages selected for an unrelated claim",
-    "relevant_evidence": "passages selected from sources cited for this claim",
+    "irrelevant_evidence": "passages from an unrelated claim: same passage count, word counts within a 1.25 ratio, no shared source",
+    "relevant_evidence": "passages from archived or dated-PDF copies of sources cited for this claim",
     "date_only": "later claims ranked as more likely true; no model"
   },
   "primary_metric": "ROC-AUC for ranking false claims, unusable replies counted as 0.5",
@@ -29,6 +29,7 @@
     "bm25_k1": 1.2,
     "bm25_b": 0.75,
     "max_donor_uses": 2,
+    "max_length_ratio": 1.25,
     "fact_check_hosts": [
       "politifact.com",
       "factcheck.org",
@@ -60,7 +61,8 @@
       "release": "b13678",
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13678/llama-b13678-bin-ubuntu-x64.tar.gz",
       "size": 24821060,
-      "sha256": "8b2d4ac1c4d03bf7b31e847bc091919c155cc63f5ec5f1d0d744651b6c680316"
+      "sha256": "8b2d4ac1c4d03bf7b31e847bc091919c155cc63f5ec5f1d0d744651b6c680316",
+      "server_sha256": "253bf151a16d1a8387eea93d7accdcaed23872002db8264ee453ba3d7494eb24"
     },
     "temperature": 0,
     "seed": 42,
@@ -76,28 +78,20 @@
   },
   "inputs": {
     "claims": {
-      "path": "datasets/v3.1/blind/en.jsonl",
-      "sha256": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5"
+      "path": "experiments/evidence-v1/claims.jsonl",
+      "sha256": "17cebaa8255de4f97f2e15562fa53f6f76f64ef3a981d244b4e8a51117bedb3a"
     },
-    "split": {
-      "path": "datasets/v3.1/split.jsonl",
-      "sha256": "c3bd711511e2e1e4b0670237bda0d284683b42232e89f60b131b8d7a0fa12dcf"
-    },
-    "groups": {
-      "path": "experiments/evidence-v1/groups.jsonl",
-      "sha256": "e89c0479f69ef3a6c943e8d597b49911769c0d522a5bc42f4700ab570da1ff4f"
-    },
-    "cited_urls": {
-      "path": "datasets/v3/source-audit/audit.jsonl",
-      "sha256": "56f690a23a65563da8ede7bca4006b88eede1e5e2e556fa8dd79e415728dc1db"
+    "citations": {
+      "path": "experiments/evidence-v1/citations.jsonl",
+      "sha256": "922df5f414f7785b88b3f071f571eb6d08e487b52c280f0eebec57c796d6d16a"
     },
     "prompt": {
       "path": "prompts/evidence-claim-v1.txt",
       "sha256": "9fe2d356228c3e68f31faf683f890cb6658a28f5a08fff5036cefc09223813f9"
     },
     "labels": {
-      "path": "datasets/v3.1/key/evidence.jsonl",
-      "sha256": "5ff91cb5a5014cd9d3b63b6035e7855cab6946de7c079df4307e5cca6a178679"
+      "path": "experiments/evidence-v1/key/labels.jsonl",
+      "sha256": "cd8726a2a6d0ac8ce8236d9818bf2cfd3e1e0e90c5d2eb01ca723c0aafd63b6e"
     }
   }
 }

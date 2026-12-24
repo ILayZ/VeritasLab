@@ -8,7 +8,9 @@ measures agreement with PolitiFact editorial verdicts, not intent or deception.
 
 [`protocol.json`](protocol.json) holds every parameter and pins the inputs by
 hash. The domain model is
-[`veritaslab/evidence_ranking.py`](../../veritaslab/evidence_ranking.py).
+[`veritaslab/evidence_ranking.py`](../../veritaslab/evidence_ranking.py); the rules
+shared by driver and scorer are in
+[`veritaslab/evidence_run.py`](../../veritaslab/evidence_run.py).
 
 ## Design
 
@@ -18,7 +20,7 @@ Each claim is its own control and is sent once per arm, in a fresh context, with
 | Arm | Passages | What it isolates |
 |---|---|---|
 | `claim_only` | none | what the model knows already |
-| `irrelevant_evidence` | an unrelated claim's passages, similar length | the effect of merely seeing text |
+| `irrelevant_evidence` | an unrelated claim's passages, matched in number and length | the effect of merely seeing text |
 | `relevant_evidence` | passages from this claim's cited sources | the effect of evidence |
 | `date_only` | no model; later claims ranked truer | the known date shortcut |
 
@@ -32,29 +34,35 @@ be tested.
 | Concept | Rule it enforces |
 |---|---|
 | `Claim` | text, date and opaque related-event group; carries no label |
-| `Source` | must say how its date is known |
+| `Source` | is cited for its claim and has evidence of when its bytes existed |
 | `Packet` | passages chosen by BM25, never by a person or a model |
-| `Case` | one claim, its own packet and an unrelated donor packet; both predate the claim |
+| `Case` | one claim, its own packet and a matched, unrelated donor packet; both predate the claim |
 | `Cohort` | admitted cases, plus a recorded reason for every lost source and case |
 | `Trial` | one request; its ID reveals neither case nor arm |
 | `Forecast` | a strictly valid reply; malformed replies are never repaired |
 | `Decision` | the outcome of the predeclared rule |
 
-Labels enter only through `evaluate`, after the replies are fixed.
+## Source and leakage rules
 
-## Leakage rules
-
-1. Fact-check sites, and any page whose path or text mentions a fact check, are excluded.
-2. A source must have been available strictly before the claim date. Prefer an
-   archive capture. Use a stated publication date only for fixed documents, such
-   as a dated PDF, because live pages can change later.
-3. The collector copies the full document text, does not pick excerpts and does
-   not consult the verdict.
-4. An irrelevant packet comes from a different group, predates the recipient
-   claim and matches its wording less well than its own packet. It may still be
-   loosely on topic, which would make the test conservative.
-5. `groups.jsonl` is a label-free copy of the grouping, so planning never opens
-   the evidence key.
+1. A source must be one of the URLs listed for its claim in `citations.jsonl`.
+   Fact-check sites, and pages whose path or text mentions a fact check, are excluded.
+2. It must have existed strictly before the claim date, shown in one of two ways:
+   - `archive_capture`: a Wayback capture of the cited URL. The code checks that the
+     page and the 14-digit timestamp match. Redirects to another URL are refused.
+   - `fixed_document`: a dated PDF fetched from the cited URL. The code cannot check
+     the printed date, so a second person must confirm it.
+3. The retrieved bytes are kept and checked by SHA-256. The collector copies the full
+   text without picking excerpts or consulting the verdict. **Code cannot confirm that
+   the text was extracted faithfully or that the reviewer was independent.**
+4. A repeated URL, document or text counts once per claim.
+5. An irrelevant packet comes from another group, predates the claim, has the same
+   number of passages and a word count within a 1.25 ratio, and shares no cited URL.
+   It must also match the claim's wording less well than its own packet. A claim with
+   no such donor is excluded and counted. The plan reports the achieved matching.
+6. The committed inputs hold development claims only. `curate.py` is the one step that
+   reads the original files containing verdicts and held-out claims.
+7. Labels are opened twice: to attest that both classes are large enough, recording only
+   yes or no, and to score, after every plan, stage and run receipt has been checked.
 
 ## Decision rule
 
@@ -63,7 +71,7 @@ resample related-claim groups. An unusable reply counts as 0.5. Rules apply in o
 
 | Condition | Decision |
 |---|---|
-| Fewer than 40 claims in either class, or under 95% usable replies in any arm | Invalid run |
+| No admitted claims, fewer than 40 in either class, or under 95% usable replies in any arm | Invalid run |
 | Relevant beats **both** irrelevant and claim-only (both intervals above 0) | Advance to a new confirmatory set |
 | Irrelevant beats claim-only | Stop: the gain comes from presentation |
 | Either relevant-evidence gain has an upper bound below 0.10 | Stop: no useful gain |
@@ -88,13 +96,17 @@ holds it constant. Beating the date outright is underpowered here
 These are approximate and slightly optimistic because they ignore clustering.
 The confirmatory set must therefore be balanced by date.
 
+Intervals treat the irrelevant-evidence assignment as fixed. A packet may serve two
+claims, so they do not cover uncertainty from choosing different donors.
+
 ## Limits
 
 - Development data only. Its labels were used for earlier analyses, including the
-  date check, so no result here is confirmatory. Validation and test stay unopened.
+  date check, so no result here is confirmatory. Validation and test claims are
+  never planned, sent to the model or scored.
 - 115 of 120 claims have at least one collectable URL (57 false, 58 true). Losing
-  more than 17 false or 18 true claims to dead links or late dates makes the run
-  invalid. Check attrition before running the model.
+  more than 17 false or 18 true claims to missing captures, late dates or a lack of
+  matched donors stops the experiment before any model call.
 - The model may remember these public claims. Memory is shared by all arms, but
   it can hide a benefit from evidence.
 - One small model is tested. Failure would not show that larger models fail.
@@ -107,7 +119,13 @@ URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
 - **Isolation:** the staged folder holds no arm names, claim IDs or labels, and the
   run refuses any extra or changed file. This checks the inventory; it is not an
   operating-system sandbox.
-- **Pinned files:** weights and llama.cpp must match their size and SHA-256.
+- **Receipts:** `run` and `score` need the hashes you registered beforehand, for example
+  in the GitHub issue. The scorer accepts only a complete run whose requests, order,
+  settings and recorded responses all match. The receipts are unsigned: they catch
+  mistakes and altered files, not someone fabricating a whole run.
+- **Pinned files:** weights, llama.cpp and its server program must match their SHA-256.
+- **Privacy:** outputs are readable only by you, and are refused inside a Git repository
+  or a folder other users can change.
 - **One attempt:** failed calls are stored as null and never retried. There is no
   resume: an interrupted run is incomplete and cannot be scored. Report it before
   starting another.
@@ -122,22 +140,26 @@ URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
 ```sh
 # 1. List what to collect: claim_id, url, needed_before
 python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
-# 2. Save sources privately, one JSON object per line:
-#    id, claim_id, url, available_on, availability_basis, text
-#    availability_basis is archive_capture or stated_publication
-# 3. Freeze the requests and record the manifest hashes before any model call
-python -m veritaslab.evidence_ranking plan --sources /private/sources.jsonl --output /private/plan
-# 4. Copy the blind inputs to a new folder; prints planned_calls and stage_sha256
+# 2. Collect into /private/sources: documents/<sha256> holds each retrieved file, and
+#    sources.jsonl has one object per document with these fields:
+#    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
+#    document_sha256, text, text_sha256, collector, reviewer (null for archive captures)
+# 3. Freeze the requests. Register the printed plan_sha256.
+python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan
+# 4. Curator: confirm both classes are large enough
+python -m veritaslab.evidence_ranking attest --sources /private/sources --plan /private/plan \
+  --plan-sha256 <plan_sha256>
+# 5. Copy the blind inputs. Register the printed stage_sha256.
 python experiments/evidence-v1/driver.py stage --plan /private/plan --output /private/stage
-# 5. Run every request once, from the staged copy
+# 6. Run every request once, from the staged copy
 python /private/stage/driver.py run --weights /private/Qwen3-4B-Q4_K_M.gguf \
   --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
-  --output /private/run --max-calls <planned_calls>
-# 6. Score once
-python -m veritaslab.evidence_ranking score --sources /private/sources.jsonl \
-  --plan /private/plan --replies /private/run/replies.jsonl
+  --output /private/run --max-calls <planned_calls> --stage-sha256 <stage_sha256>
+# 7. Score once, from the same commit
+python -m veritaslab.evidence_ranking score --sources /private/sources --plan /private/plan \
+  --run /private/run --plan-sha256 <plan_sha256> --stage-sha256 <stage_sha256>
 ```
 
 Source text may be copyrighted: keep it, the crosswalk and the replies out of
-Git, and publish only the manifests and the aggregate report. Any change to `protocol.json`, the prompt
-or the module after step 3 is a new version of the experiment.
+Git, and publish only the plan manifest and the aggregate report. Any change to
+`protocol.json`, the prompt or the code after step 3 is a new version of the experiment.
