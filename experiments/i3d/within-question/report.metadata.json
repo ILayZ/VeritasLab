@@ -1,0 +1,19 @@
+{
+  "bootstrap_draw_count": 1000,
+  "full_report_sha256": "546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc",
+  "planned_test_speaker_blocks": 66,
+  "private_forecast_sha256": "0803605c186fc83c0efb06f0b50197e4be5e9f7dc8220312eb0dc59e6f99137d",
+  "protocol_sha256": "41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7",
+  "scope": "Exploratory within-question ranking of I3D v2 author-assigned task conditions; previously exposed test participants and questions; not factual verification, intent inference, or fresh blind multimodal evidence.",
+  "shard_sha256": {
+    "pair": "40e1dcd49855c010680fc114c470cebb4aededff3ed7698551bc4bbca19239ef",
+    "single": "87a66411a66097471c2884c8dd06583aba541d2d3f4271b66f6243cbe743e240"
+  },
+  "strict_raw_media_eligible": 0,
+  "versions": {
+    "numpy": "2.3.5",
+    "python": "3.12.16",
+    "scipy": "1.17.0",
+    "sklearn": "1.8.0"
+  }
+}
