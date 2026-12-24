@@ -1,0 +1,21 @@
+{
+  "context_changes_predictors": true,
+  "context_freeze_sha256": "8df73ff821aaabda6ac24918e04f75da4e24e5624ffd7e822628e0315ecd0d8b",
+  "fixture_manifest_sha256": "9b9e9fe49db84c86e2eff9d35796d3c4a889be52731acf320c19aaa0baef65e6",
+  "model_fits": 0,
+  "output_width_by_arm": {
+    "conditioned": 12,
+    "shuffled_context": 12,
+    "unconditioned": 12
+  },
+  "real_pairs_scored": 0,
+  "schema": 1,
+  "shuffle_changes_predictors": true,
+  "status": "BLOCKED_REAL_I3D_QUESTION_WORDING",
+  "swap_equivariance": {
+    "conditioned": true,
+    "shuffled_context": true,
+    "unconditioned": true
+  },
+  "synthetic_only": true
+}
