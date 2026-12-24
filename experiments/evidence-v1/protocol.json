@@ -1,0 +1,90 @@
+{
+  "id": "E1-evidence-ranking-v1",
+  "date": "2026-12-24",
+  "status": "protocol only; no sources collected, no model run",
+  "question": "Does relevant evidence improve the ranking of false claims for human review?",
+  "endpoint": "PolitiFact editorial verdict on a claim; not intent or deception",
+  "scope": "v3.1 development split only; validation and test stay unopened",
+  "arms": {
+    "claim_only": "empty passages list",
+    "irrelevant_evidence": "length-matched passages selected for an unrelated claim",
+    "relevant_evidence": "passages selected from sources cited for this claim",
+    "date_only": "later claims ranked as more likely true; no model"
+  },
+  "primary_metric": "ROC-AUC for ranking false claims, unusable replies counted as 0.5",
+  "gates": [
+    "relevant_minus_irrelevant AUC interval above 0",
+    "relevant_minus_claim_only AUC interval above 0"
+  ],
+  "secondary": [
+    "relevant_minus_date_only AUC (underpowered, reported not gated)",
+    "false-claim recall at the review budget",
+    "Brier",
+    "citation counts"
+  ],
+  "parameters": {
+    "max_passages": 3,
+    "window_words": 120,
+    "window_stride": 60,
+    "bm25_k1": 1.2,
+    "bm25_b": 0.75,
+    "max_donor_uses": 2,
+    "fact_check_hosts": [
+      "politifact.com",
+      "factcheck.org",
+      "snopes.com",
+      "fullfact.org",
+      "leadstories.com",
+      "truthorfiction.com",
+      "poynter.org"
+    ],
+    "fact_check_pattern": "politifact|pants on fire|pinocchio|fact[-_ ]?check",
+    "order_seed": "E1-v1",
+    "min_cases_per_class": 40,
+    "min_valid_fraction": 0.95,
+    "useful_auc_gain": 0.1,
+    "review_budget": 0.2,
+    "resamples": 2000,
+    "seed": 20261224,
+    "confidence": 0.95
+  },
+  "model": {
+    "weights": "Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf",
+    "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+    "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+    "runtime": "llama.cpp b13678",
+    "temperature": 0,
+    "seed": 42,
+    "max_output_tokens": 256,
+    "context_tokens": 4096,
+    "thinking": false,
+    "retries": 0,
+    "output": "JSON-schema constrained"
+  },
+  "inputs": {
+    "claims": {
+      "path": "datasets/v3.1/blind/en.jsonl",
+      "sha256": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5"
+    },
+    "split": {
+      "path": "datasets/v3.1/split.jsonl",
+      "sha256": "c3bd711511e2e1e4b0670237bda0d284683b42232e89f60b131b8d7a0fa12dcf"
+    },
+    "groups": {
+      "path": "experiments/evidence-v1/groups.jsonl",
+      "sha256": "e89c0479f69ef3a6c943e8d597b49911769c0d522a5bc42f4700ab570da1ff4f"
+    },
+    "cited_urls": {
+      "path": "datasets/v3/source-audit/audit.jsonl",
+      "sha256": "56f690a23a65563da8ede7bca4006b88eede1e5e2e556fa8dd79e415728dc1db"
+    },
+    "prompt": {
+      "path": "prompts/evidence-claim-v1.txt",
+      "sha256": "9fe2d356228c3e68f31faf683f890cb6658a28f5a08fff5036cefc09223813f9"
+    },
+    "labels": {
+      "path": "datasets/v3.1/key/evidence.jsonl",
+      "sha256": "5ff91cb5a5014cd9d3b63b6035e7855cab6946de7c079df4307e5cca6a178679"
+    }
+  }
+}

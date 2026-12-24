@@ -27,6 +27,10 @@ Use --lang ru for a separate translation run. Send only the prompt value from on
 
 A tie at 0.5 is an abstention for accuracy. All predictions count for Brier. Confidence on three wrong answers makes the heuristic worse than the neutral forecast by this measure. These are diagnostic baselines. No new model results are included.
 
+## Planned: evidence-conditioned ranking
+
+[E1 protocol](experiments/evidence-v1/README.md) tests whether relevant evidence helps rank false claims for review. No model has been run.
+
 ## Optional numerical experiments
 
 The default project has zero third-party Python dependencies and the hosted
