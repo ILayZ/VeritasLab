@@ -27,6 +27,28 @@ Use --lang ru for a separate translation run. Send only the prompt value from on
 
 A tie at 0.5 is an abstention for accuracy. All predictions count for Brier. Confidence on three wrong answers makes the heuristic worse than the neutral forecast by this measure. These are diagnostic baselines. No new model results are included.
 
+## Optional numerical experiments
+
+The default project has zero third-party Python dependencies and the hosted
+unit-test workflow stays on the standard library. The explicit
+`experiments` extra pins the numerical stack for the I3D pilot and paired
+classification experiments: NumPy 2.3.5, pandas 2.2.3, scikit-learn 1.8.0,
+SciPy 1.17.0, CatBoost 1.2.8. Use the checked-in official PyPI lock with
+Python 3.12.16 when reproducing those experiments or preparing new ones:
+
+```bash
+uv sync --locked --extra experiments --python 3.12.16
+uv run --locked --extra experiments python -m unittest discover -s tests -v
+```
+
+Without the extra, `uv sync --locked` installs no project dependencies.
+The historical [question-shift diagnostic](experiments/i3d/question-shift/README.md)
+used **NumPy 2.5.5**, not the common 2.3.5 profile; it has its own direct
+dependency pins and must use a separate environment for archived replay.
+Numerical environment pins do not authorize any private data access or new
+scoring, and are not a guarantee of byte-identical results across hardware,
+operating systems, native libraries or Python builds.
+
 ## Expanded claim-only corpus (v3.1)
 
 [200 balanced, speaker/event-grouped public claims](datasets/v3.1/README.md) (corrected partition; [historical v3](datasets/v3/README.md) retained for archival replay), separate from the ten-exchange pilot. Reproduce the corpus and baselines without network calls; original media and independent factual adjudication remain pending. Do not treat the corpus as a lie-detection benchmark.
