@@ -1,7 +1,7 @@
 import copy
 import json
 import unittest
-from veritaslab.question_panel import aggregate, SCHEMA
+from veritaslab.question_panel import aggregate, blockers, SCHEMA
 
 DIGEST = 'b' * 64
 
@@ -68,6 +68,17 @@ class QuestionPanelTest(unittest.TestCase):
         d['contexts'][1]['clip_sha256'] = d['contexts'][0]['clip_sha256']
         with self.assertRaisesRegex(ValueError, 'duplicate media digest'):
             aggregate(d, DIGEST)
+
+    def test_unseen_split_gate_positive_predicate(self):
+        for split in ('fit', 'calibration', 'quarantine', 'unseen_test'):
+            for frozen in (False, True):
+                with self.subTest(split=split, frozen=frozen):
+                    d = fixture()
+                    r = d['claims'][0]
+                    r['split'], r['unseen_split_frozen'] = split, frozen
+                    reasons = blockers(d['sources'][0], d['contexts'][0], r)
+                    self.assertEqual('unseen_split_not_frozen' in reasons,
+                                     not (split == 'unseen_test' and frozen))
 
     def test_frozen_minimum_cannot_be_lowered(self):
         d = fixture()
