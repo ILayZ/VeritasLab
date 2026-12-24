@@ -1,0 +1,11 @@
+{
+  "actual_eligible_cases": 0,
+  "catalog_sha256": "3d99f4f5bd8b6b478a78cad8105487731cb05626dda35a908c0b9769c418a160",
+  "catalog_version": "1.0.0",
+  "scope": "dependency schema and hash reference only; the tiny scripted fixture is not a training or held-out cohort",
+  "scripted_fixture_reviewed_labels": 4,
+  "scripted_fixture_sha256": "d1f0a0e77e051e8792059a5bb5b2912b818a158c861456ad72cca451c0d2daaa",
+  "scripted_observable_export_sha256": "fb3311c2ce2e3aa2457bc538990c017f2448e4962a8f582be11d8015fee750dc",
+  "scripted_scene_schema_version": 1,
+  "technique_id": "EK-HEAD-SPEECH"
+}
