@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import ModuleType
 import unittest
 from unittest.mock import patch
 
@@ -15,12 +16,28 @@ ROOT = Path(__file__).resolve().parents[1] / "experiments/i3d/question-shift"
 def load_module(name):
     spec = importlib.util.spec_from_file_location("question_" + name, ROOT / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
-    with patch.object(sys, "path", [str(ROOT), *sys.path]):
-        spec.loader.exec_module(module)
+    # Other experiment suites contain a module also named policy. Loading this
+    # script by spec (rather than as its own CLI process) must not use that cache
+    # or leave a conflicting module behind for other suites.
+    previous = sys.modules.pop("policy", None)
+    try:
+        with patch.object(sys, "path", [str(ROOT), *sys.path]):
+            spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop("policy", None)
+        if previous is not None:
+            sys.modules["policy"] = previous
     return module
 
 
 class QuestionShiftArchiveTests(unittest.TestCase):
+    def test_loading_runner_ignores_and_restores_foreign_policy(self):
+        foreign = ModuleType("policy")
+        with patch.dict(sys.modules, {"policy": foreign}):
+            run = load_module("run")
+            self.assertEqual(len(run.RESTRICTED), 42)
+            self.assertIs(sys.modules["policy"], foreign)
+
     def test_pinned_parent_source_matches_historical_bytes(self):
         run = load_module("run")
         path, data = run.verified_parent_source(ROOT.parent / "pilot-v1")

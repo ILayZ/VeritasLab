@@ -97,8 +97,8 @@ the same environment. SHA-256 predictions:
 aggregate private report:
 `35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048`.
 The original run passed 214 local tests including five policy tests. Review
-follow-up adds five archive tests (one optional numerical split fixture;
-the remaining four are stdlib).
+follow-up adds six archive tests (one optional numerical split fixture;
+the remaining five are stdlib).
 Hosted CI is fixture/policy verification, not access to the private inputs
 or real inference. The reviewed aggregate-only projection
 `macro-and-coverage.aggregate.json` contains exact macro intervals and support
