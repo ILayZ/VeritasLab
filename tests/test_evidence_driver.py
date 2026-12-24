@@ -26,7 +26,7 @@ def load_driver(path=DRIVER):
 
 
 d = load_driver()
-CLAIMS = [e.Claim(f"SYNTH-{n:02}", f"Invented topic{n} doubled", date(2015, 1, 1), f"G{n}",
+CLAIMS = [e.Claim(f"SYNTH-{n:02}", f"Invented{n} topic{n} doubled{n}", date(2015, 1, 1), f"G{n}",
                   frozenset({f"example.org/{n}"})) for n in range(CASES)]
 LABELS = {c.id: n % 2 for n, c in enumerate(CLAIMS)}
 
@@ -360,7 +360,7 @@ class Workflow(unittest.TestCase):
 
     def test_audit_counts_rejected_relevant_sources_without_labels(self):
         # One source shares two of a longer claim's eight content words: 25%.
-        long = replace(CLAIMS[0], text="Invented topic0 alpha beta gamma delta epsilon zeta")
+        long = replace(CLAIMS[0], text="Invented0 topic0 alpha beta gamma delta epsilon zeta")
         with mock.patch.object(e, "load_claims", lambda: [long, *CLAIMS[1:]]):
             e.write_audit(self.sources, self.tmp / "audit2")
             row = contract.read_rows((self.tmp / "audit2/sheet.jsonl").read_bytes())[0]

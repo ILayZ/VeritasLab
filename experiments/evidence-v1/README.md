@@ -66,7 +66,8 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 5. An irrelevant packet comes from another group, predates the claim, has the same
    number of passages and a word count within a 1.25 ratio, and shares no cited URL
    or document, even one mirrored at another address.
-   It must also match the claim's wording less well than its own packet. A claim with
+   None of its passages may meet the claim's own match threshold, and it must cover less of
+   the claim's wording than the claim's own packet. A claim with
    no such donor is excluded and counted. The plan reports the achieved matching.
 6. The committed inputs hold development claims only. `curate.py` is the one step that
    reads the original files containing verdicts and held-out claims.

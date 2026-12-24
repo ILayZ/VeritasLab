@@ -129,6 +129,14 @@ class PassageSelection(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "successfully"):
                 source(claim(1), http_status=status)
 
+    def test_donor_that_would_count_as_relevant_is_refused(self):
+        own = replace(claim(1), text="alpha beta gamma delta epsilon zeta eta theta iota kappa")
+        packet = e.select_packet(own, [source(own, text=own.text + " filler" * 50)], PROTOCOL)
+        for shared, allowed in ((2, True), (3, False), (4, False)):      # the threshold is 3 of 10 words
+            other = replace(claim(2), text=" ".join(own.text.split()[:shared]) + " lambda mu nu")
+            donor = e.select_packet(other, [source(other, text=other.text + " filler" * 55)], PROTOCOL)
+            self.assertEqual(e.is_match(own, packet, donor, PROTOCOL), allowed, shared)
+
     def test_same_document_under_another_url_is_not_unrelated(self):
         own, other = claim(1), claim(2)
         words = [*own.text.split(), *["filler"] * 200, *other.text.split()]

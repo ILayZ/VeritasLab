@@ -305,6 +305,11 @@ def _claim_coverage(claim, packet):
     return len(wanted & packet.terms) / len(wanted) if wanted else 0.0
 
 
+def meets_threshold(claim, text, protocol):
+    """Whether this text would be admitted as relevant to the claim."""
+    return len(set(terms(claim.text)) & set(terms(text))) >= shared_terms_needed(claim, protocol)
+
+
 def is_match(claim, own, donor, protocol):
     """A donor packet is unrelated to the claim but otherwise comparable to its own."""
     return (donor.available_before(claim.as_of)
@@ -312,6 +317,7 @@ def is_match(claim, own, donor, protocol):
             and max(donor.words, own.words) <= protocol.max_length_ratio * min(donor.words, own.words)
             and not any(p.source_identity & (claim.cited | own.considered) for p in donor.passages)
             and not {p.text for p in donor.passages} & {p.text for p in own.passages}
+            and not any(meets_threshold(claim, p.text, protocol) for p in donor.passages)
             and _claim_coverage(claim, donor) < _claim_coverage(claim, own))
 
 
