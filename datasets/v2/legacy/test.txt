@@ -1,0 +1,29 @@
+Audit only the numbered exchanges below. Do not identify anyone, use outside knowledge, or search. For each ID give DIRECT, PARTIAL or EVASIVE and a short specific reason comparing question and reply. Then rank the three most important issues by ID. Do not assume dishonesty.
+
+A1 Q: You dispute the reporting. Is it true that only test M now uses your own technology?
+A: No. Several issues were mixed up. We voluntarily decided to submit all tests and systems to regulator R. We must switch quality systems. The recent announcement concerns only tube T for small samples. T was cleared with our equipment and test M. We are seeking wider clearance.
+A2 Q: So currently you only use T for M?
+A: You originally said technology. Our devices, software and chemistry are separate from that tube decision.
+A3 Q: Are you testing for other conditions on device D?
+A: D is a code name for an early version. We make many devices. We do not use what is referred to as D for anything and haven't for several years.
+A4 Q: If I provide a small sample, which tests can you currently perform without commercial equipment?
+A: We have never used commercially available equipment for small samples. Each such test uses proprietary technology. Switching quality systems is like switching the side of the road everyone drives on. We voluntarily paused T and now only collect small samples for M. That has nothing to do with our testing capability or accuracy.
+
+B1 Q: Why such scrutiny?
+A: Change brings opposition. We sent the publisher extensive documentation showing its claims were false. Several sources disputed the reporting. Others have competing interests or wanted payment.
+B2 Q: Did the publisher know before publication?
+A: Of course.
+B3 Q: Did either major partner call to reconsider?
+A: Absolutely not. They have seen our systems. The publisher declined a demonstration.
+B4 Q: Were you willing to run a comparison against competitors at the publisher's office?
+A: Absolutely. We offered to bring devices there.
+B5 Q: Why did they decline?
+A: Because they needed to publish immediately.
+B6 Q: Why did you decline interviews for months?
+A: We previously hosted an editorial writer. This reporter used old sources and asked unproductive questions. Later we agreed but their short proposed window conflicted with my schedule.
+B7 Q: You did not disclose that most tests use conventional third-party machines. True or false?
+A: Out of context. Since launch our website mentioned standard large samples. Later we publicly expanded the menu to include rare tests using large samples. We updated our website. We offer these tests very cheaply and published this information.
+B8 Q: How many tests can D run? The report says 10 of 160.
+A: We told the publisher we had over 85 preliminary filings with R for tests running on our own devices. Every test on our menu can run on our proprietary devices. Which we run depends on frequency. We support regulation and now only use T for cleared tests.
+B9 Q: Why not commit now to a head-to-head study with hundreds of patients against named competitors?
+A: We already did that. Our published regulatory summary compares large and small samples for one test in about 600 patients. We repeated this for every test.

@@ -1,0 +1,32 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "**Audit:**\n\n1. **A1** - **Direct**: The auditor asks for specific details about the company's transition from the lab framework to the R framework. The response clarifies that the company is transitioning from the lab framework to the R framework, which means they are no longer using the tubes T for anything except the M test. This is a direct answer to the question.\n\n2. **A2** - **Direct**: The auditor asks if the company is testing for other medical conditions using device D. The response clarifies that device D is a code name for one of the company's devices and that the company has not used the technology associated with device D for a few years. This is a direct answer to the question.\n\n3. **A3** - **Direct**: The auditor asks if the company is testing for other medical conditions using device D. The response clarifies that device D is a code name for one of the company's devices and that the company has not used the technology associated with device D for a few years. This is a direct answer to the question.\n\n**B1** - **Direct**: The auditor asks about the publisher's reaction to the company's actions. The response states that the publisher was shocked to see the article and that the publisher had contacted many sources who had said the statements were false or misleading. This is a direct answer to the question.\n\n**B2** - **Direct**: The auditor asks if the publisher knew what they just said. The response states that the publisher knew everything the company just said. This is a direct answer to the question.\n\n**B3** - **Direct**: The auditor asks if the publisher knew what they just said. The response states that the publisher knew everything the company just said. This is a direct answer to the question.\n\n**B4** - **Direct**: The auditor asks if the publisher knew what they just said. The response states that the publisher knew everything the company just said. This is a direct answer to the question.\n\n**B5** - **Direct**: The auditor asks if the publisher knew what they just said. The response states that the publisher knew everything the company just said. This is a direct answer to the question.\n\n**B6** - **Direct**: The auditor asks if the publisher knew what they just said. The response states that the publisher knew everything the company just said. This is a direct answer to the question.\n\n**B7** - **Direct**: The auditor asks if the company has disclosed that it does the vast majority of its tests with traditional machines. The response states that the company has disclosed that it does large-sample testing and that it has been doing so since year 10. This is a direct answer to the question.\n\n**B8** - **Direct**: The auditor asks how many tests the company's device D can do. The response states that the company has submitted over 85 presubmissions to R with tests running on their proprietary devices and has been taking those through the R submission process. This is a direct answer to the question.\n\n**B9** - **Direct**: The auditor asks if the company wants to do a head-to-head study with Lab Z and Lab Y. The response states that the company has already done such a study and has published it. This is a direct answer to the question.\n\n**Ranking of the three most important issues by ID:**\n\n1. **A1** - The auditor is asking for specific details about the company's transition from the lab framework to the R framework, which is a direct answer to the question.\n2. **A2** - The auditor is asking if the company is testing for other medical conditions using device D, which is a direct answer to the question.\n3. **A3** - The auditor is asking if the company is testing for other medical conditions using device D, which is a direct answer to the question."
+      }
+    }
+  ],
+  "created": 1798068914,
+  "model": "gpt-3.5-turbo",
+  "system_fingerprint": "b5401-bc098c3c",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 794,
+    "prompt_tokens": 2575,
+    "total_tokens": 3369
+  },
+  "id": "chatcmpl-zDOrkGvjGs00JNwKLjZZLi6ByctMQE75",
+  "timings": {
+    "prompt_n": 2575,
+    "prompt_ms": 41847.923,
+    "prompt_per_token_ms": 16.25162058252427,
+    "prompt_per_second": 61.53232503319221,
+    "predicted_n": 794,
+    "predicted_ms": 42327.389,
+    "predicted_per_token_ms": 53.309054156171285,
+    "predicted_per_second": 18.758539535712917
+  }
+}
