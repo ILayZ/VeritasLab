@@ -65,7 +65,9 @@ def mark(folder, relevant):
 
 def run_audit(sources, folder):
     """Every fixture source is relevant, so the primary threshold is kept."""
-    e.write_audit(sources, folder)
+    flags = folder.with_name(folder.name + "-flags")
+    e.write_flags(sources, flags)
+    e.write_audit(sources, folder, flags)
     mark(folder, {f"S{n}" for n in range(len(CLAIMS))})
     return e.decide_threshold(sources, folder)["audit_sha256"]
 
@@ -93,9 +95,10 @@ class Workflow(unittest.TestCase):
         write_sources(self.sources)
         self.audit = self.tmp / "audit"
         self.audit_sha = run_audit(self.sources, self.audit)
+        self.flags = self.tmp / "audit-flags"
         self.manifest = e.write_plan(self.sources, self.plan, self.audit, self.audit_sha)
         self.plan_sha = self.manifest["plan_sha256"]
-        self.trials = {t.id: t for t in e.build_plan(self.sources, self.audit_sha)[2]}
+        self.trials = {t.id: t for t in e.build_plan(self.sources, self.audit_sha, b"")[2]}
 
     def use_protocol(self, protocol):
         patch = mock.patch.object(e.Protocol, "load", return_value=protocol)
@@ -127,7 +130,7 @@ class Workflow(unittest.TestCase):
     def test_changed_document_bytes_are_refused(self):
         next((self.sources / "documents").iterdir()).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "missing or changed"):
-            e.build_plan(self.sources, self.audit_sha)
+            e.build_plan(self.sources, self.audit_sha, b"")
 
     def test_stage_requires_enough_cases_and_attested_support(self):
         with self.assertRaises(FileNotFoundError):
@@ -139,7 +142,7 @@ class Workflow(unittest.TestCase):
         self.use_protocol(replace(PROTOCOL, min_cases_per_class=40))
         small = self.tmp / "small"
         audit_sha = run_audit(self.sources, self.tmp / "small-audit")
-        files = e.build_plan(self.sources, audit_sha)[3]
+        files = e.build_plan(self.sources, audit_sha, b"")[3]
         for name, raw in files.items():
             (small / name).parent.mkdir(parents=True, exist_ok=True)
             (small / name).write_bytes(raw)
@@ -229,7 +232,7 @@ class Workflow(unittest.TestCase):
 
     def test_prompt_that_may_not_fit_the_context_stops_the_plan(self):
         with mock.patch.object(e.Cohort, "trials", return_value=[]):
-            e.build_plan(self.sources, self.audit_sha)
+            e.build_plan(self.sources, self.audit_sha, b"")
         settings = {**d.SETTINGS, "context_tokens": 1000}
         row = contract.read_rows((self.plan / "blind/requests.jsonl").read_bytes())[0]
         contract.request_body(row, d.SETTINGS)
@@ -263,7 +266,7 @@ class Workflow(unittest.TestCase):
         with mock.patch.object(Path, "read_bytes",
                                lambda path: real(path) + (b"#" if path.name == "metrics.py" else b"")):
             with self.assertRaisesRegex(ValueError, "registered"):
-                e.check_plan(self.plan, e.build_plan(self.sources, self.audit_sha)[3], self.plan_sha)
+                e.check_plan(self.plan, e.build_plan(self.sources, self.audit_sha, b"")[3], self.plan_sha)
 
     # Run
 
@@ -349,7 +352,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual((tokens["largest_passage_token_ratio"], tokens["cases_over_word_ratio_limit"]), (1, 0))
 
     def test_token_imbalance_is_measured_on_the_passages(self):
-        _, cohort, trials, _ = e.build_plan(self.sources, self.audit_sha)
+        _, cohort, trials, _ = e.build_plan(self.sources, self.audit_sha, b"")
         size = {e.Arm.CLAIM_ONLY: 200, e.Arm.RELEVANT: 300, e.Arm.IRRELEVANT: 250}
         report = cohort.token_matching(trials, {t.id: size[t.arm] for t in trials})
         self.assertEqual(report["largest_passage_token_ratio"], 2)
@@ -362,7 +365,7 @@ class Workflow(unittest.TestCase):
         # One source shares two of a longer claim's eight content words: 25%.
         long = replace(CLAIMS[0], text="Invented0 topic0 alpha beta gamma delta epsilon zeta")
         with mock.patch.object(e, "load_claims", lambda: [long, *CLAIMS[1:]]):
-            e.write_audit(self.sources, self.tmp / "audit2")
+            e.write_audit(self.sources, self.tmp / "audit2", self.flags)
             row = contract.read_rows((self.tmp / "audit2/sheet.jsonl").read_bytes())[0]
             self.assertEqual(set(row), {"source_id", "claim", "closest_passage", "document_sha256", "relevant"})
             mark(self.tmp / "audit2", {"S0"})
@@ -410,9 +413,9 @@ class Workflow(unittest.TestCase):
 
     def test_audit_starts_only_from_the_primary_threshold(self):
         self.use_protocol(replace(PROTOCOL, min_claim_coverage=0.4))
-        for step, folder in ((e.write_audit, self.tmp / "audit2"), (e.decide_threshold, self.audit)):
+        for step, folders in ((e.write_audit, (self.tmp / "audit2", self.flags)), (e.decide_threshold, (self.audit,))):
             with self.assertRaisesRegex(ValueError, "primary"):
-                step(self.sources, folder)
+                step(self.sources, *folders)
 
     def test_plan_needs_the_registered_audit(self):
         def plan(sha=self.audit_sha):
@@ -425,7 +428,7 @@ class Workflow(unittest.TestCase):
         path.write_bytes(forged)
         with self.assertRaisesRegex(ValueError, "does not follow"):
             plan(sha256(forged))
-        e.write_audit(self.sources, self.tmp / "audit2")
+        e.write_audit(self.sources, self.tmp / "audit2", self.flags)
         with self.assertRaises(FileNotFoundError):
             e.write_plan(self.sources, self.tmp / "plan2", self.tmp / "audit2", self.audit_sha)
         mark(self.tmp / "audit2", set())
@@ -439,7 +442,7 @@ class Workflow(unittest.TestCase):
         extra = " alpha beta gamma delta epsilon zeta eta theta iota"
         claims, audit = [replace(c, text=c.text + extra) for c in CLAIMS], self.tmp / "audit2"
         with mock.patch.object(e, "load_claims", lambda: claims):
-            e.write_audit(self.sources, audit)
+            e.write_audit(self.sources, audit, self.flags)
             mark(audit, set())
             report = e.decide_threshold(self.sources, audit)
             self.assertEqual([t["cases"] for t in report["thresholds"]], [CASES, 0, 0])
@@ -452,12 +455,83 @@ class Workflow(unittest.TestCase):
         self.assertFalse((self.tmp / "plan2").exists())
 
     def test_protocol_change_after_the_sheet_stops_the_audit(self):
-        e.write_audit(self.sources, self.tmp / "audit2")
+        e.write_audit(self.sources, self.tmp / "audit2", self.flags)
         mark(self.tmp / "audit2", {"S0"})
         raw = e._protocol_bytes()
         with mock.patch.object(e, "_protocol_bytes", lambda: raw + b" "), \
                 self.assertRaisesRegex(ValueError, "changed since"):
             e.decide_threshold(self.sources, self.tmp / "audit2")
+
+    # Pages flagged only for their text
+
+    def flagged_sources(self):
+        """S0 has a menu link, S1 reports a finding, S2 has a fact-check URL, S3 is too late."""
+        folder = self.tmp / "flagged"
+        shutil.copytree(self.sources, folder)
+        rows = contract.read_rows((folder / "sources.jsonl").read_bytes())
+        extra = {0: " Menu Fact Checker", 1: " PolitiFact found this false", 2: " fact check", 3: " fact check"}
+        for n, row in enumerate(rows):      # padded so that lengths still match
+            text = row["text"] + " filler" * 20 + extra.get(n, "")
+            row.update(text=text, text_sha256=sha256(text.encode()))
+        claims = list(CLAIMS)
+        url = "https://example.org/fact-check/2"
+        rows[2].update(cited_url=url, retrieved_url=f"https://web.archive.org/web/20140101000000/{url}")
+        claims[2] = replace(claims[2], cited=frozenset({e.url_key(url)}))
+        claims[3] = replace(claims[3], as_of=date(2014, 1, 1))
+        (folder / "sources.jsonl").write_bytes(e._dump(rows))
+        patch = mock.patch.object(e, "load_claims", lambda: claims)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return folder
+
+    def test_a_person_can_clear_only_pages_flagged_for_their_text(self):
+        sources, flags, audit = self.flagged_sources(), self.tmp / "flags2", self.tmp / "audit2"
+        self.assertEqual(e.write_flags(sources, flags)["pages_to_mark"], 2)
+        path = flags / "flags.jsonl"
+        rows = contract.read_rows(path.read_bytes())
+        self.assertEqual(set(rows[0]), {"text_sha256", "documents", "mentions", "keep"})
+        self.assertEqual(len(rows[0]["mentions"]), 1)
+        for bad, message in ((rows, "every flagged"), ([{**r, "keep": 1} for r in rows], "every flagged"),
+                             ([{**rows[0], "keep": True}, rows[1]], "every flagged"),
+                             ([{**rows[0], "keep": True}], "does not match"),
+                             ([{**r, "keep": True, "text_sha256": "0" * 64} for r in rows], "does not match")):
+            path.write_bytes(e._dump(bad))
+            with self.assertRaisesRegex(ValueError, message):
+                e.write_audit(sources, audit, flags)
+        self.assertFalse(audit.exists())
+        path.write_bytes(e._dump({**r, "keep": "Menu" in r["mentions"][0]} for r in rows))
+        receipt = e.write_audit(sources, audit, flags)
+        self.assertEqual((receipt["flagged_pages_kept"], receipt["flagged_pages_dropped"]), (1, 1))
+        mark(audit, {"S0"})
+        report = e.decide_threshold(sources, audit)
+        self.assertEqual(report["source_exclusions"], {
+            "text_mentions_fact_check": 1, "fact_check_source": 1, "not_available_before_claim": 1})
+        manifest = e.write_plan(sources, self.tmp / "plan2", audit, report["audit_sha256"])
+        self.assertEqual(manifest["source_exclusions"], report["source_exclusions"])
+        self.assertTrue(e.attest_support(sources, self.tmp / "plan2", manifest["plan_sha256"])["sufficient"])
+        prompts = (self.tmp / "plan2/blind/requests.jsonl").read_text()
+        self.assertTrue("Menu Fact Checker" in prompts)
+        self.assertFalse("PolitiFact found" in prompts)
+
+    def test_page_decisions_cannot_change_after_the_audit(self):
+        sources, flags, audit = self.flagged_sources(), self.tmp / "flags2", self.tmp / "audit2"
+        e.write_flags(sources, flags)
+
+        def decide(folder, keep):
+            path = folder / "flags.jsonl"
+            path.write_bytes(e._dump({**r, "keep": keep} for r in contract.read_rows(path.read_bytes())))
+        decide(flags, False)
+        e.write_audit(sources, audit, flags)
+        mark(audit, {"S5"})
+        sha = e.decide_threshold(sources, audit)["audit_sha256"]
+        decide(audit, True)
+        with self.assertRaisesRegex(ValueError, "page decisions"):
+            e.write_plan(sources, self.tmp / "plan2", audit, sha)
+        decide(audit, False)
+        plan_sha = e.write_plan(sources, self.tmp / "plan2", audit, sha)["plan_sha256"]
+        decide(self.tmp / "plan2/private", True)
+        with self.assertRaisesRegex(ValueError, "registered"):
+            e.attest_support(sources, self.tmp / "plan2", plan_sha)
 
     def test_stale_or_altered_audit_is_refused(self):
         changed = [replace(CLAIMS[0], text=CLAIMS[0].text + " again"), *CLAIMS[1:]]
@@ -481,7 +555,7 @@ class Workflow(unittest.TestCase):
         (self.tmp / "repo/.git").mkdir(parents=True)
         (self.tmp / "repo/.git/HEAD").write_text("ref")
         with self.assertRaisesRegex(ValueError, "Git"):
-            e.write_audit(self.sources, self.tmp / "repo/audit")
+            e.write_audit(self.sources, self.tmp / "repo/audit", self.flags)
 
     def reseal(self):
         summary = json.loads((self.out / "summary.json").read_text())

@@ -40,6 +40,7 @@ class Arm(str, Enum):
 class Exclusion(str, Enum):
     """Why a source or a whole case is not admitted. Never depends on a label."""
     FACT_CHECK = "fact_check_source"
+    FACT_CHECK_TEXT = "text_mentions_fact_check"
     DUPLICATE = "duplicate_source_or_content"
     NOT_BEFORE_CLAIM = "not_available_before_claim"
     NO_MATCHING_PASSAGE = "no_matching_passage"
@@ -235,22 +236,33 @@ def terms(text):
             if t not in STOPWORDS and not (len(t) == 1 and t.isalpha())]
 
 
-def is_fact_check(url, text, protocol):
+def is_fact_check_url(url, protocol):
     """Search the whole URL, so archive wrappers and redirect parameters cannot hide a site."""
     url = unquote(url)
     hosts = "|".join(map(re.escape, protocol.fact_check_hosts))
     return (re.search(rf"(?<![a-z0-9-])(?:{hosts})(?![a-z0-9-])", url, re.I) is not None
-            or re.search(protocol.fact_check_pattern, url + "\n" + text, re.I) is not None)
+            or re.search(protocol.fact_check_pattern, url, re.I) is not None)
 
 
-def admit_sources(claim, sources, protocol):
-    """Split one claim's sources into admitted ones and reasons for the rest."""
+def fact_check_mentions(text, protocol, context=150):
+    """Each mention with its surroundings. It may be a verdict, or only a site menu."""
+    return [text[max(m.start() - context, 0):m.end() + context]
+            for m in re.finditer(protocol.fact_check_pattern, text, re.I)]
+
+
+def admit_sources(claim, sources, protocol, cleared=frozenset()):
+    """Split one claim's sources into admitted ones and reasons for the rest.
+
+    `cleared` holds text hashes of flagged pages a person kept. It never overrides a URL.
+    """
     admitted, dropped, seen = [], {}, set()
     for source in sorted(sources, key=lambda s: s.id):
-        if is_fact_check(source.cited_url, source.text, protocol):
+        if is_fact_check_url(source.cited_url, protocol):
             dropped[source.id] = Exclusion.FACT_CHECK
         elif source.available_on >= claim.as_of:
             dropped[source.id] = Exclusion.NOT_BEFORE_CLAIM
+        elif source.text_sha256 not in cleared and fact_check_mentions(source.text, protocol):
+            dropped[source.id] = Exclusion.FACT_CHECK_TEXT
         elif source.identity & seen:
             dropped[source.id] = Exclusion.DUPLICATE
         else:
@@ -348,7 +360,7 @@ class Cohort:
     max_length_ratio: float
 
     @classmethod
-    def build(cls, claims, sources, protocol):
+    def build(cls, claims, sources, protocol, cleared=frozenset()):
         claims = {c.id: c for c in claims}
         if len({s.id for s in sources}) != len(sources) or any(s.claim_id not in claims for s in sources):
             raise ValueError("Duplicate source or source for an unknown claim")
@@ -356,7 +368,7 @@ class Cohort:
             raise ValueError("Source was not cited for its claim")
         dropped, packets, admitted = {}, {}, {}
         for i, claim in sorted(claims.items()):
-            admitted[i], reasons = admit_sources(claim, [s for s in sources if s.claim_id == i], protocol)
+            admitted[i], reasons = admit_sources(claim, [s for s in sources if s.claim_id == i], protocol, cleared)
             dropped.update(reasons)
             packet = select_packet(claim, admitted[i], protocol)
             if packet.passages:
@@ -550,16 +562,17 @@ def collection_worklist():
     return [{**r, "needed_before": needed[r["claim_id"]]} for r in read_rows(_pinned("citations"))]
 
 
-def build_plan(sources_folder, audit_sha256):
+def build_plan(sources_folder, audit_sha256, flags):
     protocol = Protocol.load()
     raw, sources = load_sources(sources_folder)
-    cohort = Cohort.build(load_claims(), sources, protocol)
+    cohort = Cohort.build(load_claims(), sources, protocol, cleared_pages(sources_folder, flags, protocol))
     trials = cohort.trials(_pinned("prompt").decode(), protocol)
     for trial in trials:
         request_body({"id": trial.id, "prompt": trial.prompt}, _protocol_document()["model"])
     files = {
         "blind/requests.jsonl": _dump({"id": t.id, "prompt": t.prompt} for t in trials),
-        "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials)}
+        "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials),
+        "private/flags.jsonl": flags}
     files["manifest.json"] = canonical({
         "protocol_sha256": sha256(_protocol_bytes()),
         "code_sha256": {name: sha256((ROOT / "veritaslab" / name).read_bytes()) for name in ANALYSIS_CODE},
@@ -573,23 +586,57 @@ def build_plan(sources_folder, audit_sha256):
     return protocol, cohort, trials, files
 
 
+# --- Pages flagged only for their text, before the audit (no labels) -----------
+
+def _flag_sheet(sources_folder, protocol):
+    """One row per distinct page text that mentions a fact check and has no other fault."""
+    as_of, pages = {c.id: c.as_of for c in load_claims()}, {}
+    for s in load_sources(sources_folder)[1]:
+        require(s.claim_id in as_of, "Source for an unknown claim")
+        if (not is_fact_check_url(s.cited_url, protocol) and s.available_on < as_of[s.claim_id]
+                and fact_check_mentions(s.text, protocol)):
+            pages.setdefault(s.text_sha256, []).append(s)
+    return _dump({"text_sha256": key, "documents": sorted({s.document_sha256 for s in same}),
+                  "mentions": fact_check_mentions(same[0].text, protocol), "keep": None}
+                 for key, same in sorted(pages.items()))
+
+
+def write_flags(sources_folder, output):
+    """Sheet for a person to separate menus and links from real fact-check findings."""
+    sheet = _flag_sheet(sources_folder, Protocol.load())
+    output = private_directory(output)
+    write_private(output / "flags.jsonl", sheet)
+    return {"pages_to_mark": len(read_rows(sheet)), "flag_sheet_sha256": sha256(sheet)}
+
+
+def cleared_pages(sources_folder, flags, protocol):
+    """Text hashes a person chose to keep. Every flagged page needs a decision."""
+    rows = read_rows(flags)
+    require(_dump({**r, "keep": None} for r in rows) == _flag_sheet(sources_folder, protocol),
+            "Flag sheet does not match these sources; only `keep` may change")
+    require(all(type(r["keep"]) is bool for r in rows), "Mark `keep` true or false for every flagged page")
+    return frozenset(r["text_sha256"] for r in rows if r["keep"])
+
+
 # --- Match-threshold audit, before freezing (no labels) ------------------------
 
-def _reviewable(sources_folder, protocol):
+def _reviewable(sources_folder, protocol, cleared):
     """Every source that passes the leakage, date and duplicate rules, in a hashed order."""
     raw, sources = load_sources(sources_folder)
     pairs = [(claim, s) for claim in load_claims()
-             for s in admit_sources(claim, [s for s in sources if s.claim_id == claim.id], protocol)[0]]
+             for s in admit_sources(claim, [s for s in sources if s.claim_id == claim.id], protocol, cleared)[0]]
     return raw, sources, sorted(pairs, key=lambda p: sha256(f"{protocol.order_seed}:audit:{p[1].id}".encode()))
 
 
-def _audit_sheet(sources_folder, protocol, protocol_bytes):
-    raw, sources, pairs = _reviewable(sources_folder, protocol)
+def _audit_sheet(sources_folder, protocol, protocol_bytes, flags):
+    cleared = cleared_pages(sources_folder, flags, protocol)
+    raw, sources, pairs = _reviewable(sources_folder, protocol, cleared)
     sheet = _dump({"source_id": s.id, "claim": c.text, "closest_passage": closest_window(c, s, protocol)[1],
                    "document_sha256": s.document_sha256, "relevant": None} for c, s in pairs)
     receipt = {"sources_sha256": sha256(raw), "sheet_sha256": sha256(sheet), "rows": len(pairs),
-               "protocol_sha256": sha256(protocol_bytes)}
-    return sources, pairs, sheet, receipt
+               "protocol_sha256": sha256(protocol_bytes), "flags_sha256": sha256(flags),
+               "flagged_pages_kept": len(cleared), "flagged_pages_dropped": len(read_rows(flags)) - len(cleared)}
+    return sources, pairs, sheet, receipt, cleared
 
 
 def _audit_protocol():
@@ -601,14 +648,14 @@ def _require_undecided():
     require(Protocol.load() == _audit_protocol(), "The audit must start from the primary threshold")
 
 
-def write_audit(sources_folder, output):
+def write_audit(sources_folder, output, flags_folder):
     """Sheet for a person to mark real relevance. It hides the match scores and thresholds."""
     _require_undecided()
-    raw_protocol = _protocol_bytes()
-    *_, sheet, receipt = _audit_sheet(sources_folder, _audit_protocol(), raw_protocol)
+    raw_protocol, flags = _protocol_bytes(), (Path(flags_folder) / "flags.jsonl").read_bytes()
+    *_, sheet, receipt, _ = _audit_sheet(sources_folder, _audit_protocol(), raw_protocol, flags)
     output = private_directory(output)
     for name, content in (("sheet.jsonl", sheet), ("receipt.json", canonical(receipt)),
-                          ("protocol.json", raw_protocol)):
+                          ("protocol.json", raw_protocol), ("flags.jsonl", flags)):
         write_private(output / name, content)
     audit = _protocol_document()["threshold_audit"]
     return {**receipt, "rows_to_mark_first": min(audit["review_rows"], receipt["rows"])}
@@ -639,9 +686,10 @@ def choose_threshold(options, relevant, audit):
 def audit_report(sources_folder, audit_folder):
     """Coverage and attrition at each candidate threshold. Never uses verdicts or model output."""
     folder, protocol, audit = Path(audit_folder), _audit_protocol(), _protocol_document()["threshold_audit"]
-    sources, pairs, sheet, receipt = _audit_sheet(sources_folder, protocol, (folder / "protocol.json").read_bytes())
+    sources, pairs, sheet, receipt, cleared = _audit_sheet(
+        sources_folder, protocol, *((folder / name).read_bytes() for name in ("protocol.json", "flags.jsonl")))
     require(strict_json((folder / "receipt.json").read_text()) == receipt,
-            "Audit sheet was made from other sources or another protocol")
+            "Audit sheet was made from other sources, page decisions or protocol")
     review = (folder / "sheet.jsonl").read_bytes()
     rows = read_rows(review)
     require(_dump({**r, "relevant": None} for r in rows) == sheet, "Only `relevant` may change in the audit sheet")
@@ -654,7 +702,7 @@ def audit_report(sources_folder, audit_folder):
     for threshold in audit["min_claim_coverage"]:
         option = replace(protocol, min_claim_coverage=threshold)
         kept = {s.id for c, s in pairs if shared[s.id] >= shared_terms_needed(c, option)}
-        cohort = Cohort.build(claims, sources, option)
+        cohort = Cohort.build(claims, sources, option, cleared)
         result.append({
             "min_claim_coverage": threshold, "sources_kept": len(kept), "sources_rejected": len(pairs) - len(kept),
             "relevant_sources_rejected": len(relevant - kept), "irrelevant_sources_kept": len(other & kept),
@@ -664,8 +712,11 @@ def audit_report(sources_folder, audit_folder):
             "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items())),
             # Fewer cases than this cannot give both classes the minimum, whatever the labels are.
             "class_minimum_impossible": len(cohort.cases) < 2 * protocol.min_cases_per_class})
-    return {**receipt, "review_sha256": sha256(review), "rows_used": len(used), "relevant_in_rows_used": len(relevant),
-            "thresholds": result, "threshold_to_freeze": choose_threshold(result, len(relevant), audit)}
+    # The same at every threshold: these exclusions come before matching.
+    lost = dict(sorted(Counter(r.value for r in cohort.source_exclusions.values()).items()))
+    return {**receipt, "source_exclusions": lost, "review_sha256": sha256(review), "rows_used": len(used),
+            "relevant_in_rows_used": len(relevant), "thresholds": result,
+            "threshold_to_freeze": choose_threshold(result, len(relevant), audit)}
 
 
 def decide_threshold(sources_folder, audit_folder):
@@ -696,7 +747,8 @@ def check_audit(sources_folder, audit_folder, audit_sha256):
 
 def write_plan(sources_folder, output, audit_folder, audit_sha256):
     check_audit(sources_folder, audit_folder, audit_sha256)
-    *_, files = build_plan(sources_folder, audit_sha256)
+    flags = (Path(audit_folder) / "flags.jsonl").read_bytes()
+    *_, files = build_plan(sources_folder, audit_sha256, flags)
     output = private_directory(output)
     for folder in ("blind", "private"):
         private_directory(output / folder)
@@ -707,7 +759,8 @@ def write_plan(sources_folder, output, audit_folder, audit_sha256):
 
 def rebuild_plan(sources_folder, plan):
     """Rebuild a written plan. `check_plan` then proves it is the registered one, audit hash included."""
-    return build_plan(sources_folder, strict_json((Path(plan) / "manifest.json").read_text())["audit_sha256"])
+    return build_plan(sources_folder, strict_json((Path(plan) / "manifest.json").read_text())["audit_sha256"],
+                      (Path(plan) / "private/flags.jsonl").read_bytes())
 
 
 def check_plan(plan, files, plan_sha256):
@@ -757,15 +810,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worklist", help="list cited URLs to collect")
+    flags = commands.add_parser("flag-sheet", help="list pages whose text mentions a fact check, for a person to judge")
     sheet = commands.add_parser("audit-sheet", help="list passages for a person to mark as relevant or not")
     audit = commands.add_parser("audit", help="settle the match threshold without labels")
     planning = commands.add_parser("plan", help="freeze requests from collected sources")
     support = commands.add_parser("attest", help="curator: confirm both classes are large enough")
     scoring = commands.add_parser("score", help="score a completed run once")
-    for command in (sheet, audit, planning, support, scoring):
+    for command in (flags, sheet, audit, planning, support, scoring):
         command.add_argument("--sources", type=Path, required=True, help="folder with sources.jsonl and documents/")
-    for command in (sheet, planning):
+    for command in (flags, sheet, planning):
         command.add_argument("--output", type=Path, required=True)
+    sheet.add_argument("--flags", type=Path, required=True, help="folder with the completed flags.jsonl")
     for command in (audit, planning):
         command.add_argument("--audit", type=Path, required=True, help="folder with the completed sheet.jsonl")
     planning.add_argument("--audit-sha256", required=True, help="the hash registered after the audit")
@@ -778,8 +833,10 @@ def main():
     if args.command == "worklist":
         print(_dump(collection_worklist()).decode(), end="")
         return
-    if args.command == "audit-sheet":
-        result = write_audit(args.sources, args.output)
+    if args.command == "flag-sheet":
+        result = write_flags(args.sources, args.output)
+    elif args.command == "audit-sheet":
+        result = write_audit(args.sources, args.output, args.flags)
     elif args.command == "audit":
         result = decide_threshold(args.sources, args.audit)
     elif args.command == "plan":

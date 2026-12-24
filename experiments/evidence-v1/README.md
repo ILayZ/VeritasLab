@@ -46,7 +46,8 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 ## Source and leakage rules
 
 1. A source must be one of the URLs listed for its claim in `citations.jsonl`.
-   Fact-check sites, and pages whose path or text mentions a fact check, are excluded.
+   Fact-check sites, and URLs that mention a fact check, are always excluded. A page whose
+   text mentions one is excluded unless a person clears it (see below).
 2. It must have existed strictly before the claim date, shown in one of two ways:
    - `archive_capture`: a Wayback capture of the cited URL. The code checks that the
      page and the 14-digit timestamp match. Redirects to another URL are refused.
@@ -74,6 +75,20 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 7. Labels are opened twice: to attest that both classes are large enough, recording only
    yes or no, and to score, after every plan, stage and run receipt has been checked.
 
+## Pages that mention a fact check, before the audit
+
+A normal article can be flagged only because its site menu says "Fact Checker".
+`flag-sheet` lists each such page once, with every mention in context. Someone who has not
+seen the verdicts marks `keep`:
+
+- **true** only if every mention is a menu, link or other boilerplate, and the page reports
+  no fact-checker's finding. Open the stored document to check.
+- **false** otherwise, including whenever it is unclear.
+
+`audit-sheet` refuses to start until every listed page is marked. Decisions are tied to the
+exact page text and carried into the audit and the plan, and the numbers kept and dropped are
+reported. This step relies on judgement: code cannot confirm that a kept page is clean.
+
 ## Threshold audit, before freezing
 
 Paraphrases and numerical tables can be relevant while sharing few words with a claim.
@@ -95,9 +110,9 @@ relevant sources in the required rows, or leaves fewer than 80 cases, which make
 class impossible. Otherwise keep 30%. The 40% option is only for comparison. **If
 nothing in the required rows was relevant, E1 stops**, whatever threshold is reported.
 
-Run one audit only. Post `sheet_sha256` publicly before anyone starts marking, and
+Run one audit only. Post `sheet_sha256` and `flags_sha256` publicly before anyone starts marking, and
 `audit_sha256` as soon as `audit` finishes. The code cannot detect a second audit with
-different marks; these two public records are what would reveal it.
+different marks; these public records are what would reveal it.
 
 If the result is 20%, change only `min_claim_coverage` in `protocol.json`. `plan` recomputes
 the audit and refuses any other threshold or any other protocol change.
@@ -210,32 +225,36 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, http_status, collector,
 #    reviewer (null for archive captures)
-# 3. Audit the match threshold: register sheet_sha256, fill in `relevant` in sheet.jsonl, then register the
-#    printed audit_sha256. Update protocol.json only if the audit chose 20%.
-python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit
+# 3. Judge flagged pages: fill in `keep` in /private/flags/flags.jsonl
+python -m veritaslab.evidence_ranking flag-sheet --sources /private/sources --output /private/flags
+# 4. Audit the match threshold. Register sheet_sha256 and flags_sha256, fill in `relevant`
+#    in sheet.jsonl, run audit, then register audit_sha256. Update protocol.json only if
+#    the audit chose 20%.
+python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources \
+  --flags /private/flags --output /private/audit
 python -m veritaslab.evidence_ranking audit --sources /private/sources --audit /private/audit
-# 4. Freeze the requests. Register the printed plan_sha256.
+# 5. Freeze the requests. Register the printed plan_sha256.
 python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan \
   --audit /private/audit --audit-sha256 <audit_sha256>
-# 5. Curator: confirm both classes are large enough; if not, stop
+# 6. Curator: confirm both classes are large enough; if not, stop
 python -m veritaslab.evidence_ranking attest --sources /private/sources --plan /private/plan \
   --plan-sha256 <plan_sha256>
-# 6. Copy the blind inputs. Register the printed stage_sha256.
+# 7. Copy the blind inputs. Register the printed stage_sha256.
 python experiments/evidence-v1/driver.py stage --plan /private/plan \
   --output /private/stage --plan-sha256 <plan_sha256>
-# 7. Check token counts and memory, from the staged copy
+# 8. Check token counts and memory, from the staged copy
 python /private/stage/driver.py preflight --weights /private/Qwen3-4B-Q4_K_M.gguf \
   --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
   --output /private/preflight --stage-sha256 <stage_sha256>
-# 8. Run every request once, from the staged copy
+# 9. Run every request once, from the staged copy
 python /private/stage/driver.py run --weights /private/Qwen3-4B-Q4_K_M.gguf \
   --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
   --output /private/run --max-calls <planned_calls> --stage-sha256 <stage_sha256>
-# 9. Score once, from the same commit
+# 10. Score once, from the same commit
 python -m veritaslab.evidence_ranking score --sources /private/sources --plan /private/plan \
   --run /private/run --plan-sha256 <plan_sha256> --stage-sha256 <stage_sha256>
 ```
 
 Source text may be copyrighted: keep it, the crosswalk and the replies out of
 Git, and publish only the plan manifest and the aggregate report. Any change to
-`protocol.json`, the prompt or the code after step 4 is a new version of the experiment.
+`protocol.json`, the prompt or the code after step 5 is a new version of the experiment.

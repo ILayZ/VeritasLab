@@ -53,6 +53,14 @@
     "seed": 20261224,
     "confidence": 0.95
   },
+  "flagged_pages": {
+    "blocked": "any source whose URL names a fact-check site or matches fact_check_pattern; never restored",
+    "reviewed": "pages whose text alone matches fact_check_pattern",
+    "keep": "only if every mention is a menu, link or other boilerplate and the page reports no fact-checker's finding",
+    "unclear": "drop",
+    "reviewer": "a person who has not seen the verdicts",
+    "when": "every flagged page is marked before the threshold audit starts; decisions are bound to the text hash"
+  },
   "threshold_audit": {
     "min_claim_coverage": [
       0.2,

@@ -10,7 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
-from veritaslab.evidence_ranking import Protocol, is_fact_check, url_key
+from veritaslab.evidence_ranking import Protocol, is_fact_check_url, url_key
 from veritaslab.evidence_run import read_rows, require
 from veritaslab.runner import canonical, sha256
 
@@ -27,7 +27,7 @@ def usable(url, protocol):
         url_key(url)
     except ValueError:
         return False
-    return not is_fact_check(url, "", protocol)
+    return not is_fact_check_url(url, protocol)
 
 
 def curate():

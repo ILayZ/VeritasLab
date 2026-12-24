@@ -86,11 +86,18 @@ class SourceAdmission(unittest.TestCase):
                     "https://web.archive.org/web/20150101000000/http://www.snopes.com/politics/x.asp",
                     "https://archive.org/x?url=https%3A%2F%2Fwww.fullfact.org%2Fa",
                     "https://web.archive.org/web/20140101000000/https://factcheck.org./record"):
-            self.assertTrue(e.is_fact_check(url, "", PROTOCOL), url)
+            self.assertTrue(e.is_fact_check_url(url, PROTOCOL), url)
         for url in ("https://mypoynter.org/a", "https://snopes.community/a", "https://census.gov/quickfacts/me"):
-            self.assertFalse(e.is_fact_check(url, "", PROTOCOL), url)
+            self.assertFalse(e.is_fact_check_url(url, PROTOCOL), url)
         s = source(claim(1), text="PolitiFact rated this item1")
-        self.assertEqual(self.reason(claim(1), s), {s.id: e.Exclusion.FACT_CHECK})
+        self.assertEqual(self.reason(claim(1), s), {s.id: e.Exclusion.FACT_CHECK_TEXT})
+        cleared = frozenset({s.text_sha256})
+        self.assertEqual(e.admit_sources(claim(1), [s], PROTOCOL, cleared)[0], [s])
+        url = "https://example.org/fact-check/a"
+        blocked = source(claim(1), text=s.text, cited_url=url,
+                         retrieved_url=f"https://web.archive.org/web/20140101000000/{url}")
+        self.assertEqual(e.admit_sources(claim(1), [blocked], PROTOCOL, cleared)[1],
+                         {blocked.id: e.Exclusion.FACT_CHECK})
 
     def test_evidence_must_strictly_predate_the_claim(self):
         c = claim(1)
