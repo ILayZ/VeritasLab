@@ -75,6 +75,26 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 7. Labels are opened twice: to attest that both classes are large enough, recording only
    yes or no, and to score, after every plan, stage and run receipt has been checked.
 
+## Collecting the sources
+
+[`collect.py`](collect.py) contacts `web.archive.org` only. It has been tested with an
+invented archive, **not yet against the real one**, so start with `--limit 5` and look at
+the result. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
+
+- **Which capture:** the latest one with HTTP status 200 from before the claim's day. If it
+  cannot be used, the next older one is tried, up to five. Nobody chooses captures by hand.
+- **What is kept:** the original bytes, and the whole page's text including menus.
+- **Losses:** every URL that yields nothing is listed with a reason, such as no early
+  capture, blocked by the archive or an unsupported file type. Page scripts are not run, so
+  pages that need them may have no text.
+- **Resuming:** run the same command again after a stop. Network faults are retried and
+  never cause an older capture to be used instead. `finish` refuses to run while URLs are
+  untried or unreachable, unless you accept those losses explicitly.
+- **Speed:** one request every 4 seconds, about 1.5 to 2 hours if few retries are needed.
+
+A PDF without an early capture can still be added by hand to the finished `sources.jsonl` as
+a `fixed_document` with a second person's date check, before the next step.
+
 ## Pages that mention a fact check, before the audit
 
 A normal article can be flagged only because its site menu says "Fact Checker".
@@ -220,8 +240,11 @@ URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
 ```sh
 # 1. List what to collect: claim_id, url, needed_before
 python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
-# 2. Collect into /private/sources: documents/<sha256> holds each retrieved file, and
-#    sources.jsonl has one object per document with these fields:
+# 2. Collect into /private/sources. Repeat `collect` until nothing is pending.
+python experiments/evidence-v1/collect.py collect --output /private/sources --collector <name> --limit 5
+python experiments/evidence-v1/collect.py collect --output /private/sources --collector <name>
+python experiments/evidence-v1/collect.py finish --output /private/sources --collector <name>
+#    documents/<sha256> holds each retrieved file, and sources.jsonl has one object per document with these fields:
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, http_status, collector,
 #    reviewer (null for archive captures)
