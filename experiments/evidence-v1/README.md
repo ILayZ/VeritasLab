@@ -79,7 +79,7 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 
 [`collect.py`](collect.py) contacts `web.archive.org` only. It has been tested with an
 invented archive, **not yet against the real one**, so start with `--limit 5` and look at
-the result. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
+the result, including whether the replies carry a `memento-datetime` header. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
 
 - **Which capture:** the latest one with HTTP status 200 from before the claim's day. If it
   cannot be used, the next older one is tried, up to five. Nobody chooses captures by hand.
@@ -91,7 +91,7 @@ the result. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs ar
 - **Losses:** every URL that yields nothing is listed with a reason, such as no early
   capture, blocked by the archive or an unsupported file type. Page scripts are not run, so
   pages that need them may have no text.
-- **Resuming:** run the same command again after a stop. Network faults are retried and
+- **Resuming:** run the same command again after a stop. Untried URLs go first. Network faults are retried and
   never cause an older capture to be used instead. `finish` refuses to run while URLs are
   untried or unreachable, unless you accept those losses explicitly. Every command first
   checks that the folder is still private, outside Git and not in use.

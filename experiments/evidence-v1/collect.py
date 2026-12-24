@@ -370,14 +370,18 @@ def open_folder(output, wanted_settings):
 
 
 def read_attempts(journal):
-    """Latest attempt per source. A final line cut off by a crash is removed."""
+    """Latest attempt per source, longest ago first. A final line cut off by a crash is removed."""
     journal.seek(0)
     raw = journal.read()
     complete = raw[:raw.rfind(b"\n") + 1]
     if complete != raw:
         journal.truncate(len(complete))
     journal.seek(0, os.SEEK_END)
-    return {row["id"]: row for row in read_rows(complete)}
+    done = {}
+    for row in read_rows(complete):
+        done.pop(row["id"], None)       # move to the end: retries go by the latest attempt
+        done[row["id"]] = row
+    return done
 
 
 def save_document(folder, body):
@@ -408,8 +412,10 @@ def collect(output, collector, archive, limit=None):
             if datetime.now(timezone.utc) < until:
                 raise Paused(until)
             pause.unlink()
-        again = Outcome.UNREACHABLE.value
-        todo = [i for i in items if i.id not in done] + [i for i in items if done.get(i.id, {}).get("outcome") == again]
+        by_id = {i.id: i for i in items}
+        # Untried URLs first, then the one tried longest ago, so lasting failures cannot block the rest.
+        todo = [i for i in items if i.id not in done]
+        todo += [by_id[key] for key, row in done.items() if row["outcome"] == Outcome.UNREACHABLE.value]
         failures, refused = 0, []
         for number, wanted in enumerate(todo[:limit], 1):
             try:
@@ -444,7 +450,7 @@ def finish(output, collector, accept_unreachable=False):
     items = worklist()
     with open_folder(output, settings(items, collector)) as (output, _, done):
         require(set(done) == {i.id for i in items}, "Some URLs have not been tried yet")
-        lost = [{k: r[k] for k in ("claim_id", "url", "outcome")} for r in done.values() if not r["source"]]
+        lost = [{k: r[k] for k in ("claim_id", "url", "outcome")} for i in items if not (r := done[i.id])["source"]]
         require(accept_unreachable or not any(r["outcome"] == Outcome.UNREACHABLE.value for r in lost),
                 "Some URLs could not be reached: run collect again, or accept their loss explicitly")
         rows = [done[i.id]["source"] for i in items if done[i.id]["source"]]
@@ -457,7 +463,9 @@ def finish(output, collector, accept_unreachable=False):
         for name in ("sources.partial", "uncollected.jsonl", "summary.json"):
             (output / "collection" / name).unlink(missing_ok=True)      # left by an interrupted finish
         write_private(output / "collection/uncollected.jsonl", b"".join(map(canonical, lost)))
-        result = {**progress(items, done), "sources_sha256": sha256(sources)}
+        replays = [done[i.id]["replay"] for i in items if done[i.id]["source"]]
+        result = {**progress(items, done), "sources_sha256": sha256(sources),
+                  "sources_with_differing_digest": sum(r["listed_digest"] != r["received_digest"] for r in replays)}
         write_private(output / "collection/summary.json", canonical(result))
         write_private(output / "collection/sources.partial", sources)
         (output / "collection/sources.partial").replace(output / "sources.jsonl")

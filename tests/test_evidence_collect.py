@@ -290,6 +290,35 @@ class Folder(unittest.TestCase):
         self.assertNotIn("archive_unreachable", self.collect()["outcomes"])
         self.assertEqual(c.finish(self.out, "A")["claims_with_a_source"], 3)
 
+    def test_lasting_failures_do_not_block_untried_urls(self):
+        self.items = [wanted(n) for n in range(20)]
+        self.pages = {i.page: {"20140101000000": page("text")} for i in self.items}
+        for n in (1, 3, 5, 7, 11):
+            self.pages[self.items[n].page] = None
+        for item in self.items[:12]:        # five failures spread over the first run
+            self.collect(limit=1)
+        result = self.collect(limit=8)
+        self.assertEqual(result["outcomes"], {"collected": 15, "archive_unreachable": 5})
+
+    def test_retries_start_with_the_url_tried_longest_ago(self):
+        self.items = [wanted(n) for n in range(6)]
+        self.pages = dict.fromkeys((i.page for i in self.items), None)
+        for item in self.items:
+            self.collect(limit=1)
+        self.pages[self.items[5].page] = {"20140101000000": page("back")}
+        with self.assertRaisesRegex(ValueError, "cannot be reached"):
+            self.collect()
+        self.assertEqual(self.collect(limit=1)["outcomes"], {"collected": 1, "archive_unreachable": 5})
+
+    def test_differing_digests_are_counted(self):
+        reply = page("text")
+        reply.headers["memento-datetime"] = "Wed, 01 Jan 2014 00:00:00 GMT"
+        self.pages = {self.items[0].page: {"20140101000000": reply}}
+        listed = c.Capture("20140101000000", self.items[0].page, "OTHER")
+        with mock.patch.object(FakeArchive, "captures", lambda archive, item: [listed] if item.claim_id == "C0" else []):
+            self.collect()
+        self.assertEqual(c.finish(self.out, "A")["sources_with_differing_digest"], 1)
+
     def test_accepting_the_loss_records_it(self):
         self.pages[self.items[1].page] = None
         self.collect()
