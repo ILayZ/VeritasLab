@@ -620,7 +620,7 @@ def required_marks(marks, audit):
 
 
 def choose_threshold(options, relevant, audit):
-    """Predeclared rule. Returns None if no source was relevant, so nothing can be frozen."""
+    """Predeclared rule. `check_audit` separately stops E1 if no source was relevant."""
     (option,) = [o for o in options if o["min_claim_coverage"] == audit["primary"]]
     if option["class_minimum_impossible"]:
         return audit["fallback"]
@@ -678,8 +678,10 @@ def check_audit(sources_folder, audit_folder, audit_sha256):
     raw = (folder / "decision.json").read_bytes()
     require(sha256(raw) == audit_sha256, "Audit decision is not the registered one")
     require(canonical(audit_report(sources_folder, folder)) == raw, "Audit decision does not follow from its files")
-    chosen = strict_json(raw.decode())["threshold_to_freeze"]
-    require(chosen is not None, "The audit found no relevant source, so no threshold can be frozen")
+    decision = strict_json(raw.decode())
+    # Checked apart from the threshold: too few cases can still pick the fallback.
+    require(decision["relevant_in_rows_used"] > 0, "The audit found no relevant source, so E1 stops")
+    chosen = decision["threshold_to_freeze"]
     expected = strict_json((folder / "protocol.json").read_text())
     expected["parameters"]["min_claim_coverage"] = chosen
     require(canonical(strict_json(_protocol_bytes().decode())) == canonical(expected),

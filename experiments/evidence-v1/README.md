@@ -91,8 +91,12 @@ Once sources are collected, compare thresholds of 20%, 30% and 40%:
 
 **Rule, fixed before any source was collected:** use 20% if 30% rejects more than 10% of the
 relevant sources in the required rows, or leaves fewer than 80 cases, which makes 40 per
-class impossible. Otherwise keep 30%. The 40% option is only for comparison. If nothing was
-relevant and there are enough cases, there is no result and E1 stops.
+class impossible. Otherwise keep 30%. The 40% option is only for comparison. **If
+nothing in the required rows was relevant, E1 stops**, whatever threshold is reported.
+
+Run one audit only. Post `sheet_sha256` publicly before anyone starts marking, and
+`audit_sha256` as soon as `audit` finishes. The code cannot detect a second audit with
+different marks; these two public records are what would reveal it.
 
 If the result is 20%, change only `min_claim_coverage` in `protocol.json`. `plan` recomputes
 the audit and refuses any other threshold or any other protocol change.
@@ -205,7 +209,7 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, http_status, collector,
 #    reviewer (null for archive captures)
-# 3. Audit the match threshold: fill in `relevant` in sheet.jsonl, then register the
+# 3. Audit the match threshold: register sheet_sha256, fill in `relevant` in sheet.jsonl, then register the
 #    printed audit_sha256. Update protocol.json only if the audit chose 20%.
 python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit
 python -m veritaslab.evidence_ranking audit --sources /private/sources --audit /private/audit

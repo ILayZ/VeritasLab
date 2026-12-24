@@ -434,6 +434,31 @@ class Workflow(unittest.TestCase):
             e.write_plan(self.sources, self.tmp / "plan2", self.tmp / "audit2", nothing["audit_sha256"])
         self.assertFalse((self.tmp / "plan2").exists())
 
+    def test_fallback_threshold_cannot_replace_missing_relevance(self):
+        # Sources share 3 of 12 claim words: no case at 30%, every case at 20%.
+        extra = " alpha beta gamma delta epsilon zeta eta theta iota"
+        claims, audit = [replace(c, text=c.text + extra) for c in CLAIMS], self.tmp / "audit2"
+        with mock.patch.object(e, "load_claims", lambda: claims):
+            e.write_audit(self.sources, audit)
+            mark(audit, set())
+            report = e.decide_threshold(self.sources, audit)
+            self.assertEqual([t["cases"] for t in report["thresholds"]], [CASES, 0, 0])
+            self.assertEqual((report["threshold_to_freeze"], report["relevant_in_rows_used"]), (0.2, 0))
+            changed = json.loads(e._protocol_bytes())
+            changed["parameters"]["min_claim_coverage"] = 0.2
+            with mock.patch.object(e, "_protocol_bytes", lambda: canonical(changed)), \
+                    self.assertRaisesRegex(ValueError, "no relevant source"):
+                e.write_plan(self.sources, self.tmp / "plan2", audit, report["audit_sha256"])
+        self.assertFalse((self.tmp / "plan2").exists())
+
+    def test_protocol_change_after_the_sheet_stops_the_audit(self):
+        e.write_audit(self.sources, self.tmp / "audit2")
+        mark(self.tmp / "audit2", {"S0"})
+        raw = e._protocol_bytes()
+        with mock.patch.object(e, "_protocol_bytes", lambda: raw + b" "), \
+                self.assertRaisesRegex(ValueError, "changed since"):
+            e.decide_threshold(self.sources, self.tmp / "audit2")
+
     def test_stale_or_altered_audit_is_refused(self):
         changed = [replace(CLAIMS[0], text=CLAIMS[0].text + " again"), *CLAIMS[1:]]
         with mock.patch.object(e, "load_claims", lambda: changed), self.assertRaisesRegex(ValueError, "other sources"):

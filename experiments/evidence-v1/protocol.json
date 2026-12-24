@@ -68,7 +68,7 @@
     "basis": "human relevance marks, coverage and attrition; never verdicts or model accuracy",
     "review": "mark every one of the first review_rows rows of the random-order sheet; if fewer than min_relevant of them are relevant, mark and use the whole sheet",
     "rule": "use the fallback if the primary threshold rejects more than max_relevant_rejected of the relevant sources in the required rows, or makes the class minimum impossible; otherwise keep the primary; 0.4 is for comparison only",
-    "after_audit": "plan accepts only the audited threshold; if class support is then not attested, E1 stops and the threshold is not changed"
+    "after_audit": "E1 stops if no source in the required rows is relevant; plan accepts only the audited threshold; if class support is then not attested, E1 stops and the threshold is not changed"
   },
   "model": {
     "name": "Qwen3-4B-Q4_K_M",
