@@ -48,10 +48,11 @@ def _rows(key, predictions, allow_incomplete=True):
     return rows
 
 
-def _auc(rows):
-    # Positive class is a false claim. Higher -p_true is more suspicious.
-    # Use average ranks (Mann-Whitney U), including equality at the threshold.
-    ordered = sorted((-p, 1 - y) for y, p, status in rows if status == "valid")
+def _auc(rows, positive_label=0):
+    # Legacy: higher -p_true flags false claims; positive-label mode ranks the
+    # native p_positive directly, never rounding away tiny distinctions via 1-p.
+    # Average ranks (Mann-Whitney U), including ties.
+    ordered = sorted((p if positive_label else -p, int(y == positive_label)) for y, p, status in rows if status == "valid")
     positives = sum(y for _, y in ordered)
     negatives = len(ordered) - positives
     if not positives or not negatives:
@@ -67,18 +68,20 @@ def _auc(rows):
     return (rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
 
 
-def _summarize(rows):
+def _summarize(rows, positive_label=0):
     n = len(rows)
     valid = [r for r in rows if r[2] == "valid"]
     missing = sum(s == "missing" for _, _, s in rows)
     invalid = sum(s == "invalid" for _, _, s in rows)
     abstain = sum(p == 0.5 for _, p, _ in valid)
     decided = len(valid) - abstain
-    tp = sum(y == 0 and p < 0.5 for y, p, _ in valid)
-    fp = sum(y == 1 and p < 0.5 for y, p, _ in valid)
-    tn = sum(y == 1 and p > 0.5 for y, p, _ in valid)
-    fn = sum(y == 0 and p > 0.5 for y, p, _ in valid)
-    positives = sum(y == 0 for y, _, _ in rows)
+    flag = (lambda p: p > 0.5) if positive_label else (lambda p: p < 0.5)
+    clear = (lambda p: p < 0.5) if positive_label else (lambda p: p > 0.5)
+    tp = sum(y == positive_label and flag(p) for y, p, _ in valid)
+    fp = sum(y != positive_label and flag(p) for y, p, _ in valid)
+    tn = sum(y != positive_label and clear(p) for y, p, _ in valid)
+    fn = sum(y == positive_label and clear(p) for y, p, _ in valid)
+    positives = sum(y == positive_label for y, _, _ in rows)
     negatives = n - positives
     err = math.fsum((p - y) ** 2 for y, p, _ in valid)
     return {
@@ -88,11 +91,12 @@ def _summarize(rows):
         "brier": _ratio(err, len(valid)),
         "brier_bounds_all_cases": [_ratio(err, n), _ratio(err + missing + invalid, n)],
         "accuracy_decided": _ratio(tp + tn, decided),
-        "roc_auc": _auc(rows), "precision": _ratio(tp, tp + fp),
+        "roc_auc": _auc(rows, positive_label), "precision": _ratio(tp, tp + fp),
         "recall": _ratio(tp, positives), "false_positive_rate": _ratio(fp, negatives),
-        "positive_label": "false_claim", "threshold_p_true": 0.5,
+        "positive_label": "positive" if positive_label else "false_claim",
+        ("threshold_p_positive" if positive_label else "threshold_p_true"): 0.5,
         "confusion_decided": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
-        "support": {"false_claim": positives, "true_claim": negatives},
+        "support": {("positive" if positive_label else "false_claim"): positives, ("negative" if positive_label else "true_claim"): negatives},
     }
 
 
@@ -159,14 +163,14 @@ def clustered_intervals(key, predictions, speakers, *, resamples=2000, seed=0, c
                       probability_clusters=probability_clusters)
 
 
-def _paired_statistic(sample):
-    model = _summarize([row[0] for row in sample])
-    baseline = _summarize([row[1] for row in sample])
+def _paired_statistic(sample, positive_label=0):
+    model = _summarize([row[0] for row in sample], positive_label)
+    baseline = _summarize([row[1] for row in sample], positive_label)
     # Ranking and probability losses require both forecasts. Other metrics include
     # the full evidence universe, allowing missing/invalid forecasts to reduce coverage.
     common = [row for row in sample if all(r[2] == "valid" for r in row)]
-    paired_model = _summarize([row[0] for row in common])
-    paired_baseline = _summarize([row[1] for row in common])
+    paired_model = _summarize([row[0] for row in common], positive_label)
+    paired_baseline = _summarize([row[1] for row in common], positive_label)
     deltas = {}
     for m in _METRICS:
         a, b = ((paired_model[m], paired_baseline[m]) if m in ("brier", "roc_auc")
@@ -177,10 +181,16 @@ def _paired_statistic(sample):
 
 def paired_intervals(key, predictions, baseline, speakers, *, resamples=2000, seed=0, confidence=0.95):
     """Model minus baseline, with identical sampled clusters and common probability support."""
-    groups = _groups(key, speakers, [_rows(key, predictions), _rows(key, baseline)])
+    return _paired_rows_intervals(key, _rows(key, predictions), _rows(key, baseline), speakers,
+                                  resamples=resamples, seed=seed, confidence=confidence, positive_label=0)
+
+
+def _paired_rows_intervals(key, predictions, baseline, speakers, *, resamples, seed, confidence, positive_label):
+    groups = _groups(key, speakers, [predictions, baseline])
     sample = [row for group in groups for row in group]
     probability_clusters = sum(any(all(r[2] == "valid" for r in row) for row in group) for group in groups)
-    result = _bootstrap(groups, _paired_statistic, resamples=resamples, seed=seed, confidence=confidence,
+    statistic = lambda sample: _paired_statistic(sample, positive_label)
+    result = _bootstrap(groups, statistic, resamples=resamples, seed=seed, confidence=confidence,
                         probability_clusters=probability_clusters)
     n_common_valid = sum(all(r[2] == "valid" for r in row) for row in sample)
     if not n_common_valid:
@@ -189,5 +199,33 @@ def paired_intervals(key, predictions, baseline, speakers, *, resamples=2000, se
                       RuntimeWarning, stacklevel=2)
     result.update(delta="model_minus_baseline", n=len(sample),
                   n_common_valid=n_common_valid,
-                  point_estimates=_paired_statistic(sample))
+                  point_estimates=statistic(sample))
     return result
+
+
+def _positive_rows(key, predictions):
+    """Numeric native p_positive forecasts; None/absent denotes missing."""
+    _validate_labels(key)
+    if predictions.keys() - key.keys():
+        raise ValueError("Unknown positive forecast ID")
+    rows = []
+    for i in sorted(key):
+        p = predictions.get(i)
+        if p is None:
+            rows.append((key[i], None, "missing"))
+        elif type(p) not in (int, float) or not 0 <= p <= 1:
+            raise ValueError("Invalid p_positive probability")
+        else:
+            rows.append((key[i], float(p), "valid"))
+    return rows
+
+
+def score_positive(key, predictions):
+    """Generic binary endpoint: label 1 is positive, forecasts are p_positive."""
+    return _summarize(_positive_rows(key, predictions), positive_label=1)
+
+
+def paired_positive_intervals(key, predictions, baseline, speakers, *, resamples=2000, seed=0, confidence=0.95):
+    """Speaker-cluster paired intervals without complementing native positive probabilities."""
+    return _paired_rows_intervals(key, _positive_rows(key, predictions), _positive_rows(key, baseline), speakers,
+                                  resamples=resamples, seed=seed, confidence=confidence, positive_label=1)
