@@ -124,6 +124,15 @@ class PassageSelection(unittest.TestCase):
             self.assertIn("item1", p.text)
             self.assertLessEqual(len(p.text.split()), PROTOCOL.window_words)
 
+    def test_error_page_is_not_evidence_for_any_development_claim(self):
+        page = ("Page not found. Sorry, we can't find the page you're looking for. It's possible that it has moved. "
+                "All rights reserved. Don't have an account? Sign up for news and politics.")
+        for c in e.load_claims():
+            url = "https://" + min(c.cited, default="example.org/x")
+            s = e.Source("x", c.id, url, "archive_capture", f"https://web.archive.org/web/20000101000000/{url}",
+                         date(2000, 1, 1), "capture", "0" * 64, page, e.sha256(page.encode()), "A", None)
+            self.assertEqual(e.select_packet(c, [s], PROTOCOL).passages, (), c.text)
+
     def test_text_without_spaces_is_capped(self):
         c = claim(1)
         packet = e.select_packet(c, [source(c, text=c.text + " " + "é9" * 25_000)], PROTOCOL)
@@ -159,7 +168,7 @@ class DonorMatching(unittest.TestCase):
         a, b = claim(1), claim(2)
         shared = replace(b, cited=b.cited | {"example.org/1/a"})
         for claims, sources in (
-                ((a, b), [source(a), source(b, text="item2 " + "filler " * 60)]),
+                ((a, b), [source(a), source(b, text=b.text + " filler" * 60)]),
                 ((a, b), [source(a), source(b, "a"), source(b, "b")]),
                 ((a, shared), [source(a), source(shared)])):
             built = e.Cohort.build(claims, sources, PROTOCOL)

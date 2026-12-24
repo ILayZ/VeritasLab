@@ -24,6 +24,8 @@
   ],
   "parameters": {
     "max_passages": 3,
+    "min_shared_terms": 2,
+    "min_claim_coverage": 0.3,
     "window_words": 120,
     "window_stride": 60,
     "max_passage_bytes": 1200,

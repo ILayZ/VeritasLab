@@ -186,6 +186,8 @@ class Trial:
 @dataclass(frozen=True)
 class Protocol:
     max_passages: int
+    min_shared_terms: int
+    min_claim_coverage: float
     window_words: int
     window_stride: int
     max_passage_bytes: int
@@ -213,12 +215,17 @@ class Protocol:
 
 # --- Label-blind evidence selection ------------------------------------------
 
-STOPWORDS = frozenset("a an and are as at be been by for from had has have he her his in is it its of on or "
-                      "our she that the their there they this to was we were who will with you".split())
+STOPWORDS = frozenset(
+    "a all also am an and any are as at be because been but by can could did do does for from had has have he her "
+    "him his if in into is it its just me more my no not now of on only or our out she so than that the their them "
+    "then there these they this those to too up us was we were what when where which while who will with would you "
+    "your aren didn doesn don isn ll re ve wasn weren won".split())
 
 
 def terms(text):
-    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOPWORDS]
+    """Content words and numbers. Single letters are left over from "it's" or "don't"."""
+    return [t for t in re.findall(r"[a-z0-9]+", text.lower())
+            if t not in STOPWORDS and not (len(t) == 1 and t.isalpha())]
 
 
 def is_fact_check(url, text, protocol):
@@ -259,6 +266,7 @@ def select_packet(claim, sources, protocol):
     """BM25 over fixed windows; keep the best window per source, then the best sources."""
     windows = [(s, w, Counter(terms(w))) for s in sources for w in _windows(s.text, protocol)]
     query = set(terms(claim.text))
+    needed = max(protocol.min_shared_terms, protocol.min_claim_coverage * len(query))
     frequency = Counter(t for _, _, counts in windows for t in query & counts.keys())
     average = sum(sum(c.values()) for _, _, c in windows) / len(windows) if windows else 0
     best = {}
@@ -268,7 +276,7 @@ def select_packet(claim, sources, protocol):
                     * counts[t] * (protocol.bm25_k1 + 1) / (counts[t] + norm)
                     for t in sorted(query & counts.keys()))
         rank = (-value, position)
-        if value > 0 and (source.id not in best or rank < best[source.id][0]):
+        if len(query & counts.keys()) >= needed and (source.id not in best or rank < best[source.id][0]):
             best[source.id] = rank, Passage(source.id, source.key, source.available_on, text)
     chosen = sorted(best.items(), key=lambda item: (item[1][0][0], item[0]))[:protocol.max_passages]
     return Packet(claim.id, tuple(passage for _, (_, passage) in chosen))

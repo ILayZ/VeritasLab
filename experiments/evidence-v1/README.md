@@ -55,6 +55,9 @@ rule one out.
 3. The retrieved bytes are kept and checked by SHA-256. The collector copies the full
    text without picking excerpts or consulting the verdict. **Code cannot confirm that
    the text was extracted faithfully or that the reviewer was independent.**
+   A passage must share at least 2 content words and 30% of them with the claim, so an
+   error page cannot count as evidence. This threshold was set without labels: it blocked
+   three sample error pages for all 120 claims, and about 96% of unrelated political text.
    A passage is also capped at 1,200 bytes, and `plan` refuses any prompt that might not
    fit in the model context.
 4. A repeated URL, document or text counts once per claim.
