@@ -1,0 +1,56 @@
+{
+  "axis_ratings": {
+    "deception": {
+      "counterevidence": 3,
+      "gap": 6,
+      "mixed_weak": 5
+    },
+    "emotion": {
+      "context_limited": 6,
+      "counterevidence": 2,
+      "gap": 1,
+      "not_applicable": 5
+    },
+    "movement": {
+      "adjacent_support": 7,
+      "direct_support": 2,
+      "gap": 3,
+      "not_applicable": 2
+    }
+  },
+  "catalog_sha256": "3d99f4f5bd8b6b478a78cad8105487731cb05626dda35a908c0b9769c418a160",
+  "catalog_version": "1.0.0",
+  "dispositions": {
+    "excluded": 4,
+    "exploratory": 3,
+    "testable_measurement": 7
+  },
+  "excluded": [
+    "EK-CAUSE-TARGET",
+    "EK-GAZE",
+    "EK-LOW-EXPRESSION",
+    "EK-NOSTRIL"
+  ],
+  "matrix_version": "1.0.0",
+  "measurement_candidates": [
+    "EK-ANGER-FEAR",
+    "EK-FEAR",
+    "EK-HEAD-SPEECH",
+    "EK-LIP-PRESS",
+    "EK-MICRO",
+    "EK-SAD-BROW",
+    "EK-SURPRISE"
+  ],
+  "real_data_evaluated": 0,
+  "reference_types": {
+    "dataset_benchmark": 2,
+    "experiment": 5,
+    "meta_analysis": 3,
+    "meta_research": 1,
+    "observational": 1,
+    "review": 2
+  },
+  "references": 14,
+  "techniques": 14,
+  "validated_deception_rules": 0
+}
