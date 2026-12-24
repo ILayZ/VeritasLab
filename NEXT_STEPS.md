@@ -23,10 +23,14 @@ green CI on the exact reviewed revision, and a documented preflight showing:
 
 - authorized, pinned evidence sources and snapshots; separate frozen factual key
   and request input, provenance and source-selection/label-leakage audit;
-- prespecified attrition and exclusions, sufficient eligible development support
-  under the frozen protocol, and identical matched support for every arm;
-- runtime and free-only model access verified without scored calls; no paid
-  services, source agreements, or collection beyond the authorized scope;
+- actual label-blind 20/30/40 relevance and attrition audit to settle the
+  provisional 30% threshold before freeze; prespecified exclusions and
+  sufficient eligible development support, 1.25 length matching, and identical
+  matched support for every arm;
+- real tokenizer and memory preflight including the complete input template
+  and reserved output, plus free-only runtime/model access verified without
+  scored calls; no paid services, source agreements, or collection beyond
+  the authorized scope;
 - exact registered protocol, source, arm, request, model/version and
   decision-rule receipts; retain receipt identities and all failures and
   missingness, without post-outcome selection or retries outside the protocol.
@@ -43,7 +47,7 @@ person-level conclusion or promotion. All other scoring stays paused.
 | P0, acquisition (#46–#52, #58) | Obtain authorized recordings and original label/evidence, clocks, complete questions and rights from pending sources; continue independent panel validation | A new source contributes only after actual access, rights and evidence verification. Preserve privately. No agreement or paid service without separate owner approval. Do not count annotation or feature files as recordings. |
 | P0, independently reviewed cohort (#52) | Build 50+ new eligible speakers with comparable context | Independent factual-support adjudication of atomic claims by two reviewers, fully aligned complete Q&A, separate AV review, exact claim windows/visible speaker; no linked mixed-answer pseudo-pairs. Reserve a new unseen split and evidence key before inference. Current count 0/50. |
 | P0, question semantics (#56) | Obtain exact I3D four question texts, order/assignment and context metadata from authorized author material | Verify mappings and semantics independently of exposed scores. Freeze all context descriptors and comparison hypotheses before a real run. Do not invent missing descriptions or use label-/outcome-bearing proxies. Treat the current fixture as synthetic only. |
-| P1, evidence-conditioned claim pilot (#74, narrow exception above) | Test independently sourced supportive/contradictory evidence versus claim alone and irrelevant-evidence control on newly frozen development cases | A fixed matched support, no source-identity or answer-key leaks; score properly calibrated probabilities and recall plus evidence-grounding. Use the existing v3.1 corpus only under a clearly labeled development diagnostic, not as fresh confirmatory holdout. No paid providers without owner approval. |
+| P1, evidence-conditioned claim pilot (#74, narrow exception above) | Test verified fact-checker-cited, historically available evidence versus claim alone and irrelevant-evidence control on newly frozen development cases; independent retrieval stays deferred | A fixed matched support, no source-identity or answer-key leaks; score properly calibrated probabilities and recall plus evidence-grounding. Use the existing v3.1 corpus only under a clearly labeled development diagnostic, not as fresh confirmatory holdout. No paid providers without owner approval. |
 | P1, face incremental test (#57) | Verify authorized I3D landmark bytes and exact feature/clock/speaker schema or acquire new high-quality aligned data | Validate a shared feature contract with native frame cadence, geometry, target visibility, single track, review of cuts and missingness. Compare text, voice, face, combinations on same supported cases; robust independent gain needed. Do not infer emotional state from coefficients. |
 | P1, cross-dataset transfer (#59) | Two compatible authorized datasets with same endpoint and frozen source/target cohorts | No proven compatible direction today. Check cross-source speaker, event, recording, question, claim-family and feature contract; frozen source-only fitting/calibration, untouched independently reserved target key. No tuning on target. Report separately by cohort and question. |
 | P2, operational engineering | Only after credible generalizable scientific gains and safety/privacy review | This project supplies research triage, not lie detection or trust scores. No person-level conclusions or consequential decisions. Future deployment would require separately approved validation, scope and risk review. |
