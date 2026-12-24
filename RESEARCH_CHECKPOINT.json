@@ -1,0 +1,155 @@
+{
+  "access_requests": {
+    "bounces_in_exact_threads": 0,
+    "checked_utc": "2026-12-24T18:24:00Z",
+    "note": "No new emails or signed agreements in the final sprint; separate reported autoresponse not independently verified in original threads.",
+    "sent_threads": 6,
+    "substantive_replies_in_exact_threads": 0
+  },
+  "date_utc": "2026-12-24",
+  "eligibility": {
+    "candidate_speakers": 4,
+    "contexts": 6,
+    "evidence_reviewed_claim_groups": 8,
+    "minimum_unseen_speakers": 50,
+    "source_recordings_total": 4,
+    "strict_eligible_independent_raw_media_benchmark": false,
+    "strict_eligible_unseen_speakers": 0
+  },
+  "final_sprint_results": {
+    "q4_existing_length_forecast_correct_valid": [
+      2,
+      42
+    ],
+    "q4_fit_eligible_consistent_and_significant": 0,
+    "q4_fit_eligible_directions_consistent": 13,
+    "q4_fit_eligible_reversals": 69,
+    "scope": "No-refit Q4 diagnostic and exploratory familiar-question fits on previously exposed evaluation cohort; no new independent multimodal speakers or model promotion.",
+    "within_question_pair_accuracy": {
+      "nuisance_only": 0.8424986471861472,
+      "restricted_fusion": 0.782805735930736
+    },
+    "within_question_single_restricted_fusion_auc": 0.7609160900011005
+  },
+  "historical_producing_commits": {
+    "behavior_historical_score_runner": "c2783932bfb41074f6828d9a6652039829f2ad72",
+    "context_synthetic": "fa63b561a6853a9d8d018b8ed811b54192e5a682",
+    "eval05_original_inventory": "529fa43a3b66b505a30b5534cb555dc28f093ee8",
+    "face_synthetic": "49b8f323db6293f002ef9c57a0b7dc6d69193e37",
+    "i3d_pair": "d736e7a14faf8413dca0b9b89573fbd8cd742374",
+    "i3d_pilot": "0165d30c0e0d776ed21680f95677572be798658e",
+    "i3d_question_shift": "4f350043f98813d21c434cc8e8c8611245730eec",
+    "independent_panel": "a673004628e29818b79f2f1100ba1635109976cb"
+  },
+  "i3d_v2_source_table_sha256_receipts": {
+    "AudioDataset_Features.csv": "e563d5a9c1a45a2dd2dfa09cc0dbb6d7b3bad80f8fe476c2dd51e6638719a84c",
+    "MultimodalDataset_Full.csv": "8fd26c9b478b8a56e1b0478d26331b3a29e51cd9480492c778a1ca3f5deca529",
+    "NumberFeatures.csv": "7b8a5bbefdf49856b0c06f4f74ba72b8c0a5f269ff5fd1055a17c7e03c570a95",
+    "PauseFeatures.csv": "288da82dc29127819327994ca411577e69c9a20d9018518d6da44418d56f68ec",
+    "PublicationDataset.csv": "1c860fd5889584b3a0de4c0162319a2beed961240f3a64fddef6a4187cbd5d57",
+    "TextDataset_English.csv": "3e0830a837682b4d943a947f01694b72467ab6f017d84952ce838cc523e7dec0",
+    "TextDataset_Indonesian.csv": "bf9794abd003edeb7827daf0f4337d576ac416f0070bb2ee3fd7b85deeafb033"
+  },
+  "integration_base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
+  "owner_local_receipts_only": {
+    "i3d_pair_predictions_sha256": "5e218a12a9960d9a4d64ab9a058f2a8a1bd849fc58967fb032a9e3c498f0cfd3",
+    "i3d_pair_private_manifest_sha256": "da5bba24fe3f847da09737f56aa0deae0d5db87ab3aa4b58e7005f8a3b76b651",
+    "i3d_pair_private_report_sha256": "5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9",
+    "i3d_pilot_predictions_sha256": "7ba0a876f39cea7350533ff1fcf0fc6edab4da5f428db0dcae4bdd73e7506da0",
+    "i3d_question_shift_predictions_sha256": "58bb09c5801d3d4bf7bda39289fb01dfb46e8b493f061a2473255410fd63c13a",
+    "i3d_question_shift_private_report_sha256": "35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048",
+    "note": "Existing aggregate receipts identify bytes, not private file access or independent public replay.",
+    "panel_private_manifest_sha256": "15c70b5bf3cdbe5680df7a43d91c5fedae1fb8481e065bc234f6eaf20ea8edbe",
+    "within_question_forecasts_sha256": "0803605c186fc83c0efb06f0b50197e4be5e9f7dc8220312eb0dc59e6f99137d"
+  },
+  "pending_draft_evidence": {
+    "q4_reversal_audit": {
+      "aggregate_report_sha256": "eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c",
+      "base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
+      "draft_pr": 72,
+      "draft_unmerged_at_checkpoint": true,
+      "git_tree": "269ebd32a016f6dab3957b8e71cfb757e4510916",
+      "head_commit": "537c74eb55f15dca012041c22554ee9f37fd3b49",
+      "issue": 69,
+      "pr_ci_conclusion": "success",
+      "pr_ci_run": 51645066851,
+      "public_artifact_sha256": {
+        "experiments/i3d/q4-audit/README.md": "458e4acad34fb1b98321f14064e608d4a7e944ef3321fde0bfe3571ac204c581",
+        "experiments/i3d/q4-audit/SHA256SUMS": "a0a78b348ed368464ea9796e7393c2bb56b8a4cfdf4d150dfac69193961c862d",
+        "experiments/i3d/q4-audit/aggregate/fit_all.directions.aggregate.csv": "4f5124cef5f8da749f4d46f54f0461fc8ed489e053b1f945dc68b05ad373b2d9",
+        "experiments/i3d/q4-audit/aggregate/fit_all.effects.aggregate.csv": "35ce19c7b8029a40524148d54636880e3587f75c488ce87faf6ad5a4f0ff79dc",
+        "experiments/i3d/q4-audit/aggregate/fit_all.interaction.aggregate.csv": "b2d494eec88ec8daec0b137d572fb49204703a7d868e01dc897465a1b9a8dfd5",
+        "experiments/i3d/q4-audit/aggregate/fit_eligible.directions.aggregate.csv": "2bc53b8badc400cad7b65f6be522621a3cb75d29664c36ff38bfd8fd2a9be352",
+        "experiments/i3d/q4-audit/aggregate/fit_eligible.effects.aggregate.csv": "3893dc404f6172cc158eed85788af6085ab2a1128a75d266c61df64ae071c086",
+        "experiments/i3d/q4-audit/aggregate/fit_eligible.interaction.aggregate.csv": "4f0094799ab7c03457109084459b256eabf2e0368448e59c46743b9e50cd2396",
+        "experiments/i3d/q4-audit/aggregate/length-by-side.aggregate.csv": "4e51e26c85e988066d6dca8a63f999e86bcac8a4fca9017755b8acb28249b286",
+        "experiments/i3d/q4-audit/aggregate/length-held-q4-support.aggregate.csv": "80028662ee2fa204a3b661c8fa07da55beb6e2b4d30e85c133a89214f637030d",
+        "experiments/i3d/q4-audit/aggregate/report.aggregate.json": "eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c",
+        "experiments/i3d/q4-audit/aggregate/test_all.directions.aggregate.csv": "d1618f7069df28ec733202580cc2c4ca26effa080a332d7f168b36a37dfa0354",
+        "experiments/i3d/q4-audit/aggregate/test_all.effects.aggregate.csv": "0039813e772438ebc6d6f82964929a38fee204f0fcdfe38b88c2ed53688474f3",
+        "experiments/i3d/q4-audit/aggregate/test_all.interaction.aggregate.csv": "0d332c9fed2835336552ee850fd2b3a319923c1e2838692fdb7f707e330d7519",
+        "experiments/i3d/q4-audit/aggregate/test_eligible.directions.aggregate.csv": "3e64c83cd3cfc61a3643ef8ac1f3a7ec04da2955725049e718bd6bad63ca0dc3",
+        "experiments/i3d/q4-audit/aggregate/test_eligible.effects.aggregate.csv": "45aff81ab8f4acf789f7ae5ffb4b3d4db9e3e7711b1d668481ba4823c33a7383",
+        "experiments/i3d/q4-audit/aggregate/test_eligible.interaction.aggregate.csv": "4b50f883dc3739b5a53a0121e9d7ee869227ece675b9725f10f922dee4a23dd5",
+        "experiments/i3d/q4-audit/analysis.py": "57cd8b38932378075c92ce3b8c769e8f7a867ef25d297810251e4e519faac374",
+        "experiments/i3d/q4-audit/protocol.json": "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8",
+        "tests/test_i3d_q4_audit.py": "180a74b129650d26a3b1fd09414e92c58fd03a4e7bcfe660c2bbeb735f4808b1"
+      }
+    },
+    "within_question_exploratory": {
+      "base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
+      "canonical_aggregate_report_sha256": "546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc",
+      "draft_pr": 71,
+      "draft_unmerged_at_checkpoint": true,
+      "git_tree": "9eb04fdefa3594ee0d7a677a57979ab9bd43fbb1",
+      "head_commit": "3cb55efce9af9513aff6830a3771e6a0028dd8c5",
+      "issue": 70,
+      "pr_ci_conclusion": "success",
+      "pr_ci_run": 51644331406,
+      "public_artifact_sha256": {
+        "experiments/i3d/within-question/README.md": "3d7d9ca74168472533c547cbd02aeaf0cdecb78f0cf82695c82c6e422beeb512",
+        "experiments/i3d/within-question/project.py": "55041fad6d31fc350c637141f5ba39e5b7ac27a125ed0c1a34109bd7767f21bf",
+        "experiments/i3d/within-question/protocol.json": "41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7",
+        "experiments/i3d/within-question/report.metadata.json": "9bb4663591dcb5ea0680812ab124eb45f3781fe568d6bda2609c019f42f89ec6",
+        "experiments/i3d/within-question/report.pair.aggregate.json": "40e1dcd49855c010680fc114c470cebb4aededff3ed7698551bc4bbca19239ef",
+        "experiments/i3d/within-question/report.single.aggregate.json": "87a66411a66097471c2884c8dd06583aba541d2d3f4271b66f6243cbe743e240",
+        "experiments/i3d/within-question/run.py": "97d575cda6ac004d8589f41b1b350cb70aa4cfd21706aa15bd022300cdddb0c1",
+        "tests/test_i3d_within_question.py": "cbdbed56da5791c0a92540a075f7a6ab819ca0a49ab56b9bd826b19183ad6fd4"
+      }
+    }
+  },
+  "public_hash_inventory": "RESEARCH_CHECKPOINT.sha256",
+  "python_profiles": {
+    "default": "Python >=3.11, no external project Python dependencies; ffmpeg needed by decoder smoke test.",
+    "i3d_pilot_pair_and_common_extra": {
+      "catboost": "1.2.8",
+      "lock": "uv.lock",
+      "note": "Common optional profile; CatBoost is needed by the question-shift family, not the original pilot or pair model.",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "python": "3.12.16",
+      "scikit-learn": "1.8.0",
+      "scipy": "1.17.0"
+    },
+    "i3d_question_shift_historical": {
+      "catboost": "1.2.8",
+      "direct_pins": "experiments/i3d/question-shift/requirements.txt",
+      "note": "Separate environment, direct historical numerical pins only.",
+      "numpy": "2.5.5",
+      "pandas": "2.2.3",
+      "python": "3.12.16",
+      "scikit-learn": "1.8.0",
+      "scipy": "1.17.0"
+    }
+  },
+  "schema_version": 1,
+  "scope": "Historical exploratory diagnostics and acquisition readiness, not a validated person or claim detector.",
+  "verification": {
+    "combined_drafts_local_tests": 310,
+    "combined_drafts_local_tests_passed": true,
+    "combined_snapshot": "Exact base plus disjoint add-only #71/#72 files; both remain draft and unmerged.",
+    "owner_local_panel_replay_matches_public": true,
+    "owner_local_panel_replay_sha256": "3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0",
+    "public_receipts": "Base artifact inventory, four original baseline byte comparisons, original archive inventories, v3.1/context validators, public pair and EVAL-05 replay all passed."
+  }
+}

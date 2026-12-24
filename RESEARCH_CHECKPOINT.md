@@ -1,0 +1,224 @@
+# Reproducibility checkpoint — VeritasLab final sprint
+
+This checkpoint binds a reviewed research snapshot and aggregate results, not
+an operational model or an independent raw-media benchmark. Use
+[RESEARCH_FINDINGS.md](RESEARCH_FINDINGS.md) for interpretation and
+[NEXT_STEPS.md](NEXT_STEPS.md) for the future acceptance criteria.
+
+## What is actually reproducible
+
+`RESEARCH_CHECKPOINT.json` records the producing revisions, exact evaluated
+numerical profiles and the public evidence pointers. `RESEARCH_CHECKPOINT.sha256`
+binds the selected public code, protocols, aggregate results, reports and
+documentation to the bytes at this checkpoint, including the JSON receipt
+itself. The Git commit containing this checkpoint identifies the complete
+repository tree; it cannot encode its own commit hash inside itself. The
+metadata's integration/evidence-base revision is the preceding exact
+develop commit, and original producing commits remain historical pins.
+The base is develop commit `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`.
+Two final study artifacts are still **draft PRs, unmerged**; only the
+documentation checkpoint is presented here. The JSON separately pins all
+28 additive public files of exact draft heads #71/#72; these paths are not
+included in the base-only hash inventory until actually integrated.
+Hash verification does not itself rerun a model, prove the accuracy of human
+review, or authenticate unavailable source material.
+
+Publicly committed protocols and aggregate results can be checked without
+any authorized private dataset access. Exact original numerical replay of
+I3D predictions, the full fresh Holmes comparison, or the private panel
+manifest requires the separately saved owner-authorized inputs; no original
+media, private rows, masks, identifiers, per-case keys or private predictions
+are added by this checkpoint. The report digests for a private object are
+receipts, not download links or claims that the public test suite has access.
+Public reconstructed claim/fixture archives from earlier PRs remain as
+historical artifacts; they are not private I3D/panel inputs.
+
+## Public offline verification
+
+Run below from the checkpoint checkout with an existing Python 3.11+ and
+FFmpeg for the decoder smoke test; all new dependency installations and
+source retrieval are separate actions. No model server, trained numerical
+model rerun, paid API, provider account or new media is needed to verify
+public receipts/baselines and run existing fixtures.
+
+```bash
+set -eu
+export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+D="$(mktemp -d)"
+trap 'rm -rf -- "$D"' EXIT
+sha256sum -c RESEARCH_CHECKPOINT.sha256
+python -m unittest discover -s tests -q
+for mode in constant negation; do
+    python -m veritaslab "$mode" > "$D/$mode.jsonl"
+    cmp "reports/$mode.jsonl" "$D/$mode.jsonl"
+    python -m veritaslab score "$D/$mode.jsonl" > "$D/$mode.json"
+    cmp "reports/$mode.json" "$D/$mode.json"
+done
+python -m veritaslab.dataset_v3 validate-revision
+python -m veritaslab.context_v1 validate
+python experiments/i3d/pair-01/audit.py
+python -m veritaslab.eval05 > "$D/eval05.json"
+cmp experiments/eval05/v1/report.aggregate.json "$D/eval05.json"
+
+# Original public archive-specific checks (paths differ by archive).
+sha256sum -c datasets/behavior-v1/SHA256SUMS
+sha256sum -c experiments/llm/20261224-behavior-qwen3-local/SHA256SUMS
+sha256sum -c experiments/i3d/face-03/SHA256SUMS
+for p in experiments/llm/20261224-local-pilot \
+         experiments/llm/20261224-guest-web-pilot \
+         experiments/llm/20261224-v3-recognition-local \
+         experiments/llm/20261224-v3-stronger-local \
+         experiments/modalities/synthetic-v1; do
+    (cd "$p" && sha256sum -c SHA256SUMS)
+done
+```
+
+The lean default project has zero third-party packages. Hosted 3.11/3.13 tests
+skip optional numerical fixtures where the modules are unavailable; to run
+the full fixture suite use the common frozen extra with Python 3.12.16.
+First resolve/install dependencies from the official package index if not
+already present:
+
+```bash
+uv lock --check
+uv sync --locked --extra experiments --python 3.12.16
+```
+
+Then run the same offline verification with the selected environment's
+Python (or activate `.venv/bin/activate`). The question-shift historical
+run used NumPy 2.5.5, not the common 2.3.5 package: see its separate
+[requirements](experiments/i3d/question-shift/requirements.txt) and isolated
+environment command in [the original README](experiments/i3d/question-shift/README.md).
+The lock and exact direct dependency pins do not promise bit-identical
+floating-point output on a different native platform/BLAS/runtime build.
+
+## Public archival replay (no new model calls)
+
+Original artifact README commands document how to check already-captured
+response journals and restore exact runner source bytes:
+
+- [v2 local score/reparse](experiments/llm/20261224-local-pilot/README.md)
+  and [signed-out web captures](experiments/llm/20261224-guest-web-pilot/README.md).
+  The parser compares existing public outputs; don't call guest models to
+  reconstruct missing UI data.
+- [v3 recognition](experiments/llm/20261224-v3-recognition-local/README.md)
+  and [results](experiments/llm/20261224-v3-recognition-local/RESULTS.md);
+  archive separate truth/recognition endpoints, no masked truth scores.
+- [4B local](experiments/llm/20261224-v3-stronger-local/RESULTS.md) and
+  [behavior prompts](experiments/llm/20261224-behavior-qwen3-local/RESULTS.md).
+  The behavior score replay requires the exact historical Git object
+  `c2783932bfb41074f6828d9a6652039829f2ad72` locally; that object is not in a
+  shallow clone. It uses no model inference, but do not replace the pinned
+  historical code with changing runner versions.
+- Synthetic [face](experiments/modalities/face-events-v1/README.md),
+  [cross-alignment](experiments/cross/synthetic-v1/RESULTS.md),
+  [EVAL-03](experiments/eval03/v1/README.md), and
+  [EVAL-04](datasets/transfer-v1/README.md) commands only regenerate invented
+  fixtures. They are not new empirical results. Do not mix synthetic
+  forecasts with independent factual evidence.
+- The [EVAL-05 compatibility inventory](experiments/eval05/v1/README.md)
+  checks its five pinned historical evidence files. If later documentation
+  changes, use the exact original evidence commit and the documented
+  `--evidence-root` option, not an edited digest. No external scoring.
+
+## Owner-local evidence verification
+
+Only with previously authorized private archives, unpack into separate private
+directories, verify their SHA-256 receipts and membership, and keep evidence
+keys separate from inference. Re-score existing predictions or reconstruct
+aggregate checks using the [pilot](experiments/i3d/pilot-v1/README.md),
+[question-shift](experiments/i3d/question-shift/README.md) and
+[paired](experiments/i3d/pair-01/README.md) documented entry points.
+The paired audit has a public serialization mode above and separately checks
+private row joins, 92 fold/arm metrics and intervals and 23 macro intervals.
+The public committed pair report is minified and its private score replay
+uses indent=2; separate digests identify the same parsed values.
+Do not start a new `infer` run on an exposed test simply because a historical
+README preserves its original reproduction commands.
+
+For panel eligibility, verify the existing private manifest's exact digest
+against its public aggregate receipt, then run
+`python -m veritaslab.question_panel /private/manifest.json` and compare
+its aggregate output to `experiments/question-panel-v1/aggregate.json`.
+This evaluates admission gates, not a model score. A successful replay
+does not increase the strict speaker count.
+
+For final studies, the [Q4 audit](https://github.com/ILayZ/VeritasLab/blob/537c74eb55f15dca012041c22554ee9f37fd3b49/experiments/i3d/q4-audit/README.md)
+uses only the existing private source/features/pair receipts and predictions;
+it does not fit a model. Its exact owner-local replay reproduced all 15
+public aggregate files. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/3cb55efce9af9513aff6830a3771e6a0028dd8c5/experiments/i3d/within-question/README.md)
+uses the same original exposed partitions, exact matched held forecasts and
+original keys. For verification, use its `score` and `project` steps on
+existing saved within-question forecasts, not a new inference run. The two
+public shards reconstruct the exact canonical report; see the metadata and
+section below.
+
+Public media hash receipts and historic source links appear in the [Holmes
+archive](experiments/holmes/README.md); current rights-cleared/authorized
+copies stay private. A missing original recording is a blocker, not a
+license to fetch another edit or reconstruct omitted content. Do not
+silently replace an archived hash.
+
+## Integrated verification at checkpoint
+
+| Snapshot / evidence | Exact status |
+|---|---|
+| develop evidence base | `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`, historical baseline and archive checks passed |
+| #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `537c74eb55f15dca012041c22554ee9f37fd3b49`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51645066851) passed, aggregate digest `eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c` |
+| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `3cb55efce9af9513aff6830a3771e6a0028dd8c5`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51644331406) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
+| Local exact combined base + two draft additions | 310 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
+| Strict independent panel | Owner-local manifest validation replays exact public aggregate SHA `3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0`; 4 candidate speakers / 6 contexts / 8 groups / 0 eligible of 50 |
+
+Both study PRs individually have hosted Python 3.11 and 3.13 PR CI success.
+The exact two patches are add-only and disjoint (20 Q4 paths and eight
+within-question paths). No merge of either was part of this verification.
+To recreate the combined offline test snapshot using the already-present Git
+objects, from the root of a full checkout:
+
+```bash
+set -eu
+D="$(mktemp -d)"
+trap 'rm -rf -- "$D"' EXIT
+base=b46238218b9ad854f6c63ab1f16c6ce8b28a9896
+q4=537c74eb55f15dca012041c22554ee9f37fd3b49
+within=3cb55efce9af9513aff6830a3771e6a0028dd8c5
+git archive "$base" | tar -x -C "$D"
+git archive "$q4" experiments/i3d/q4-audit tests/test_i3d_q4_audit.py | tar -x -C "$D"
+git archive "$within" experiments/i3d/within-question tests/test_i3d_within_question.py | tar -x -C "$D"
+cp RESEARCH_CHECKPOINT.json "$D/"
+(
+  cd "$D"
+  export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+  python - <<'PY'
+import hashlib, importlib.util, json
+from pathlib import Path
+
+meta = json.loads(Path("RESEARCH_CHECKPOINT.json").read_text())
+for draft in meta["pending_draft_evidence"].values():
+    for path, digest in draft["public_artifact_sha256"].items():
+        if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
+            raise SystemExit("Draft evidence digest mismatch: " + path)
+folder = Path("experiments/i3d/within-question")
+spec = importlib.util.spec_from_file_location("checkpoint_project", folder / "project.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+full = module.reassemble(folder)
+expected = meta["pending_draft_evidence"]["within_question_exploratory"]["canonical_aggregate_report_sha256"]
+if hashlib.sha256(full).hexdigest() != expected:
+    raise SystemExit("Within-question canonical report digest mismatch")
+print("Draft receipts and canonical aggregate OK")
+PY
+  sha256sum -c experiments/i3d/q4-audit/SHA256SUMS
+  python -m unittest discover -s tests -q
+)
+```
+
+This procedure doesn't fetch objects; obtain the reviewed Git objects normally
+before attempting offline reproduction. After both study PRs are separately
+reviewed, approved and merged, run the same receipt-check Python snippet and
+Q4 checksum command on the integrated checkout (not an archive of the base),
+verify exact artifact hashes, rerun the full integrated suite and both original
+baselines, and record new exact-head integration CI. Any later review changes
+require reevaluating/reconciling the draft receipts, not silently replacing
+these archive digests. Until that separate integration, this documentation PR
+and the two study drafts remain pending. Blocked scientific issues remain open.
