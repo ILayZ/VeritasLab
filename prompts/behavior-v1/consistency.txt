@@ -1,0 +1,1 @@
+Strategy CONSISTENCY v1. First compare the answer with the supplied same-respondent prior statement, holding time, entity and proposition fixed. If no comparable prior statement is supplied, abstain on consistency. Then complete all three assessments with the shared rubric.
