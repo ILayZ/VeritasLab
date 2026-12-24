@@ -68,3 +68,15 @@ performance is currently **blocked** (zero independently reviewed real mismatch
 labels available). Do not combine scripted, game, controlled or interview
 metrics. Neither EVAL-03 nor EVAL-04 may treat this observable endpoint as
 claim truth.
+
+### DATA-06 contract regression
+
+The PR is stacked on the actual DATA-06 branch (PR #39). The optional paired
+`--scripted-scenes PATH --catalog PATH` arguments invoke its strict
+annotation validator and independently bind the cross case to scene ID,
+actor, recorded media hash, reviewed question and common-clock scene bounds.
+For authorized scripted metadata this registry is required; absent entries
+abstain. The regression uses the committed three-scene synthetic registry
+and confirms that replacing its narrative label with unknown has no effect
+on the output. The registry does not certify target head motion: separate
+reviewed speech/gesture inputs still supply that evidence.

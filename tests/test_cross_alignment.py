@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from veritaslab.cross_alignment import detect, evaluate, validate
+from veritaslab.cross_alignment import detect, evaluate, validate, predict_all
 
 
 def segment(native_start=3000, native_end=13000, common_start=0, common_end=10000, error=15):
@@ -117,6 +117,29 @@ class CrossAlignmentTests(unittest.TestCase):
         cases,keys=fixture()
         for name,rows in (("cases",cases),("key",keys)):
             self.assertEqual([json.loads(line) for line in (archive/(name+".jsonl")).read_text().splitlines()],rows)
+
+    def test_actual_scripted_registry_contract(self):
+        from veritaslab.scripted_scenes import load_catalog
+        root=Path(__file__).resolve().parents[1]
+        rows=[json.loads(line) for line in (root/"datasets/scripted-v1/annotations.synthetic.jsonl").read_text().splitlines()]
+        ids=load_catalog(root/"datasets/ekman/v1/catalog.json")
+        scene=rows[0]; c=example()
+        c.update(id=scene["id"],speaker_id=scene["actor_id"],media_sha256=scene["timebase"]["media_sha256"])
+        c["utterance"]["speaker_id"]=c["speaker_id"]
+        c["gesture"]["speaker_id"]=c["speaker_id"]
+        out=predict_all([c],rows,ids)[0]
+        self.assertEqual(out["status"],"valid")
+        # Narrative labels are never read by the classifier.
+        altered=copy.deepcopy(rows)
+        n=altered[0]["narrative"]
+        n.update(intended_veracity="unknown",review_status="unreviewed",reviewer_ids=[],votes=[],evidence_ref=None)
+        self.assertEqual(out,predict_all([c],altered,ids)[0])
+        c["media_sha256"]="0"*64
+        self.assertEqual(predict_all([c],rows,ids)[0]["reason"],"scripted_registry_identity_or_question_mismatch")
+        c["media_sha256"]=scene["timebase"]["media_sha256"]
+        c["utterance"].update(start_ms=5000,end_ms=5600)
+        c["gesture"].update(start_ms=2120,end_ms=2600,frame_pts_ms=list(range(2120,2601,40)))
+        self.assertEqual(predict_all([c],rows,ids)[0]["reason"],"scripted_span_outside_scene")
 
     def test_invalid_inputs(self):
         for f in (lambda c:c.update(mismatch=True),lambda c:c.update(source_kind="authorized_local"),

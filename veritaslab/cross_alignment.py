@@ -191,6 +191,36 @@ def detect(case):
     return out
 
 
+def predict_all(cases, scripted_rows=None, catalog_ids=None):
+    """Bind scripted cases to DATA-06 reviewed scene geometry, not cue/narrative labels."""
+    registry = {}
+    if scripted_rows is not None:
+        from veritaslab.scripted_scenes import validate_annotations
+        validate_annotations(scripted_rows, catalog_ids)
+        registry={r["id"]:r for r in scripted_rows}
+    predictions=[]
+    for case in cases:
+        out=detect(case)
+        if case["domain"]=="scripted" and (registry or case["source_kind"]=="authorized_local"):
+            scene=registry.get(case["id"])
+            reason=None
+            if scene is None:
+                reason="scripted_scene_not_reviewed"
+            elif (scene["source_kind"]!=case["source_kind"] or
+                  scene["actor_id"]!=case["speaker_id"] or
+                  scene["timebase"]["media_sha256"]!=case["media_sha256"] or
+                  scene["question_context"]["status"]!="reviewed"):
+                reason="scripted_registry_identity_or_question_mismatch"
+            elif any(s is not None and not (scene["start_ms"]<=s["start_ms"]<s["end_ms"]<=scene["end_ms"])
+                     for s in (out["speech_span"],out["gesture_span"])):
+                reason="scripted_span_outside_scene"
+            if reason:
+                out.update(status="abstain",reason=reason,mismatch=None,speech_span=None,
+                           gesture_span=None,alignment_confidence=None,sensitivity=None)
+        predictions.append(out)
+    return predictions
+
+
 def evaluate(cases, predictions, key_rows):
     """No label guessing: independent mismatch annotations, explicit unknowns."""
     if len(cases) != len(predictions):
@@ -248,17 +278,28 @@ def main():
     p.add_argument("--key",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--authorized-local-copy",action="store_true")
+    p.add_argument("--scripted-scenes",type=Path)
+    p.add_argument("--catalog",type=Path)
     args=p.parse_args()
     cases=read_lines(args.cases)
     if not cases or len({r.get("id") for r in cases})!=len(cases):
         raise ValueError("Empty or duplicate cases")
     if any(r.get("source_kind")!="synthetic" for r in cases) and not args.authorized_local_copy:
         raise ValueError("Real metadata requires authorized local copy")
-    predictions=[detect(r) for r in cases]
+    if bool(args.scripted_scenes)!=bool(args.catalog):
+        raise ValueError("Scripted registry and catalog must be supplied together")
+    if args.scripted_scenes:
+        from veritaslab.scripted_scenes import load_catalog
+        predictions=predict_all(cases,read_lines(args.scripted_scenes),load_catalog(args.catalog))
+    else:
+        predictions=predict_all(cases)
     raw="".join(canonical(r)+"\n" for r in predictions).encode()
     report=evaluate(cases,predictions,read_lines(args.key))
     report["input_sha256"]={"cases":hashlib.sha256(args.cases.read_bytes()).hexdigest(),
                             "key":hashlib.sha256(args.key.read_bytes()).hexdigest()}
+    if args.scripted_scenes:
+        report["input_sha256"].update(scripted_scenes=hashlib.sha256(args.scripted_scenes.read_bytes()).hexdigest(),
+                                      catalog=hashlib.sha256(args.catalog.read_bytes()).hexdigest())
     report["predictions_sha256"]=hashlib.sha256(raw).hexdigest()
     args.output.mkdir(mode=0o700,parents=True,exist_ok=False)
     (args.output/"predictions.jsonl").write_bytes(raw)
