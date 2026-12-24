@@ -1,11 +1,14 @@
 import copy
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from veritaslab.face_features import CHANNELS, aggregate, feature_names, summarize
+from veritaslab.face_features import (
+    CHANNELS, MAX_WINDOW_MS, aggregate, digest, feature_names, summarize,
+)
 from veritaslab.modality_fusion import ARMS, evaluate
 from veritaslab.synthetic_modalities import generate
 
@@ -55,6 +58,19 @@ class FaceFusionTests(unittest.TestCase):
         changed=copy.deepcopy(rows);changed[0]["media_sha256"]="0"*64
         with self.assertRaisesRegex(ValueError,"digest mismatch"):
             aggregate(w,changed)
+
+    def test_window_duration_gates_are_row_local(self):
+        for duration, reason in ((999, "window_too_short"),
+                                 (MAX_WINDOW_MS + 1, "window_too_long"),
+                                 (10**400, "window_too_long")):
+            windows = copy.deepcopy(self.windows)
+            windows[0]["end_ms"] = windows[0]["start_ms"] + duration
+            outcome = summarize(windows, self.frames)
+            self.assertEqual(len(outcome), len(windows))
+            self.assertEqual(outcome[0]["status"], "blocked")
+            self.assertIn(reason, outcome[0]["quality"]["reasons"])
+            self.assertIsNone(outcome[0]["features"])
+            self.assertEqual(outcome[1:], self.face[1:])
 
     def test_known_signal_and_openface_schema(self):
         w=dict(self.windows[0],schema="openface_au_v1")
@@ -141,6 +157,23 @@ class FaceFusionTests(unittest.TestCase):
             run(*cmd,"--output",result)
             path=result/"report.json"
             original=path.read_bytes()
+            # Pin the deterministic input generator to the committed archive.
+            # Derived floating-point bytes may vary across interpreter versions.
+            archive = Path(__file__).resolve().parents[1] / "experiments/modalities/synthetic-v1"
+            archived_report = json.loads((archive / "report.json").read_text())
+            archived_face = json.loads((archive / "face-manifest.json").read_text())
+            for name in ("cases", "text", "voice"):
+                self.assertEqual(digest(fixture / f"{name}.jsonl"),
+                                 archived_report["input_sha256"][name])
+            for name in ("windows", "frames"):
+                self.assertEqual(digest(fixture / f"{name}.jsonl"),
+                                 archived_face[f"{name}_sha256"])
+            self.assertEqual(archived_face["face_sha256"],
+                             archived_report["input_sha256"]["face"])
+            for line in (archive / "SHA256SUMS").read_text().splitlines():
+                expected, name = line.split("  ", 1)
+                self.assertEqual(digest(archive / name), expected)
+
             r=run(*cmd,"--output",result,check=False)
             self.assertNotEqual(r.returncode,0)
             self.assertEqual(path.read_bytes(),original)

@@ -98,8 +98,7 @@ def validate_window(row: dict) -> None:
             or not isinstance(row["schema"], str) or row["schema"] not in CHANNELS
             or not sha(row["tracking_run_sha256"])
             or type(row["alignment_reviewed"]) is not bool
-            or type(row["shot_inventory_reviewed"]) is not bool
-            or row["end_ms"] - row["start_ms"] > MAX_WINDOW_MS):
+            or type(row["shot_inventory_reviewed"]) is not bool):
         raise ValueError("Malformed reviewed window")
 
 
@@ -137,6 +136,8 @@ def aggregate(window: dict, frames: list[dict]) -> dict:
         reasons.append("shot_inventory_unreviewed")
     if duration < MIN_WINDOW_MS:
         reasons.append("window_too_short")
+    elif duration > MAX_WINDOW_MS:
+        reasons.append("window_too_long")
     if not frames:
         reasons.append("no_frames")
     if any(not t0 <= stamp < t1 for stamp in stamps):
@@ -147,7 +148,7 @@ def aggregate(window: dict, frames: list[dict]) -> dict:
     if frames and (stamps[0] - t0 > EDGE_TOLERANCE_MS
                    or t1 - stamps[-1] > EDGE_TOLERANCE_MS
                    or any(gap > MAX_GAP_MS for gap in gaps)
-                   or len(frames) < math.ceil(duration * MIN_FRAMES_PER_SEC / 1000)):
+                   or len(frames) * 1000 < duration * MIN_FRAMES_PER_SEC):
         reasons.append("insufficient_temporal_coverage")
     if any(r["cut"] for r in frames):
         reasons.append("cut_in_window")
