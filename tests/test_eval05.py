@@ -111,6 +111,27 @@ class Eval05InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "evidence set"):
             eval05.validate_matrix(bad)
 
+    def test_archived_evidence_root_replay_and_drift_rejection(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel in eval05.LOCAL_FILES:
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((eval05.ROOT / rel).read_bytes())
+            cmd = [sys.executable, "-m", "veritaslab.eval05", "--evidence-root", str(root)]
+            result = subprocess.run(cmd, cwd=eval05.ROOT, check=True, capture_output=True)
+            self.assertEqual(result.stdout, eval05.DEFAULT.with_name("report.aggregate.json").read_bytes())
+            first = root / eval05.LOCAL_FILES[0]
+            first.write_bytes(first.read_bytes() + b"\nsource changed\n")
+            rejected = subprocess.run(cmd, cwd=eval05.ROOT, capture_output=True)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertFalse(rejected.stdout)
+            self.assertIn(b"pinned aggregate evidence changed", rejected.stderr)
+            first.unlink()
+            missing = subprocess.run(cmd, cwd=eval05.ROOT, capture_output=True)
+            self.assertEqual(missing.returncode, 2)
+            self.assertFalse(missing.stdout)
+
     def test_cli_no_inference_and_reject_duplicate_nonfinite(self):
         run = subprocess.run([sys.executable, "-m", "veritaslab.eval05"], cwd=eval05.ROOT, check=True,
                              text=True, capture_output=True)

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "experiments/eval05/v1/compatibility.json"
 # Version-specific snapshot lock; later dates need their own reviewed protocol.
 SNAPSHOT_V1 = "2026-12-24"
+EVIDENCE_SOURCE_COMMIT_V1 = "d05e8536efe81ccef972afdc891b2a1d183a3ae1"
 CORPORA = (
     "i3d_v2", "mu3d", "polly", "decepticon", "box_of_lies",
     "real_life_trial", "independent_panel",
@@ -262,11 +263,13 @@ def summarize(obj, matrix_sha256):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", type=Path, default=DEFAULT)
+    parser.add_argument("--evidence-root", type=Path, default=ROOT,
+                        help="Directory holding the five pinned v1 public evidence files; every digest still checked")
     args = parser.parse_args()
     try:
         matrix, sha = read_matrix(args.matrix)
         validate_matrix(matrix)
-        verify_local_evidence(matrix)
+        verify_local_evidence(matrix, root=args.evidence_root)
         result = summarize(matrix, sha)
     except (ValueError, OSError) as exc:
         parser.exit(2, f"inventory rejected: {exc}\n")

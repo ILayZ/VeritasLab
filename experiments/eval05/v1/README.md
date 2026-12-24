@@ -88,6 +88,21 @@ cmp experiments/eval05/v1/report.aggregate.json /tmp/veritas-eval05-report.json
 python -m unittest discover -s tests -p test_eval05.py -v
 ```
 
+The five local evidence files were verified byte-for-byte at the immutable original source commit `d05e8536efe81ccef972afdc891b2a1d183a3ae1` (`EVIDENCE_SOURCE_COMMIT_V1`). Normal checkout replay and CI intentionally fail closed on changed evidence bytes. If subsequent legitimate documentation changes make the current tree differ, reproduce v1 using the original commit's public files rather than editing receipt digests to match the new files. Archive only those existing Git objects into an isolated temporary directory and pass that directory as the evidence root:
+
+```sh
+EVIDENCE="$(mktemp -d)"
+git archive d05e8536efe81ccef972afdc891b2a1d183a3ae1 \
+  experiments/eval03/external-screen/polly-screen.json \
+  experiments/box-of-lies/official-v1-inventory.json \
+  datasets/mu3d-v1/README.md experiments/eval03/v1/README.md \
+  datasets/transfer-v1/README.md | tar -x -C "$EVIDENCE"
+python -m veritaslab.eval05 --evidence-root "$EVIDENCE" > /tmp/veritas-eval05-report.json
+cmp experiments/eval05/v1/report.aggregate.json /tmp/veritas-eval05-report.json
+```
+
+This optional path does not trust a different revision or bypass validation: every pinned SHA-256 must still match exactly, and missing or modified files are rejected. The command needs the historical Git object locally (e.g. a non-shallow clone); the validator itself never fetches it or accesses the network. A substantive new evidence inventory belongs in a separately reviewed version, not an edited v1 receipt. No copies of the five documents are added to the repository.
+
 The two original baseline reports mentioned in the PR verification are `reports/constant.json` and `reports/negation.json` (and their JSONL prediction streams), **not** the #62 paired or #63 panel aggregates. They are public, reproducible by the existing offline CI commands:
 
 ```sh
