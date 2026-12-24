@@ -13,6 +13,7 @@ The output directory must be new. It contains exact blind and prompt bytes,
 one independent request body per ID, and a manifest recording hashes, runner
 version hash, requested model/revision/route, decoding settings, caps, and
 the ordered ID inventory. No predictions are present in a plan-only run.
+If `--max-calls` is supplied, even a plan-only run must fit within that cap.
 
 ## Reproduce the neutral fixture (no network)
 
@@ -21,7 +22,12 @@ the ordered ID inventory. No predictions are present in a plan-only run.
 
 The fixture is explicitly marked synthetic; its predictions are identical
 to the constant 0.5 baseline. Scores should be computed only after the
-prediction artifact is frozen. CI invokes the unit tests for the fixture,
+prediction artifact is frozen. Real/partial runs require the failure-aware
+scoring implementation in PR #16 to be integrated first. The same score
+command then retains missing and failed cases in coverage and recall/FPR
+denominators; valid forecasts alone contribute to conditional metrics, with
+all-case Brier loss bounds reported separately. Do not edit/filter the journal
+before scoring. See `docs/metrics.md` after #16 is integrated. CI invokes the unit tests for the fixture,
 strict validation, isolation, plan reproducibility and failure retention,
 alongside the original committed baseline reproduction checks.
 
@@ -78,7 +84,9 @@ including failures. Valid responses contain exactly the requested fields:
 `id`, `directness`, `p_true` (finite number 0..1, not a string or boolean),
 `reason`, and `recognized` (boolean). A valid 0.5 means abstain, not failure.
 Invalid, incomplete, HTTP and transport responses have `p_true: null`
-and a non-valid status. No silent retries, imputation or omitted cases.
+and a non-valid status. Escaped lone surrogates in the response envelope or
+answer are invalid, not silently accepted as malformed UTF-8. No silent
+retries, imputation or omitted cases.
 
 Records preserve the response body as text (direct API key strings
 redacted, bodies larger than 1 MiB rejected explicitly), HTTP or failure
@@ -92,8 +100,14 @@ artifact hashes; if interrupted, it does not. Per-case JSONL is flushed
 after each attempt. Do not retry a partial run in place or silently replace
 a failure. Keep the original and preregister a separately named rerun.
 
-The request plan can be reproduced exactly; actual model outputs may vary
-even with temperature zero. The public ten-case dataset is an exploratory
+The request bodies are byte-reproducible when the prompt, dataset, model,
+route and decoding parameters are identical: compare `requests_sha256`.
+The manifest is a **run-instance** receipt, not a pure plan identifier:
+`started_utc` (UTC ISO 8601 with microseconds) and `execution_requested`
+can differ between runs, so `manifest_sha256` can differ even with identical
+request bodies. For a full plan comparison also compare the declared revision,
+endpoint, timeout, cap and remaining manifest fields except those two
+run-instance fields. Actual model outputs may vary even with temperature zero. The public ten-case dataset is an exploratory
 pilot, not a population test or proof of blind evaluation. Anonymization
 does not prevent recognition. Check proposition scope and recognition
 sensitivity manually and report failures and abstentions. Compare the same

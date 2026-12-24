@@ -1,8 +1,10 @@
+import builtins
 import io
+import os
 import json
 import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch, Mock
 
@@ -37,6 +39,56 @@ class RunnerTests(unittest.TestCase):
             for lang in ("en", "ru"):
                 rows, _, _ = runner.freeze_inputs(lang)
                 self.assertEqual(rows, list(lab.generate("prepare", lang)))
+
+    def test_runner_does_not_open_evidence(self):
+        # Exercise the actual file access paths, not just lab.evidence().
+        # Also validate the guard itself with an attempted evidence read.
+        key_dir = (runner.DATA / "key").resolve()
+        original_path_open, original_io_open = Path.open, io.open
+        original_builtin_open, original_os_open = builtins.open, os.open
+
+        def guarded(delegate):
+            def check(path, *args, **kwargs):
+                if not isinstance(path, int):
+                    candidate = Path(os.fsdecode(path)).resolve()
+                    if candidate.is_relative_to(key_dir):
+                        raise AssertionError("Evidence key accessed by runner")
+                return delegate(path, *args, **kwargs)
+            return check
+
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(Path, "open", guarded(original_path_open)))
+            stack.enter_context(patch.object(io, "open", guarded(original_io_open)))
+            stack.enter_context(patch.object(builtins, "open", guarded(original_builtin_open)))
+            stack.enter_context(patch.object(os, "open", guarded(original_os_open)))
+            with self.assertRaisesRegex(AssertionError, "Evidence key accessed"):
+                (key_dir / "evidence.csv").read_bytes()
+            with patch.object(runner, "HttpTransport", side_effect=AssertionError):
+                plan = runner.run(self.cli("no-key-plan", "--provider", "fixture"))
+                summary = runner.run(self.cli("no-key-fixture", "--provider", "fixture",
+                                              "--execute", "--max-calls", "10"))
+            self.assertEqual(plan["planned_cases"], 10)
+            self.assertEqual(summary["statuses"], {"valid": 10})
+
+    def test_utc_timestamp_independent_of_host_formatting(self):
+        with patch.object(runner.time, "time_ns", return_value=1_234_567_890):
+            self.assertEqual(runner.utc_now(), "1970-01-01T00:00:01.234567+00:00")
+
+    def test_plan_identity_is_request_hash_not_manifest_hash(self):
+        # Both plans freeze identical request bytes despite different clocks.
+        with patch.object(runner, "utc_now", side_effect=["2026-01-01T00:00:00.000000+00:00",
+                                                          "2026-01-01T00:00:01.000000+00:00"]):
+            first = self.cli("identical1", "--provider", "fixture", "--max-calls", "10")
+            second = self.cli("identical2", "--provider", "fixture", "--max-calls", "10")
+            a, b = runner.run(first), runner.run(second)
+        self.assertEqual(a["requests_sha256"], b["requests_sha256"])
+        self.assertEqual((first.output / "requests.jsonl").read_bytes(),
+                         (second.output / "requests.jsonl").read_bytes())
+        self.assertNotEqual((first.output / "manifest.json").read_bytes(),
+                            (second.output / "manifest.json").read_bytes())
+        a.pop("started_utc")
+        b.pop("started_utc")
+        self.assertEqual(a, b)
 
     def test_plan_never_opens_transport(self):
         args = self.cli("plan", "--provider", "openrouter",
@@ -89,6 +141,7 @@ class RunnerTests(unittest.TestCase):
             {**valid(), "directness": ["DIRECT"]},
             {**valid(), "directness": "MAYBE"},
             {**valid(), "reason": ""},
+            {**valid(), "reason": "bad \ud800"},
             {**valid(), "recognized": 0},
             {**valid(), "extra": 1},
         ]
@@ -128,17 +181,58 @@ class RunnerTests(unittest.TestCase):
             self.assertIsNone(rows[id_]["p_true"])
         self.assertEqual(rows[calls[-1]]["response_model"], "server-alias")
 
+    def test_surrogate_responses_persist_and_run_continues(self):
+        args = self.cli("surrogates", "--provider", "local", "--port", "9876",
+                        "--model", "server-alias", "--revision", "sha256:" + "a"*64,
+                        "--execute", "--max-calls", "10")
+        replies = []
+
+        def transport(req):
+            id_ = json.loads(req["messages"][0]["content"].rsplit("\n", 1)[1])["id"]
+            index = len(replies)
+            if index == 1:
+                reply = wrap({**valid(id_), "reason": "bad \ud800"})
+            elif index in (2, 3):
+                envelope = json.loads(wrap(valid(id_)).raw_body)
+                envelope["model" if index == 2 else "provider"] = "bad \udc00"
+                reply = runner.Reply("http_ok", json.dumps(envelope), 200)
+            else:
+                reply = wrap(valid(id_))
+            replies.append((id_, reply.raw_body))
+            return reply
+
+        summary = runner.run(args, transport=transport)
+        rows = lab.read_rows(args.output / "predictions.jsonl")
+        self.assertEqual(len(replies), 10)
+        self.assertEqual(summary["statuses"], {"valid": 7, "invalid_response": 3})
+        self.assertEqual(list(rows), [id_ for id_, _ in replies])
+        for id_, body in replies[1:4]:
+            self.assertEqual(rows[id_]["status"], "invalid_response")
+            self.assertIsNone(rows[id_]["p_true"])
+            self.assertEqual(rows[id_]["raw_response"], body)
+
+    def test_provider_error_preserves_attribution(self):
+        data = {"error": "Provider overloaded", "model": "server-alias",
+                "provider": "vendor", "id": "request-123", "system_fingerprint": "revision"}
+        body = json.dumps(data)
+        row = runner.response_record(runner.Reply("http_ok", body, 200), "X", "server-alias")
+        self.assertEqual(row["status"], "provider_error")
+        self.assertIsNone(row["p_true"])
+        self.assertEqual(row["raw_response"], body)
+        for key in ("model", "provider", "id", "system_fingerprint"):
+            self.assertEqual(row["response_" + key], data[key])
+
     def test_checked_endpoints_and_call_cap(self):
         self.assertEqual(runner.endpoint("local", 1234),
                          "http://127.0.0.1:1234/v1/chat/completions")
         self.assertEqual(runner.endpoint("openrouter", None), runner.OPENROUTER_URL)
         with self.assertRaises(ValueError):
             runner.endpoint("local", 0)
-        args = self.cli("limited", "--provider", "fixture", "--execute",
-                        "--max-calls", "9")
-        with self.assertRaises(ValueError):
-            runner.run(args, transport=Mock(side_effect=AssertionError))
-        self.assertFalse(args.output.exists())
+        for action in ([], ["--execute"]):
+            args = self.cli("limited", "--provider", "fixture", "--max-calls", "9", *action)
+            with self.assertRaises(ValueError):
+                runner.run(args, transport=Mock(side_effect=AssertionError))
+            self.assertFalse(args.output.exists())
 
     def test_http_redacts_secrets_and_blocks_redirects(self):
         secret = "sample-secret-test"

@@ -14,7 +14,6 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +55,10 @@ def sha256(data):
 
 
 def utc_now():
-    return datetime.now(timezone.utc).isoformat()
+    # Build UTC from the system epoch rather than relying on a host's
+    # datetime formatting (some environments localize isoformat()).
+    seconds, nanoseconds = divmod(time.time_ns(), 1_000_000_000)
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(seconds)) + f".{nanoseconds // 1000:06d}+00:00"
 
 
 def freeze_inputs(lang):
@@ -104,6 +106,9 @@ def validate_prediction(text, expected_id):
         raise ValueError("Invalid reason")
     if type(result["recognized"]) is not bool:
         raise ValueError("Invalid recognition flag")
+    # JSON permits escaped surrogate code points, but the result artifact is
+    # strict UTF-8. Reject them before a malformed answer can reach the journal.
+    canonical(result)
     return result
 
 
@@ -216,14 +221,17 @@ def response_record(reply, expected_id, expected_model):
         body = strict_json(reply.raw_body)
         if type(body) is not dict:
             raise ValueError("Invalid response envelope")
-        if "error" in body:
-            row["status"] = "provider_error"
-            return row
+        # Check UTF-8 serializability before copying any untrusted values.
+        # The original escaped response remains in raw_response on failure.
+        canonical(body)
         # These fields are claims by the server, not independent revision checks.
         for key in ("model", "provider", "id", "system_fingerprint"):
             value = body.get(key)
             if type(value) is str:
                 row["response_" + key] = value
+        if "error" in body:
+            row["status"] = "provider_error"
+            return row
         if row.get("response_model") != expected_model:
             row["status"] = "model_mismatch"
             return row
@@ -286,7 +294,7 @@ def run(args, transport=None):
     """Freeze exact inputs/payloads, then optionally execute. No key access."""
     validate_args(args)
     requests, prompt_bytes, blind_bytes = freeze_inputs(args.lang)
-    if args.execute and len(requests) > args.max_calls:
+    if args.max_calls is not None and len(requests) > args.max_calls:
         raise ValueError("The frozen run exceeds the explicit call limit")
     secret = None
     if args.execute and transport is None:
