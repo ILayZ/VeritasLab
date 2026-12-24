@@ -27,6 +27,6 @@ Use --lang ru for a separate translation run. Send only the prompt value from on
 
 A tie at 0.5 is an abstention for accuracy. All predictions count for Brier. Confidence on three wrong answers makes the heuristic worse than the neutral forecast by this measure. These are diagnostic baselines. No new model results are included.
 
-## Expanded claim-only corpus (v3)
+## Expanded claim-only corpus (v3.1)
 
-[200 balanced, speaker/event-grouped public claims](datasets/v3/README.md), separate from the ten-exchange pilot. Reproduce the corpus and baselines without network calls; original media and independent factual adjudication remain pending. Do not treat the corpus as a lie-detection benchmark.
+[200 balanced, speaker/event-grouped public claims](datasets/v3.1/README.md) (corrected partition; [historical v3](datasets/v3/README.md) retained for archival replay), separate from the ten-exchange pilot. Reproduce the corpus and baselines without network calls; original media and independent factual adjudication remain pending. Do not treat the corpus as a lie-detection benchmark.

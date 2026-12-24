@@ -53,7 +53,12 @@ def clean_text(html):
 
 def normalized(text):
     # Compare quote formatting without altering the benchmark text itself.
-    return ' '.join(text.translate(str.maketrans({'“':'"','”':'"','’':"'",'‘':"'",'–':'-','—':'-','…':'...'})).split()).casefold()
+    text = text.translate(str.maketrans({'“':'"','”':'"','’':"'",'‘':"'",'–':'-','—':'-','…':'...'}))
+    # Older corpus pages use a spaced ASCII double-hyphen for typographic
+    # em/en dashes. Only fold that separator; don't delete or fold signs or
+    # hyphens embedded in words/numeric intervals.
+    text = re.sub(r'(?<=\s)--(?=\s)', '-', text)
+    return ' '.join(text.split()).casefold()
 
 
 def source_links(page):
