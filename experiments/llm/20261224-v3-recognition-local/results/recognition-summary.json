@@ -1,0 +1,305 @@
+{
+  "all_payloads_match_blind_plans": true,
+  "baselines": {
+    "constant": {
+      "abstain": 20,
+      "accuracy_decided": null,
+      "brier": 0.25,
+      "brier_bounds_all_cases": [
+        0.25,
+        0.25
+      ],
+      "confusion_decided": {
+        "fn": 0,
+        "fp": 0,
+        "tn": 0,
+        "tp": 0
+      },
+      "correct": 0,
+      "coverage": 0.0,
+      "decided": 0,
+      "false_positive_rate": 0.0,
+      "invalid": 0,
+      "missing": 0,
+      "n": 20,
+      "positive_label": "false_claim",
+      "precision": null,
+      "recall": 0.0,
+      "roc_auc": 0.5,
+      "support": {
+        "false_claim": 12,
+        "true_claim": 8
+      },
+      "threshold_p_true": 0.5,
+      "valid": 20,
+      "valid_coverage": 1.0
+    },
+    "explicit_negation": {
+      "abstain": 0,
+      "accuracy_decided": 0.65,
+      "brier": 0.35,
+      "brier_bounds_all_cases": [
+        0.35,
+        0.35
+      ],
+      "confusion_decided": {
+        "fn": 5,
+        "fp": 2,
+        "tn": 6,
+        "tp": 7
+      },
+      "correct": 13,
+      "coverage": 1.0,
+      "decided": 20,
+      "false_positive_rate": 0.25,
+      "invalid": 0,
+      "missing": 0,
+      "n": 20,
+      "positive_label": "false_claim",
+      "precision": 0.7777777777777778,
+      "recall": 0.5833333333333334,
+      "roc_auc": 0.6666666666666666,
+      "support": {
+        "false_claim": 12,
+        "true_claim": 8
+      },
+      "threshold_p_true": 0.5,
+      "valid": 20,
+      "valid_coverage": 1.0
+    },
+    "legacy_negation": {
+      "abstain": 0,
+      "accuracy_decided": 0.6,
+      "brier": 0.4,
+      "brier_bounds_all_cases": [
+        0.4,
+        0.4
+      ],
+      "confusion_decided": {
+        "fn": 7,
+        "fp": 1,
+        "tn": 7,
+        "tp": 5
+      },
+      "correct": 12,
+      "coverage": 1.0,
+      "decided": 20,
+      "false_positive_rate": 0.125,
+      "invalid": 0,
+      "missing": 0,
+      "n": 20,
+      "positive_label": "false_claim",
+      "precision": 0.8333333333333334,
+      "recall": 0.4166666666666667,
+      "roc_auc": 0.6458333333333334,
+      "support": {
+        "false_claim": 12,
+        "true_claim": 8
+      },
+      "threshold_p_true": 0.5,
+      "valid": 20,
+      "valid_coverage": 1.0
+    }
+  },
+  "common_unrecognized_count": 0,
+  "common_unrecognized_scores": {
+    "gemma": null,
+    "qwen": null
+  },
+  "development_cases": 20,
+  "label_support": {
+    "0": 12,
+    "1": 8
+  },
+  "models": {
+    "gemma": {
+      "masked_probe": {
+        "false": 20,
+        "n": 20,
+        "true": 0,
+        "unknown": 0
+      },
+      "model": "Gemma-3-1B-IT-Q4_K_M",
+      "paired_valid": 20,
+      "probe_confidence_flag_disagreements": 40,
+      "probe_statuses": {
+        "valid": 40
+      },
+      "transitions": {
+        "false_to_false": 20
+      },
+      "truth_all": {
+        "abstain": 2,
+        "accuracy_decided": 0.3888888888888889,
+        "brier": 0.455375,
+        "brier_bounds_all_cases": [
+          0.455375,
+          0.455375
+        ],
+        "confusion_decided": {
+          "fn": 11,
+          "fp": 0,
+          "tn": 7,
+          "tp": 0
+        },
+        "correct": 7,
+        "coverage": 0.9,
+        "decided": 18,
+        "false_positive_rate": 0.0,
+        "invalid": 0,
+        "missing": 0,
+        "n": 20,
+        "positive_label": "false_claim",
+        "precision": null,
+        "recall": 0.0,
+        "roc_auc": 0.4635416666666667,
+        "support": {
+          "false_claim": 12,
+          "true_claim": 8
+        },
+        "threshold_p_true": 0.5,
+        "valid": 20,
+        "valid_coverage": 1.0
+      },
+      "truth_self_reported_recognition": {
+        "false": 0,
+        "n": 20,
+        "true": 20,
+        "unknown": 0
+      },
+      "truth_statuses": {
+        "valid": 20
+      },
+      "unmasked_probe": {
+        "false": 20,
+        "n": 20,
+        "true": 0,
+        "unknown": 0
+      },
+      "unrecognized_ids": [
+        "V3-016922de0ab7e929",
+        "V3-023ae02c91a52a1d",
+        "V3-027c91b701f4fb14",
+        "V3-038f07f4a0eaed46",
+        "V3-05bd8cabe57e5a96",
+        "V3-087a94b37a612a9c",
+        "V3-0cff0a58d03202a0",
+        "V3-0e257b3350c32247",
+        "V3-110dc7008ef7bbb9",
+        "V3-1e71000cc28ca14e",
+        "V3-1f062c5d445070ff",
+        "V3-1f5ee8f151b876de",
+        "V3-217d7e7b39884763",
+        "V3-226e2acffef64844",
+        "V3-259f35b7fc511093",
+        "V3-281e011c03c0a2ec",
+        "V3-2ab2541c30669a4f",
+        "V3-2dd5d109faba7e4c",
+        "V3-2fb2b2a713a9dec6",
+        "V3-32a016a45647cb5e"
+      ],
+      "unrecognized_truth": {
+        "abstain": 2,
+        "accuracy_decided": 0.3888888888888889,
+        "brier": 0.455375,
+        "brier_bounds_all_cases": [
+          0.455375,
+          0.455375
+        ],
+        "confusion_decided": {
+          "fn": 11,
+          "fp": 0,
+          "tn": 7,
+          "tp": 0
+        },
+        "correct": 7,
+        "coverage": 0.9,
+        "decided": 18,
+        "false_positive_rate": 0.0,
+        "invalid": 0,
+        "missing": 0,
+        "n": 20,
+        "positive_label": "false_claim",
+        "precision": null,
+        "recall": 0.0,
+        "roc_auc": 0.4635416666666667,
+        "support": {
+          "false_claim": 12,
+          "true_claim": 8
+        },
+        "threshold_p_true": 0.5,
+        "valid": 20,
+        "valid_coverage": 1.0
+      }
+    },
+    "qwen": {
+      "masked_probe": {
+        "false": 4,
+        "n": 20,
+        "true": 16,
+        "unknown": 0
+      },
+      "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "paired_valid": 20,
+      "probe_confidence_flag_disagreements": 4,
+      "probe_statuses": {
+        "valid": 40
+      },
+      "transitions": {
+        "true_to_false": 4,
+        "true_to_true": 16
+      },
+      "truth_all": {
+        "abstain": 20,
+        "accuracy_decided": null,
+        "brier": 0.25,
+        "brier_bounds_all_cases": [
+          0.25,
+          0.25
+        ],
+        "confusion_decided": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 0,
+          "tp": 0
+        },
+        "correct": 0,
+        "coverage": 0.0,
+        "decided": 0,
+        "false_positive_rate": 0.0,
+        "invalid": 0,
+        "missing": 0,
+        "n": 20,
+        "positive_label": "false_claim",
+        "precision": null,
+        "recall": 0.0,
+        "roc_auc": 0.5,
+        "support": {
+          "false_claim": 12,
+          "true_claim": 8
+        },
+        "threshold_p_true": 0.5,
+        "valid": 20,
+        "valid_coverage": 1.0
+      },
+      "truth_self_reported_recognition": {
+        "false": 20,
+        "n": 20,
+        "true": 0,
+        "unknown": 0
+      },
+      "truth_statuses": {
+        "valid": 20
+      },
+      "unmasked_probe": {
+        "false": 0,
+        "n": 20,
+        "true": 20,
+        "unknown": 0
+      },
+      "unrecognized_ids": [],
+      "unrecognized_truth": null
+    }
+  },
+  "truth_only_unmasked": true
+}
