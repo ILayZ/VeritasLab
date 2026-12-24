@@ -18,7 +18,7 @@ develop commit, and original producing commits remain historical pins.
 The base is develop commit `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`.
 Two final study artifacts are still **draft PRs, unmerged**; only the
 documentation checkpoint is presented here. The JSON separately pins all
-15 additive public files of exact draft heads #71/#72; these paths are not
+16 additive public files of exact draft heads #71/#72; these paths are not
 included in the base-only hash inventory until actually integrated.
 Hash verification does not itself rerun a model, prove the accuracy of human
 review, or authenticate unavailable source material.
@@ -35,17 +35,46 @@ historical artifacts; they are not private I3D/panel inputs.
 
 ## Public offline verification
 
-Run below from the checkpoint checkout with an existing Python 3.11+ and
-FFmpeg for the decoder smoke test; all new dependency installations and
-source retrieval are separate actions. No model server, trained numerical
-model rerun, paid API, provider account or new media is needed to verify
-public receipts/baselines and run existing fixtures.
+**The inventory is a historical snapshot, not an assertion about a later
+`develop` tree.** A later README edit alone changes one inventory hash (for
+example, PR #74 adds its own E1 README section). This does not invalidate the
+archived research or imply a scientific regression. Never refresh a historical
+hash merely to match the current working tree. Verify the exact reviewed
+checkpoint commit in a separate archive. A new integrated-release inventory,
+if wanted, is a distinct, separately reviewed artifact.
+
+From the root of a full repository clone, set `CHECKPOINT_REV` to the **full
+40-character reviewed checkpoint commit SHA** recorded in the corresponding
+PR #73 verification comment (not a moving branch, `HEAD`, a tree SHA, or the
+earlier evidence-base commit). The revision identifies both the inventory and
+its target bytes; it cannot be self-pinned inside its own commit. For example,
+the prior follow-up checkpoint is
+`e2c5bed1bd30ebf20b651c62728d961579a8cec8`; select that revision to check that
+historical version, not the latest one. Obtain the exact reviewed object before
+attempting offline verification; no fetch takes place in these commands.
+If approved history remediation makes an old object unavailable, verify an
+already-authorized safe snapshot instead or report that historical check as
+blocked; do not restore superseded private or granular artifacts to GitHub.
+
+Run the following with an existing Python 3.11+ and FFmpeg for the decoder
+smoke test; all new dependency installations and source retrieval are separate
+actions. No model server, trained numerical model rerun, paid API, provider
+account or new media is needed to verify public receipts/baselines and run
+existing fixtures. If using the optional numerical profile, activate the
+existing pinned virtual environment before this block.
 
 ```bash
-set -eu
-export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+(
+set -euo pipefail
+: "${CHECKPOINT_REV:?Set the exact reviewed checkpoint SHA}"
+[[ "$CHECKPOINT_REV" =~ ^[0-9a-f]{40}$ ]]
+test "$(git rev-parse --verify "$CHECKPOINT_REV^{commit}")" = "$CHECKPOINT_REV"
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
+mkdir "$D/snapshot"
+git archive "$CHECKPOINT_REV" | tar -x -C "$D/snapshot"
+cd "$D/snapshot"
+export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 sha256sum -c RESEARCH_CHECKPOINT.sha256
 python -m unittest discover -s tests -q
 for mode in constant negation; do
@@ -71,6 +100,7 @@ for p in experiments/llm/20261224-local-pilot \
          experiments/modalities/synthetic-v1; do
     (cd "$p" && sha256sum -c SHA256SUMS)
 done
+)
 ```
 
 The lean default project has zero third-party packages. Hosted PR CI runs
@@ -79,7 +109,8 @@ on Python 3.12.16; scheduled/manual compatibility CI uses Python 3.11 and
 where the modules are unavailable; to run
 the full fixture suite use the common frozen extra with Python 3.12.16.
 First resolve/install dependencies from the official package index if not
-already present:
+already present, using a separate exact checkpoint checkout or archive with
+that revision's lockfile (not a later integrated checkout):
 
 ```bash
 uv lock --check
@@ -87,7 +118,8 @@ uv sync --locked --extra experiments --python 3.12.16
 ```
 
 Then run the same offline verification with the selected environment's
-Python (or activate `.venv/bin/activate`). The question-shift historical
+Python (for example activate `.venv/bin/activate` using its absolute checkout
+path before the archive block). The question-shift historical
 run used NumPy 2.5.5, not the common 2.3.5 package: see its separate
 [requirements](experiments/i3d/question-shift/requirements.txt) and isolated
 environment command in [the original README](experiments/i3d/question-shift/README.md).
@@ -203,7 +235,7 @@ Both #72 and #73 need an authorized clean replacement or squash, not a
 normal merge that preserves superseded histories in develop. Old GitHub PR
 refs may remain accessible even after that operation.
 The exact public projection may be verified separately; do not restore
-withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97/experiments/i3d/within-question/README.md)
+withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/2c90cf77f3a5eef1e81b73799c00525bb201f915/experiments/i3d/within-question/README.md)
 uses the same original exposed partitions, exact matched held forecasts and
 original keys. For verification, use its `score` and `project` steps on
 existing saved within-question forecasts, not a new inference run. The two
@@ -247,29 +279,41 @@ silently replace an archived hash.
 | Snapshot / evidence | Exact status |
 |---|---|
 | develop evidence base | `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`, historical baseline and archive checks passed |
-| #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `9f78ff70134e37721b287fd75fb20c4a8f467d97`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51663975522) passed, aggregate digest `7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4` |
-| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51667287962) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
-| Local exact combined base + two draft additions | 313 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
+| #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `396fa089f698ded74f02779e56bf03f451f2630c`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51672412960) passed, aggregate digest `7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4` |
+| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `2c90cf77f3a5eef1e81b73799c00525bb201f915`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51672426342) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
+| Local exact combined base + two draft additions | 322 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
 | Strict independent panel | Owner-local manifest validation replays exact public aggregate SHA `3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0`; 4 candidate speakers / 6 contexts / 8 groups / 0 eligible of 50 |
 
 Both cited study PRs have hosted PR CI success on Python 3.12.16 only.
 Python 3.11/3.13 compatibility was not run on these exact reviewed heads.
-The exact two patches are add-only and disjoint (7 Q4 paths and eight
+The output-safety review fixes do not alter the original scientific protocol,
+predictions or aggregate bytes. The exact original within-question executable
+is retained as `run_frozen.py`; use the reviewed safety wrapper for ordinary
+use. The corrected Q4 coarse projection remains byte-identical.
+The exact two patches are add-only and disjoint (7 Q4 paths and nine
 within-question paths). No merge of either was part of this verification.
 To recreate the combined offline test snapshot using the already-present Git
-objects, from the root of a full checkout:
+objects, from the root of a full checkout, use the same exact historical
+`CHECKPOINT_REV` chosen above. Extract its receipt from Git rather than copying
+a potentially edited working-tree receipt. The base and study SHAs in the
+block are for this version of the checkpoint; when verifying a different
+historical checkpoint, follow that version's archived instructions.
 
 ```bash
-set -eu
+(
+set -euo pipefail
+: "${CHECKPOINT_REV:?Set the exact reviewed checkpoint SHA}"
+[[ "$CHECKPOINT_REV" =~ ^[0-9a-f]{40}$ ]]
+test "$(git rev-parse --verify "$CHECKPOINT_REV^{commit}")" = "$CHECKPOINT_REV"
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 base=b46238218b9ad854f6c63ab1f16c6ce8b28a9896
-q4=9f78ff70134e37721b287fd75fb20c4a8f467d97
-within=dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97
+q4=396fa089f698ded74f02779e56bf03f451f2630c
+within=2c90cf77f3a5eef1e81b73799c00525bb201f915
 git archive "$base" | tar -x -C "$D"
 git archive "$q4" experiments/i3d/q4-audit tests/test_i3d_q4_audit.py | tar -x -C "$D"
 git archive "$within" experiments/i3d/within-question tests/test_i3d_within_question.py | tar -x -C "$D"
-cp RESEARCH_CHECKPOINT.json "$D/"
+git show "$CHECKPOINT_REV:RESEARCH_CHECKPOINT.json" > "$D/RESEARCH_CHECKPOINT.json"
 (
   cd "$D"
   export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -295,14 +339,19 @@ PY
   sha256sum -c experiments/i3d/q4-audit/SHA256SUMS
   python -m unittest discover -s tests -q
 )
+)
 ```
 
 This procedure doesn't fetch objects; obtain the reviewed Git objects normally
 before attempting offline reproduction. After both study PRs are separately
 reviewed, approved and merged, run the same receipt-check Python snippet and
 Q4 checksum command on the integrated checkout (not an archive of the base),
-verify exact artifact hashes, rerun the full integrated suite and both original
-baselines, and record new exact-head integration CI. Any later review changes
-require reevaluating/reconciling the draft receipts, not silently replacing
-these archive digests. Until that separate integration, this documentation PR
-and the two study drafts remain pending. Blocked scientific issues remain open.
+verify exact study artifact hashes, rerun the full integrated suite and both
+original baselines, and record new exact-head integration CI. Do not expect the
+historical base/checkpoint inventory to match a later integrated README or
+other changed files. Use the archived `CHECKPOINT_REV` for historical inventory
+verification. Any later review changes require reevaluating/reconciling the
+draft receipts in a new reviewed checkpoint revision, not silently replacing
+archive digests or repurposing them as current-release hashes. Until that
+separate integration, this documentation PR and the two study drafts remain
+pending. Blocked scientific issues remain open.

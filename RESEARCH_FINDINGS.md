@@ -384,7 +384,7 @@ ID-dependent pins replaced, not original private forecast/report bytes. No
 held-out score inversion or tuning.
 No new independent speaker cohort, face recordings, verified question wording
 or claim evidence in #70. Strict #52 is unchanged. See [full familiar-question
-results](https://github.com/ILayZ/VeritasLab/blob/dd56e60ac3b1c284f23b48dbbdd8ee8bc7952d97/experiments/i3d/within-question/README.md), including support,
+results](https://github.com/ILayZ/VeritasLab/blob/2c90cf77f3a5eef1e81b73799c00525bb201f915/experiments/i3d/within-question/README.md), including support,
 paired deltas and uncertainty by question and endpoint.
 
 
