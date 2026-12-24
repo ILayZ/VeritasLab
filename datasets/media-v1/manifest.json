@@ -1,0 +1,89 @@
+{
+  "dataset_version": "v3.1",
+  "frozen_inputs": {
+    "datasets/v3.1/key/evidence.jsonl": "5ff91cb5a5014cd9d3b63b6035e7855cab6946de7c079df4307e5cca6a178679",
+    "datasets/v3.1/split.jsonl": "c3bd711511e2e1e4b0670237bda0d284683b42232e89f60b131b8d7a0fa12dcf",
+    "datasets/v3/source-audit/audit.jsonl": "56f690a23a65563da8ede7bca4006b88eede1e5e2e556fa8dd79e415728dc1db",
+    "experiments/holmes/Holmes-Baseline/CNBC.csv": "269272fa111f5d6e877682af4cc0d6cc35d5c74a82f0044bd1d79b16a0020e3a",
+    "experiments/holmes/Holmes-Baseline/README.txt": "ccb5e41e243336bc9e5ae7a204205b51b8161b5a3ec6ee69d87d299cf2a60a91",
+    "experiments/holmes/Holmes-Baseline/WSJ.csv": "e7bc3f67484479b7bdb0800bca31fd4717658dc33a7e1c0f7a4f0e971ba143c3",
+    "experiments/holmes/Holmes-Voice-Face-CPU/CNBC-separate.csv": "ca4fdaa48aeb14d3901767bd0d372e55fefbba70e6a9e966d506cea669d1e9ee",
+    "experiments/holmes/Holmes-Voice-Face-CPU/CNBC-sliding.csv": "5f7a4db4a04171ac58e110f13f48d61e27214163db83d35a8f54ddd9cfed4827",
+    "experiments/holmes/Holmes-Voice-Face-CPU/README.txt": "59b604de67c62dd0dda7e9b1f628596ca6579eb9b7dbf583c5d93f01d866fe91",
+    "experiments/holmes/Holmes-Voice-Face-CPU/WSJ-separate.csv": "6007ac0c301e1e147edded81decb39241dfa04d611603f2dc96a212cf7b4205b",
+    "experiments/holmes/Holmes-Voice-Face-CPU/WSJ-sliding.csv": "940d8632ef372bb988dd211ed9929a7dd3dff01beb9e6c82645af5416e9ed788",
+    "experiments/holmes/media.sha256": "00484ad32693095f34c64699defbb68b7ea672da07e753b76b0be322b0d5ef2a"
+  },
+  "government_candidate": {
+    "approximate_seek_ms": 155000,
+    "approximate_seek_source_url": "https://api.politifact.com/factchecks/2014/apr/14/morgan-griffith/rep-morgan-griffith-says-epa-job-growth-outstips-u/",
+    "end_ms": null,
+    "id": "V3-bc28e58f4b3cbd99",
+    "official_event_url": "https://docs.house.gov/Committee/Calendar/ByEvent.aspx?EventID=101872",
+    "official_excerpt_url": "https://www.youtube.com/watch?v=YrYZddvUXUw",
+    "official_hearing_url": "https://www.youtube.com/watch?v=Ob-BeSgtEFI",
+    "rights_reference_url": "https://uscode.house.gov/us/usc/t17/s105/",
+    "rights_status": "Federal government-origin candidate; specific recording rights and direct permissible acquisition path not established; no file fetched. Platform access and third-party material remain separate.",
+    "seek_clock": "official representative excerpt only; PolitiFact reports about 2:35; not verified caption or speech boundaries",
+    "source_date": "2014-03-25",
+    "start_ms": null,
+    "status": "origin_confirmed_media_unverified"
+  },
+  "historical": [
+    {
+      "archive_url": "https://archive.org/details/youtube-MBs-oj7U-bo",
+      "caption_clock": "publisher YouTube automatic captions; not reverified",
+      "caption_end_s": "203.959",
+      "caption_start_s": "197.48",
+      "filename": "wsj.mkv",
+      "historical_clock": "local wsj.mkv; seconds from start",
+      "historical_duration_s": "5.533",
+      "historical_start_s": "197.6955",
+      "id": "WSJ",
+      "publisher_url": "https://www.youtube.com/watch?v=MBs-oj7U-bo",
+      "status": "historical_offsets_only",
+      "verified_media": false
+    },
+    {
+      "archive_url": "https://archive.org/details/CNBC_20151015_220000_Mad_Money",
+      "caption_clock": "publisher YouTube automatic captions; different edit/clock, not reverified",
+      "caption_end_s": "447.919",
+      "caption_start_s": "439.84",
+      "filename": "c.mkv",
+      "historical_clock": "assembled minute clips from broadcast minute 26; add 1560 seconds approximately; reported stitch errors up to 0.23 s and target video offset -0.16 s",
+      "historical_duration_s": "4.9",
+      "historical_start_s": "467.698875",
+      "id": "CNBC",
+      "publisher_url": "https://www.youtube.com/watch?v=rGfaJZAdfNE",
+      "status": "historical_offsets_only",
+      "verified_media": false
+    }
+  ],
+  "historical_delivery_audit": {
+    "Holmes-Baseline.zip": {
+      "members_byte_matched": 3,
+      "sha256": "0af1b55a3fc24bf15988f8d6c16beaa25ac4a17d376b02ae39c5095b8b62538b"
+    },
+    "Holmes-Voice-Face-CPU.zip": {
+      "members_byte_matched": 15,
+      "sha256": "7e21ed14153212c2e1aaaa199c173666cb5bc2561ea0ffbeaf3394f4332be66e"
+    }
+  },
+  "historical_expected_sha256": {
+    "c.mkv": "ef6a9810a738f11273f4973efa5fa77b969ed466e3f30f5f1559c830c2e21573",
+    "c26.mp4": "8e2465549c14d1346e9641de2d138ad308270165d3306b4450ccc650b39200c2",
+    "c27.mp4": "56e0843a54153696604125d15460b5d1ef8fbc4a82ce239afe59545858412d4a",
+    "c28.mp4": "5634018df1c7d43a44e2528ffa58d24dfe7595adfd6c2dd00caa20ac763a5798",
+    "c29.mp4": "9ef97917747f8ab5498249fbdc452e419e6d72caca57d8a1070d0dcde0337328",
+    "c30.mp4": "5e7f955a2fabf17b9e451227d2032f3d7344bc85677faa9f642eff587774999f",
+    "c31.mp4": "e28fc7c896cec5db35f956276a2f6b1b733df467424acb3736ef50bfd6928789",
+    "c32.mp4": "46a714727e623a827ce4f11d4c2247f0ea478b8c85602d151718ced8456e0ca0",
+    "c33.mp4": "dbdda42c449dee53608800a65cfb38d26aa03f0412cf1b8868d7fa4a3a9a45a5",
+    "c34.mp4": "f86fc09c1312736efd31e0bc7904a5bea2ef1eb32bfbab4d74dbf48324e4fb62",
+    "c35.mp4": "083493114fccbc79392648dd111b0b17b65342c4c9eb4ae8e56e0724c187f475",
+    "s.mp4": "08413d22898b0f26dfab5fdf4bee3c13a31f0410861c3295b80cc6a46d269563",
+    "wsj.mkv": "312fd6cf0b4b4ac93e2d5f05f81221702a2cd4339c43aa3197513ce8c22707c2"
+  },
+  "schema_version": 1,
+  "source_check_date": "2026-12-24"
+}

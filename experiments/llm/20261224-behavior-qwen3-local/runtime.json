@@ -1,0 +1,33 @@
+{
+  "model": "Qwen3-4B-Q4_K_M",
+  "preregistered_head": "1c0181d79effee468e32f47da76605ad5bfef800",
+  "runtime_archive_sha256": "8b2d4ac1c4d03bf7b31e847bc091919c155cc63f5ec5f1d0d744651b6c680316",
+  "server_flags": [
+    "--alias",
+    "Qwen3-4B-Q4_K_M",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "19213",
+    "--threads",
+    "6",
+    "--threads-batch",
+    "6",
+    "--ctx-size",
+    "2048",
+    "--parallel",
+    "1",
+    "--seed",
+    "42",
+    "--n-gpu-layers",
+    "0",
+    "--no-cache-prompt",
+    "--cache-ram",
+    "0",
+    "--no-webui",
+    "--chat-template-kwargs",
+    "{\"enable_thinking\":false}"
+  ],
+  "server_sha256": "253bf151a16d1a8387eea93d7accdcaed23872002db8264ee453ba3d7494eb24",
+  "weight_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+}
