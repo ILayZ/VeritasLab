@@ -25,7 +25,12 @@ media-eligible count stays zero.
   The common #54 reference-support rule (at least two eligible other-question
   reference rows excluding the current and outer question) is retained
   for every arm, even the length control; it removes two fit Q3 pairs
-  in each of outer held Q1 and Q4, no held-test pairs.
+  in each of outer held Q1 and Q4, no held-test pairs. For each
+  participant and outer fold, the pool cannot contain any response to
+  the held question or to the pair's own question. This is a gate on
+  complete pairs; PAIR-01 models use pair differences rather than the
+  reference values. The independent audit reconstructs all 3,136
+  pair/fold gate decisions from the private manifest's exclusions.
 - Seeded A/B orientation is independent of conditions, using sorted opaque
   case IDs and a SHA-256 coin; the label is 1 iff A is condition 1.
   The test-pair key is separate; inference never opens it. Private manifest
@@ -41,7 +46,11 @@ media-eligible count stays zero.
   logistic with mirrored training representations and mirrored calibration
   representations. Only one test prediction per planned pair. Model output
   is antisymmetric on swap (maximum observed sum error 2.22e-16);
-  negative calibration slopes go neutral rather than invert. Three shuffled
+  negative calibration slopes go exactly neutral (0.5 for every
+  supported pair, not a fold's estimated prevalence) rather than invert:
+  the no-intercept mirrored calibration sets the slope to zero.
+  PAIR-01 reports accuracy/Brier, not a raw-versus-calibrated ROC-AUC
+  comparison; that separate diagnostic belongs to #54. Three shuffled
   calibration slopes are negative (Q1–3); no substantive arm clips a slope.
   Shuffle permutes labels independently by fit/cal question with fixed
   seeds, preserving class counts. The seeded random binary and neutral
@@ -50,7 +59,11 @@ media-eligible count stays zero.
   Brier is mean squared native A probability error. Both are conditional
   on eligible complete pairs; coverage is valid pairs/all planned pairs.
   Joint 1,000-draw speaker-block percentile intervals (seed 52) retain
-  within-speaker dependence across questions. Macro is equal-weight
+  within-speaker dependence across questions: one multinomial
+  1,000-by-66 participant-count matrix is generated once and reused
+  for every question and arm, including paired deltas. Unsupported
+  speakers contribute zero rows; we do not redraw by question or arm.
+  Macro is equal-weight
   mean of the four question scores, not pooled across rows. The comparison
   with fixed #54 independent scores uses A/B conditional odds and their
   ranking on exactly the same pairs. Probabilities are clipped only for

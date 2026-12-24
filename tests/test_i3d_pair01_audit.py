@@ -20,6 +20,21 @@ class AuditTest(unittest.TestCase):
         self.assertTrue(all(m["brier"] > .25 for arm, m in report["macro"].items()
                             if arm not in {"neutral", "q54/neutral"}))
 
+    def test_reference_support_excludes_held_and_own_question(self):
+        # Q1 and Q4 each have two valid responses, Q2 has one, Q3 has none.
+        # For outer hold Q4, Q1 must not pass on Q4 or its own two responses.
+        row = lambda q, a, b, allowed: {"speaker": "synthetic-person", "split": "fit",
+            "question": q, "a_exclusions": [] if a else ["excluded"],
+            "b_exclusions": [] if b else ["excluded"], "eligible": a and b,
+            "shared_held_questions": allowed}
+        manifest = [row(1, True, True, [1, 2, 3]),
+                    row(2, True, False, []), row(3, False, False, []),
+                    row(4, True, True, [2, 3, 4])]
+        self.assertEqual(A.verify_reference_support(manifest), 16)
+        manifest[0]["shared_held_questions"].append(4)
+        with self.assertRaisesRegex(ValueError, "Held-question reference support"):
+            A.verify_reference_support(manifest)
+
     def test_independent_join_rejects_bad_metadata(self):
         speaker, q = "synthetic-person", 1
         ids = ["synthetic-a", "synthetic-b"]

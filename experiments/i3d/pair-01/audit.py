@@ -58,6 +58,42 @@ def verify_public():
     return report
 
 
+def verify_reference_support(manifest):
+    """Independently recover fold eligibility from grouped response exclusions."""
+    groups = {}
+    speaker_split = {}
+    for row in manifest:
+        speaker, split, question = row["speaker"], row["split"], row["question"]
+        check(split in ("fit", "cal", "test") and question in QUESTIONS,
+              "Invalid manifest reference metadata")
+        check(speaker_split.setdefault(speaker, split) == split, "Speaker crosses partitions")
+        group = groups.setdefault(speaker, {})
+        check(question not in group, "Repeated speaker/question pair")
+        check(all(isinstance(row[k], list) for k in ("a_exclusions", "b_exclusions")),
+              "Missing exclusion inventories")
+        group[question] = row
+    checked = 0
+    for group in groups.values():
+        check(set(group) == set(QUESTIONS), "Incomplete participant question inventory")
+        # Each manifest pair corresponds to two planned response rows. Complete
+        # and reference eligibility depend only on recorded exclusions, not labels.
+        counts = {q: int(not row["a_exclusions"]) + int(not row["b_exclusions"])
+                  for q, row in group.items()}
+        for own, row in group.items():
+            complete = counts[own] == 2
+            check(row["eligible"] == complete, "Pair exclusion mismatch")
+            expected = []
+            for held in QUESTIONS:
+                # The reference pool is this participant only. Neither the
+                # pair's own question nor the outer held question may contribute.
+                references = [q for q in QUESTIONS if q != own and q != held]
+                if complete and sum(counts[q] for q in references) >= 2:
+                    expected.append(held)
+                checked += 1
+            check(row["shared_held_questions"] == expected, "Held-question reference support mismatch")
+    return checked
+
+
 def join_test(manifest, original):
     """Derive A condition directly from the original case key, not the pair key."""
     records = {r["id"]: r for r in original}
@@ -201,6 +237,7 @@ def main():
         manifest = read_pinned(args.manifest, "manifest")
         original = read_pinned(args.original_key, "original_key")
         forecasts = read_pinned(args.predictions, "predictions")
+        result["reference_fold_checks"] = verify_reference_support(manifest)
         result.update(recompute(join_test(manifest, original), forecasts, report))
         result["private_scoring_verified"] = True
     print(json.dumps(result, sort_keys=True))
