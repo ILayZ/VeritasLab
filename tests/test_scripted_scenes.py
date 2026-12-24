@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -116,14 +117,30 @@ class ScriptedTests(unittest.TestCase):
     def test_catalog_duplicates_and_version(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "catalog.json"
-            catalog = {"schema_version":1,"catalog_version":"1.0.0","techniques":[{"technique_id":"EK-A"}, {"technique_id":"EK-A"}]}
+            catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+            catalog["techniques"].append(copy.deepcopy(catalog["techniques"][0]))
             path.write_text(json.dumps(catalog), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "duplicate catalog"):
+            with self.assertRaisesRegex(ValueError, "duplicate technique ID"):
                 load_catalog(path)
             catalog["techniques"].pop()
             catalog["catalog_version"] = "2.0.0"
             path.write_text(json.dumps(catalog), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unsupported catalog"):
+                load_catalog(path)
+
+    def test_malformed_catalog_cannot_admit_unknown_technique(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "catalog.json"
+            catalog = {"schema_version": 1, "catalog_version": "1.0.0",
+                       "techniques": [{"technique_id": "EK-UNKNOWN"}]}
+            path.write_text(json.dumps(catalog), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "catalog: expected exactly"):
+                load_catalog(path)
+            # Even a complete catalog with a malformed entry must be rejected.
+            catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+            catalog["techniques"][0].pop("sources")
+            path.write_text(json.dumps(catalog), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "technique: expected exactly"):
                 load_catalog(path)
 
     def test_cli_with_actual_catalog(self):
@@ -134,8 +151,21 @@ class ScriptedTests(unittest.TestCase):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, check=True, text=True)
             self.assertEqual(result.stdout, (ROOT / "datasets/scripted-v1/synthetic-report.json").read_text(encoding="utf-8"))
             self.assertEqual(len(read_jsonl(out)), 4)
+            manifest = out.with_name(out.name + ".manifest.json")
+            self.assertEqual(manifest.read_text(encoding="utf-8"), result.stdout)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["input_sha256"]["catalog"],
+                             hashlib.sha256(CATALOG.read_bytes()).hexdigest())
+            self.assertEqual(report["observable_export_sha256"],
+                             hashlib.sha256(out.read_bytes()).hexdigest())
             again = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(again.returncode, 0)  # no overwrite
+            self.assertEqual(manifest.read_text(encoding="utf-8"), result.stdout)
+            out.unlink()
+            collision = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            self.assertNotEqual(collision.returncode, 0)
+            self.assertFalse(out.exists())  # no orphan export without its manifest
+            self.assertEqual(manifest.read_text(encoding="utf-8"), result.stdout)
 
 
 if __name__ == "__main__":
