@@ -1,0 +1,43 @@
+{
+  "arms": [
+    "neutral",
+    "text",
+    "voice",
+    "text_voice",
+    "nuisance_only"
+  ],
+  "blindness": "Prepare opaque HMAC IDs, fit and calibration labels separated from blind test file, test key stored in separate private location and not a model argument; freeze hashes before inference; no model/feature/threshold selection after test scores. Dataset is public, not a secretly sequestered independent benchmark. Identical feature-vector exclusion added as an explicit pre-inference duplicate guard after structural validation; 14 rows. No forecasts generated before this amendment.",
+  "constraints": "No media, licenses requiring DUA, demographic predictors, paid model calls, raw transcripts or per-person output to GitHub. #52 strict eligibility remains zero pending raw-media evidence and independent review.",
+  "dataset_sha256": "8fd26c9b478b8a56e1b0478d26331b3a29e51cd9480492c778a1ca3f5deca529",
+  "feature_groups": {
+    "nuisance": "presentation side, four question one-hot indicators, audio duration, quality and SNR (diagnostic only; no demographic/personality/identity features)",
+    "text": "Indonesian char_count, word_count, lexical_diversity; English char_count,word_count,sentiment,subjectivity,complexity,lexical_diversity; seven numerical-expression features; no raw text or package metadata",
+    "voice": "94 MFCC/spectral and 17 pause features; exclude quality metadata and raw duration, remove feature columns constant on fit only via scaling; the pause duration/rate features remain explicit measurements"
+  },
+  "metrics": "native p_positive; ROC-AUC, Brier, coverage, precision/recall/FPR, paired speaker cluster bootstrap 1000 repeats seed52, 95% intervals. No ranking or individual scores public.",
+  "model": "fit-only StandardScaler; fixed L2 logistic regression C=1, lbfgs max_iter=5000, fixed seed 52; calibrate logistic model on frozen calibration logits (separate C=1 fixed) without selection; neutral 0.5",
+  "positive_endpoint": "author assigned deceptive narrative condition (not proof of deliberate deception)",
+  "qualification": "Remove from fit/cal and abstain on test if exact NFKC/casefold/whitespace-normalized Indonesian transcript duplicated across speakers, duplicate exact primary feature-vector fingerprint (all matching rows quarantined), missing feature, nonempty transcript failure, SNR <20 or audio duration <=0. All rows remain planned. No outcome-based exclusion. Dataset uses shared stimuli; event-disjoint gate not met.",
+  "schema_version": 1,
+  "scope": "Exploratory speaker-disjoint two-modality controlled-task feature pilot; NOT independent raw-media evaluation, claim factuality or intent",
+  "sensitivity": "fixed question #4 only: fit/calibrate on question 1-3 from existing disjoint speakers and score question 4 only for same 66 test speakers; same features/arms; no claim of event independence; presentation sides reported separately",
+  "source": "https://doi.org/10.5281/zenodo.24387696",
+  "speaker_split": {
+    "by_side": {
+      "A": [
+        77,
+        23,
+        51
+      ],
+      "B": [
+        23,
+        7,
+        15
+      ]
+    },
+    "calibration": 30,
+    "fit": 100,
+    "stratification": "presentation order A/B, within side SHA256(veritaslab-i3d-v1-20261224|participant_id)",
+    "test": 66
+  }
+}
