@@ -147,6 +147,22 @@ class CrossAlignmentTests(unittest.TestCase):
                   lambda c:c["gesture"].update(confidence=True)):
             c=example();f(c)
             with self.assertRaises(ValueError):validate(c)
+    def test_prediction_provenance(self):
+        c=example(); p=detect(c); k=key(c,False)
+        self.assertEqual(evaluate([c],[p],[k])["groups"]["synthetic:scripted"]["correct"],1)
+        for field, value in (("media_sha256","f"*64), ("speaker_id","other"),
+                             ("domain","interview"), ("source_kind","authorized_local")):
+            with self.subTest(field=field):
+                stale=dict(p,**{field:value})
+                with self.assertRaisesRegex(ValueError,"Prediction provenance differs"):
+                    evaluate([c],[stale],[k])
+                missing=dict(p); del missing[field]
+                with self.assertRaisesRegex(ValueError,"Prediction provenance differs"):
+                    evaluate([c],[missing],[k])
+        stale=dict(p,media_sha256="f"*64,speaker_id="other",status="abstain",mismatch=None)
+        with self.assertRaisesRegex(ValueError,"Prediction provenance differs"):
+            evaluate([c],[stale],[k])
+
     def test_explicit_independent_key(self):
         c=example();p=detect(c);k=key(c,False)
         for keyrows in ([],[k,k],[dict(k,reviewer_ids=c["review"]["reviewer_ids"])],

@@ -248,6 +248,13 @@ def evaluate(cases, predictions, key_rows):
     pred = {r["id"]:r for r in predictions}
     if set(pred) != set(case_by_id):
         raise ValueError("Prediction IDs differ")
+    # IDs alone cannot bind a cached prediction to the correct recording and
+    # speaker. Check provenance even for abstentions before counting coverage.
+    provenance_fields = ("media_sha256", "speaker_id", "domain", "source_kind")
+    for i, case in case_by_id.items():
+        if any(field not in pred[i] or pred[i][field] != case[field]
+               for field in provenance_fields):
+            raise ValueError(f"Prediction provenance differs for case {i}")
     keys = {}
     for r in key_rows:
         if (not isinstance(r,dict) or set(r) != {"id","mismatch","reviewer_ids","evidence_ref"}

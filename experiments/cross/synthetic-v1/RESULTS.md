@@ -88,3 +88,9 @@ independence. Reviewed native-to-common scale must stay within the frozen
 (100 ms maximum gap). These engineering gates are provisional, not
 empirically estimated thresholds. Two regression tests exercise aliases,
 extreme clock scaling and a 100 ms native gap that grows to 104 ms.
+
+The reusable evaluator rejects a cached prediction if its media SHA-256,
+speaker ID, domain or source kind differs from the case, even if the case ID
+matches or the prediction abstained. This is a provenance consistency check,
+not authentication of the underlying annotations. The frozen synthetic CLI
+outputs remain byte-identical.
