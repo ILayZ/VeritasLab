@@ -1,21 +1,48 @@
 name: Pilot integrity
-on: [push, pull_request, workflow_dispatch]
+on:
+  # Integration branches still get post-merge checks. Feature-branch changes
+  # are checked by pull_request, not by a duplicate push run.
+  push:
+    branches: [main, develop]
+  pull_request:
+  # GitHub schedules execute from the default branch (main). Check develop
+  # explicitly so the weekly run covers current research code.
+  schedule:
+    - cron: '37 3 * * 1'
+  # Select a branch for an on-demand compatibility run.
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     strategy:
+      fail-fast: false
       matrix:
-        python: ['3.11', '3.13']
+        python: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["3.11", "3.13"]' || '["3.12.16"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Record checked revision and Python version
+        run: |
+          git rev-parse HEAD
+          python --version
+      - name: Require offline audio decoder
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
       - run: python -m unittest discover -s tests -v
       - name: Reproduce baseline files
         run: |
