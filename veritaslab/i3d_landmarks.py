@@ -53,6 +53,7 @@ def validate_cases(cases):
     if not cases:
         raise ValueError("No frozen cases")
     clips, pairs, speaker_folds, source_folds = {}, defaultdict(list), {}, {}
+    source_intervals = defaultdict(list)
     for c in cases:
         if (set(c) != JOIN_FIELDS or
                 not all(synthetic_id(c[k]) for k in ("clip_id","speaker_id","pair_id")) or
@@ -65,9 +66,14 @@ def validate_cases(cases):
             raise ValueError("Duplicate clip")
         clips[c["clip_id"]] = c
         pairs[c["pair_id"]].append(c)
+        source_intervals[c["media_sha256"]].append((c["start_ms"],c["end_ms"]))
         for k, seen in (("speaker_id",speaker_folds), ("media_sha256",source_folds)):
             if seen.setdefault(c[k], c["fold"]) != c["fold"]:
                 raise ValueError("Cross-fold speaker/source leakage")
+    for intervals in source_intervals.values():
+        ordered = sorted(intervals)
+        if any(a[1] > b[0] for a,b in zip(ordered,ordered[1:])):
+            raise ValueError("Duplicate or overlapping source intervals")
     speaker_questions = set()
     for pair in pairs.values():
         if len(pair) != 2 or any(pair[0][k] != pair[1][k] for k in
@@ -77,10 +83,6 @@ def validate_cases(cases):
         if key in speaker_questions:
             raise ValueError("Duplicate speaker/question pair")
         speaker_questions.add(key)
-        if pair[0]["media_sha256"] == pair[1]["media_sha256"] and (
-            max(c["start_ms"] for c in pair) < min(c["end_ms"] for c in pair)
-        ):
-            raise ValueError("Pair windows overlap")
     return clips, pairs
 
 
