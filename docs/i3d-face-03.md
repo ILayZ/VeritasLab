@@ -68,7 +68,9 @@ reviewed starting timestamp and rational period, one face, visibly tracked
 target, confidence ≥0.8, no cut, and a complete fixed landmark point set.
 Whole-window duration must match frame count × period within 2ms. Hence
 variable FPS or partial windows require a future explicit reviewed adapter,
-not guessed timestamps. Quality gates reuse #11/#33 face-feature infrastructure
+not guessed timestamps. The accepted fixed-rate envelope is bounded above at
+120 fps; this is a conservative fail-closed input guard, not a measured
+maximum or a claim that I3D landmarks were extracted at 120 fps. Quality gates reuse #11/#33 face-feature infrastructure
 and constants. Missing frames, impossible/missing coordinates, zero pairs,
 nonfinite values, cuts, changed targets and duplicate timestamps/indices
 block the clip; a failure blocks the *entire* planned pair. No missing track
@@ -77,7 +79,10 @@ is imputed as stationary. Degenerate anchor scale blocks the window.
 Motion summaries are six numerical values: three relative aperture signals
 (lips, left and right eye) normalized by outer eye distance, summarized as
 standard deviation and time-weighted mean absolute value of adjacent
-velocities. Only differences of distances enter the predictors, never
+velocities. Each aperture ratio must be finite and in [0, 2] inclusive;
+the upper limit is a conservative input-envelope guard against malformed or
+ill-conditioned normalized distances, not an empirically measured or
+physiological maximum. Only differences of distances enter the predictors, never
 absolute geometry, coordinate means, frame position, names, demographics,
 confidence, quality flags, counts or missingness. This is invariant to
 per-frame 2D translation, isotropic scaling and rotation in the fixture test;
@@ -95,16 +100,18 @@ ground-truth keys and does not score models.
 ## Verification / remaining work
 
 ```bash
+sha256sum -c experiments/i3d/face-03/SHA256SUMS
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p test_i3d_landmarks.py -v
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 ```
 
-Ten synthetic tests cover pair alignment, motion-only features and transform
+Twelve synthetic tests cover pair alignment, motion-only features and transform
 invariance, static geometry exclusion, zero/missing/nonfinite data, cuts,
 confidence, duplicate/missing/orphan frames and windows, explicit review
 flags, source/speaker/time/fold mismatch, cross-fold leakage, base eligibility,
 per-fold coverage, no-label exact schema, deterministic CLI replay and input
-hashes, and no overwrite. These are synthetic acceptance tests only. Real
+hashes, the source-file inventory, the fixed-rate and normalized-aperture
+envelope guards, and no overwrite. These are synthetic acceptance tests only. Real
 data or predictions are not included. The true future comparison must
 preregister a compatible mapping before data review, freeze matched identical
 paired rows and preserve #55 held-question folds and calibration without using

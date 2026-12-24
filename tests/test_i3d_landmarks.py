@@ -48,6 +48,31 @@ def fixtures():
 
 
 class LandmarksTest(unittest.TestCase):
+    def test_source_inventory(self):
+        root=Path(__file__).resolve().parents[1]
+        inventory=root/"experiments/i3d/face-03/SHA256SUMS"
+        paths={"veritaslab/i3d_landmarks.py","tests/test_i3d_landmarks.py",
+               "docs/i3d-face-03.md"}
+        seen=set()
+        for line in inventory.read_text().splitlines():
+            digest,name=line.split("  ",1)
+            self.assertIn(name,paths)
+            self.assertNotIn(name,seen)
+            self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest)
+            seen.add(name)
+        self.assertEqual(seen,paths)
+
+    def test_input_envelope_guards(self):
+        args=fixtures()
+        args[2][0]["fps_num"]=121*args[2][0]["fps_den"]
+        with self.assertRaisesRegex(ValueError,"Invalid window"):
+            face.adapt(*args)
+        args=fixtures()
+        args[-1][0]["points"]["lower_lip"]=[2,100.]
+        _,summary=face.adapt(*args)
+        self.assertEqual(summary["blocked_pairs"],1)
+        self.assertEqual(summary["quality_reasons"],{"invalid_normalized_distance":1})
+
     def test_motion_only_pair_direction_and_rotation_invariance(self):
         args = fixtures()
         got, summary = face.adapt(*args)
