@@ -1,0 +1,22 @@
+{
+  "checked": 24,
+  "development": 120,
+  "directness_ready": 0,
+  "media_ready": 0,
+  "primary_contexts": 4,
+  "primary_other_turns": 2,
+  "primary_questions": 2,
+  "priority": 20,
+  "priority_primary_contexts": 1,
+  "priority_reviewed": 20,
+  "statuses": {
+    "archival_staged_question": 1,
+    "missing_or_unverified": 8,
+    "not_reviewed": 96,
+    "official_no_question_verified": 1,
+    "primary_other_turn_verified": 2,
+    "primary_question_verified": 2,
+    "reported_no_question_established": 6,
+    "secondary_excerpt_only": 4
+  }
+}

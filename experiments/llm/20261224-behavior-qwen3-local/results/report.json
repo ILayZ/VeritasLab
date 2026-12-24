@@ -1,0 +1,795 @@
+{
+  "annotation_sha256": "a770f37452cb208fa72909b2f02db842826784b09733f7ca7308297bf4d095d4",
+  "case_count": 6,
+  "cohort": "diagnostic",
+  "groups": {
+    "all": {
+      "arms": {
+        "combined": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 4,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 4
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.6666666666666666,
+              "annotated": 6,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 6,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 6
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 0.3333333333333333,
+              "annotated": 5,
+              "annotation_missing": 1,
+              "correct": 1,
+              "decided": 3,
+              "decision_coverage": 0.6,
+              "states": {
+                "decided": 3,
+                "invalid_evidence": 2
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 6
+          }
+        },
+        "consistency": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 0.5,
+              "annotated": 2,
+              "annotation_missing": 4,
+              "correct": 1,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 4
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.8,
+              "annotated": 6,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 5,
+              "decision_coverage": 0.8333333333333334,
+              "states": {
+                "decided": 5,
+                "invalid_evidence": 1
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 5,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 5
+              },
+              "unscored_states": {
+                "invalid_evidence": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 6
+          }
+        },
+        "direct": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 4,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 4
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.8333333333333334,
+              "annotated": 6,
+              "annotation_missing": 0,
+              "correct": 5,
+              "decided": 6,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 6
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 1.0,
+              "annotated": 5,
+              "annotation_missing": 1,
+              "correct": 1,
+              "decided": 1,
+              "decision_coverage": 0.2,
+              "states": {
+                "decided": 1,
+                "invalid_evidence": 4
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 6
+          }
+        },
+        "manipulation": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 4,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 4
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.8333333333333334,
+              "annotated": 6,
+              "annotation_missing": 0,
+              "correct": 5,
+              "decided": 6,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 6
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 0.0,
+              "annotated": 5,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 1,
+              "decision_coverage": 0.2,
+              "states": {
+                "decided": 1,
+                "invalid_evidence": 4
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 6
+          }
+        }
+      },
+      "cases": 6,
+      "paired_combined_vs": {
+        "consistency": {
+          "consistency": {
+            "accuracy_delta_common": 0.5,
+            "annotated": 2,
+            "combined_only_correct": 1,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 6,
+            "combined_only_correct": 0,
+            "common_decided": 5,
+            "other_only_correct": 0
+          },
+          "pattern": {
+            "accuracy_delta_common": null,
+            "annotated": 5,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          }
+        },
+        "direct": {
+          "consistency": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": -0.16666666666666666,
+            "annotated": 6,
+            "combined_only_correct": 0,
+            "common_decided": 6,
+            "other_only_correct": 1
+          },
+          "pattern": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 5,
+            "combined_only_correct": 0,
+            "common_decided": 1,
+            "other_only_correct": 0
+          }
+        },
+        "manipulation": {
+          "consistency": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": -0.16666666666666666,
+            "annotated": 6,
+            "combined_only_correct": 0,
+            "common_decided": 6,
+            "other_only_correct": 1
+          },
+          "pattern": {
+            "accuracy_delta_common": 1.0,
+            "annotated": 5,
+            "combined_only_correct": 1,
+            "common_decided": 1,
+            "other_only_correct": 0
+          }
+        }
+      }
+    },
+    "historical": {
+      "arms": {
+        "combined": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": null,
+              "annotated": 0,
+              "annotation_missing": 2,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": null,
+              "states": {},
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.0,
+              "annotated": 2,
+              "annotation_missing": 0,
+              "correct": 0,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 1,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 1
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 2
+          }
+        },
+        "consistency": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": null,
+              "annotated": 0,
+              "annotation_missing": 2,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": null,
+              "states": {},
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.0,
+              "annotated": 2,
+              "annotation_missing": 0,
+              "correct": 0,
+              "decided": 1,
+              "decision_coverage": 0.5,
+              "states": {
+                "decided": 1,
+                "invalid_evidence": 1
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 1,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 1
+              },
+              "unscored_states": {
+                "invalid_evidence": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 2
+          }
+        },
+        "direct": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": null,
+              "annotated": 0,
+              "annotation_missing": 2,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": null,
+              "states": {},
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.5,
+              "annotated": 2,
+              "annotation_missing": 0,
+              "correct": 1,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 1,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 1
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 2
+          }
+        },
+        "manipulation": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": null,
+              "annotated": 0,
+              "annotation_missing": 2,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": null,
+              "states": {},
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 0.5,
+              "annotated": 2,
+              "annotation_missing": 0,
+              "correct": 1,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 1,
+              "annotation_missing": 1,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 1
+              },
+              "unscored_states": {
+                "decided": 1
+              }
+            }
+          },
+          "request_statuses": {
+            "valid": 2
+          }
+        }
+      },
+      "cases": 2,
+      "paired_combined_vs": {
+        "consistency": {
+          "consistency": {
+            "accuracy_delta_common": null,
+            "annotated": 0,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 1,
+            "other_only_correct": 0
+          },
+          "pattern": {
+            "accuracy_delta_common": null,
+            "annotated": 1,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          }
+        },
+        "direct": {
+          "consistency": {
+            "accuracy_delta_common": null,
+            "annotated": 0,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": -0.5,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 1
+          },
+          "pattern": {
+            "accuracy_delta_common": null,
+            "annotated": 1,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          }
+        },
+        "manipulation": {
+          "consistency": {
+            "accuracy_delta_common": null,
+            "annotated": 0,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": -0.5,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 1
+          },
+          "pattern": {
+            "accuracy_delta_common": null,
+            "annotated": 1,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          }
+        }
+      }
+    },
+    "synthetic": {
+      "arms": {
+        "combined": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 2,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 1.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 4,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 4
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 0.3333333333333333,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 1,
+              "decided": 3,
+              "decision_coverage": 0.75,
+              "states": {
+                "decided": 3,
+                "invalid_evidence": 1
+              },
+              "unscored_states": {}
+            }
+          },
+          "request_statuses": {
+            "valid": 4
+          }
+        },
+        "consistency": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 0.5,
+              "annotated": 2,
+              "annotation_missing": 2,
+              "correct": 1,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 1.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 4,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 4
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": null,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 0,
+              "decided": 0,
+              "decision_coverage": 0.0,
+              "states": {
+                "invalid_evidence": 4
+              },
+              "unscored_states": {}
+            }
+          },
+          "request_statuses": {
+            "valid": 4
+          }
+        },
+        "direct": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 2,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 1.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 4,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 4
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 1.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 1,
+              "decided": 1,
+              "decision_coverage": 0.25,
+              "states": {
+                "decided": 1,
+                "invalid_evidence": 3
+              },
+              "unscored_states": {}
+            }
+          },
+          "request_statuses": {
+            "valid": 4
+          }
+        },
+        "manipulation": {
+          "dimensions": {
+            "consistency": {
+              "accuracy_decided": 1.0,
+              "annotated": 2,
+              "annotation_missing": 2,
+              "correct": 2,
+              "decided": 2,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 2
+              },
+              "unscored_states": {
+                "abstained": 2
+              }
+            },
+            "directness": {
+              "accuracy_decided": 1.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 4,
+              "decided": 4,
+              "decision_coverage": 1.0,
+              "states": {
+                "decided": 4
+              },
+              "unscored_states": {}
+            },
+            "pattern": {
+              "accuracy_decided": 0.0,
+              "annotated": 4,
+              "annotation_missing": 0,
+              "correct": 0,
+              "decided": 1,
+              "decision_coverage": 0.25,
+              "states": {
+                "decided": 1,
+                "invalid_evidence": 3
+              },
+              "unscored_states": {}
+            }
+          },
+          "request_statuses": {
+            "valid": 4
+          }
+        }
+      },
+      "cases": 4,
+      "paired_combined_vs": {
+        "consistency": {
+          "consistency": {
+            "accuracy_delta_common": 0.5,
+            "annotated": 2,
+            "combined_only_correct": 1,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 4,
+            "combined_only_correct": 0,
+            "common_decided": 4,
+            "other_only_correct": 0
+          },
+          "pattern": {
+            "accuracy_delta_common": null,
+            "annotated": 4,
+            "combined_only_correct": 0,
+            "common_decided": 0,
+            "other_only_correct": 0
+          }
+        },
+        "direct": {
+          "consistency": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 4,
+            "combined_only_correct": 0,
+            "common_decided": 4,
+            "other_only_correct": 0
+          },
+          "pattern": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 4,
+            "combined_only_correct": 0,
+            "common_decided": 1,
+            "other_only_correct": 0
+          }
+        },
+        "manipulation": {
+          "consistency": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 2,
+            "combined_only_correct": 0,
+            "common_decided": 2,
+            "other_only_correct": 0
+          },
+          "directness": {
+            "accuracy_delta_common": 0.0,
+            "annotated": 4,
+            "combined_only_correct": 0,
+            "common_decided": 4,
+            "other_only_correct": 0
+          },
+          "pattern": {
+            "accuracy_delta_common": 1.0,
+            "annotated": 4,
+            "combined_only_correct": 1,
+            "common_decided": 1,
+            "other_only_correct": 0
+          }
+        }
+      }
+    }
+  },
+  "model": "Qwen3-4B-Q4_K_M",
+  "planned_calls": 24,
+  "provider": "local",
+  "recorded": 24
+}
