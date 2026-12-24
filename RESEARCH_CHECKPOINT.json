@@ -52,6 +52,21 @@
   },
   "integration_base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
   "owner_local_receipts_only": {
+    "holmes_fresh_multimodal": {
+      "archive_sha256": "49fdbf4075348e33c7815141d5fae1973770b69caf33ee4e84e67fb57077d673",
+      "private_archive_members_sha256": {
+        "REPORT.md": "2a521804f93d56d15b1f78098cc60d07fa61aedfce8fddd1b52cbbf03353d68e",
+        "SHA256SUMS": "2ae33e9096f55138487745c5a209670cc5a6a2a999695345c16952f3eefcc763",
+        "alignment/physical-scene-gates.csv": "0b3a2a91114504c1ae1612149d2437b7313f62d8ffd2f17ad6b14c734d0d331e",
+        "archive/input.csv": "26fbaeab92620620aa55d97d41efaf7e2212ca31c42c73ad36c260df83f5038b",
+        "asr/fresh-cues.csv": "f6107752aa6850fe515e524882550b9747e0357fe6cb398aa4dfac22e114a140",
+        "audio/windows.csv": "f6c87dea85c2bf2d49948e148af8ee1209d966f21b0403414708beeed86c010b",
+        "face/windows_container_pts.csv": "9c6d7f614464c7e68d5812373a5a800e136c9ea89f19f92e8c740899c96e9e11",
+        "fusion/compare_fresh.py": "e8b8573f4d20834c5d991fcf51e0ef13859605968ac772a49f35af013e053fd7",
+        "fusion/physical_fresh.json": "c9357a499b0d43817207cfaaeb7bed6a3f1926c19c291a64c097c227407e3e9e"
+      },
+      "verification": "Full internal member inventory verified; primary ranking replay byte-identical. No raw material or per-window values are published. Raw source media are held separately."
+    },
     "i3d_pair_predictions_sha256": "5e218a12a9960d9a4d64ab9a058f2a8a1bd849fc58967fb032a9e3c498f0cfd3",
     "i3d_pair_private_manifest_sha256": "da5bba24fe3f847da09737f56aa0deae0d5db87ab3aa4b58e7005f8a3b76b651",
     "i3d_pair_private_report_sha256": "5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9",
@@ -60,61 +75,55 @@
     "i3d_question_shift_private_report_sha256": "35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048",
     "note": "Existing aggregate receipts identify bytes, not private file access or independent public replay.",
     "panel_private_manifest_sha256": "15c70b5bf3cdbe5680df7a43d91c5fedae1fb8481e065bc234f6eaf20ea8edbe",
+    "q4_detailed_private_archive": {
+      "archive_sha256": "a9d588236080dca9bb897fdbfa217976380a274ef99d0ee9cd3d543d3a6a0434",
+      "note": "Owner-private preserved detailed audit; no earlier publication hash or access reference. The corrected public report is a separate sanitized projection. Do not copy restricted artifacts to GitHub."
+    },
     "within_question_forecasts_sha256": "0803605c186fc83c0efb06f0b50197e4be5e9f7dc8220312eb0dc59e6f99137d"
   },
   "pending_draft_evidence": {
     "q4_reversal_audit": {
-      "aggregate_report_sha256": "eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c",
+      "aggregate_report_sha256": "7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4",
       "base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
       "draft_pr": 72,
       "draft_unmerged_at_checkpoint": true,
-      "git_tree": "269ebd32a016f6dab3957b8e71cfb757e4510916",
-      "head_commit": "537c74eb55f15dca012041c22554ee9f37fd3b49",
+      "git_tree": "b634cf276d6d002db84c801356631dd7b11be0a9",
+      "head_commit": "9f78ff70134e37721b287fd75fb20c4a8f467d97",
       "issue": 69,
       "pr_ci_conclusion": "success",
-      "pr_ci_run": 51645066851,
+      "pr_ci_python": "3.12.16",
+      "pr_ci_run": 51663975522,
       "public_artifact_sha256": {
-        "experiments/i3d/q4-audit/README.md": "458e4acad34fb1b98321f14064e608d4a7e944ef3321fde0bfe3571ac204c581",
-        "experiments/i3d/q4-audit/SHA256SUMS": "a0a78b348ed368464ea9796e7393c2bb56b8a4cfdf4d150dfac69193961c862d",
-        "experiments/i3d/q4-audit/aggregate/fit_all.directions.aggregate.csv": "4f5124cef5f8da749f4d46f54f0461fc8ed489e053b1f945dc68b05ad373b2d9",
-        "experiments/i3d/q4-audit/aggregate/fit_all.effects.aggregate.csv": "35ce19c7b8029a40524148d54636880e3587f75c488ce87faf6ad5a4f0ff79dc",
-        "experiments/i3d/q4-audit/aggregate/fit_all.interaction.aggregate.csv": "b2d494eec88ec8daec0b137d572fb49204703a7d868e01dc897465a1b9a8dfd5",
-        "experiments/i3d/q4-audit/aggregate/fit_eligible.directions.aggregate.csv": "2bc53b8badc400cad7b65f6be522621a3cb75d29664c36ff38bfd8fd2a9be352",
-        "experiments/i3d/q4-audit/aggregate/fit_eligible.effects.aggregate.csv": "3893dc404f6172cc158eed85788af6085ab2a1128a75d266c61df64ae071c086",
-        "experiments/i3d/q4-audit/aggregate/fit_eligible.interaction.aggregate.csv": "4f0094799ab7c03457109084459b256eabf2e0368448e59c46743b9e50cd2396",
-        "experiments/i3d/q4-audit/aggregate/length-by-side.aggregate.csv": "4e51e26c85e988066d6dca8a63f999e86bcac8a4fca9017755b8acb28249b286",
-        "experiments/i3d/q4-audit/aggregate/length-held-q4-support.aggregate.csv": "80028662ee2fa204a3b661c8fa07da55beb6e2b4d30e85c133a89214f637030d",
-        "experiments/i3d/q4-audit/aggregate/report.aggregate.json": "eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c",
-        "experiments/i3d/q4-audit/aggregate/test_all.directions.aggregate.csv": "d1618f7069df28ec733202580cc2c4ca26effa080a332d7f168b36a37dfa0354",
-        "experiments/i3d/q4-audit/aggregate/test_all.effects.aggregate.csv": "0039813e772438ebc6d6f82964929a38fee204f0fcdfe38b88c2ed53688474f3",
-        "experiments/i3d/q4-audit/aggregate/test_all.interaction.aggregate.csv": "0d332c9fed2835336552ee850fd2b3a319923c1e2838692fdb7f707e330d7519",
-        "experiments/i3d/q4-audit/aggregate/test_eligible.directions.aggregate.csv": "3e64c83cd3cfc61a3643ef8ac1f3a7ec04da2955725049e718bd6bad63ca0dc3",
-        "experiments/i3d/q4-audit/aggregate/test_eligible.effects.aggregate.csv": "45aff81ab8f4acf789f7ae5ffb4b3d4db9e3e7711b1d668481ba4823c33a7383",
-        "experiments/i3d/q4-audit/aggregate/test_eligible.interaction.aggregate.csv": "4b50f883dc3739b5a53a0121e9d7ee869227ece675b9725f10f922dee4a23dd5",
-        "experiments/i3d/q4-audit/analysis.py": "57cd8b38932378075c92ce3b8c769e8f7a867ef25d297810251e4e519faac374",
+        "experiments/i3d/q4-audit/README.md": "3a68965ff83f60d077b51fe30a7fdad42c98e6634388e93356eef07fde7aa7a5",
+        "experiments/i3d/q4-audit/SHA256SUMS": "efdc28842f91ea3cb3b3ff56fac50a04743695cd030be1f76c69c18718273d2a",
+        "experiments/i3d/q4-audit/aggregate/report.aggregate.json": "7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4",
+        "experiments/i3d/q4-audit/analysis.py": "44081872eb50fbbae55e0fc71e2380eaf044e354e998088a6d0890ebe7b005fa",
+        "experiments/i3d/q4-audit/protocol.erratum.json": "5fe8f317a336a178e6d737899821e7d59a4182978a1771511de3f49d41ebb9e9",
         "experiments/i3d/q4-audit/protocol.json": "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8",
-        "tests/test_i3d_q4_audit.py": "180a74b129650d26a3b1fd09414e92c58fd03a4e7bcfe660c2bbeb735f4808b1"
-      }
+        "tests/test_i3d_q4_audit.py": "8f9675ca6bb7577ea69a1cfaf43e90621f46065c277167286fa77dda3b6cd249"
+      },
+      "publication_scope": "Sanitized coarse aggregate only; historical detail and prior receipts owner-private. Normal corrective commits do not erase historical exposure; affected drafts remain unmerged pending owner decision on history remediation. Both #72 and #73 require an authorized clean replacement or squash, not a normal historical merge; old GitHub PR refs may remain accessible."
     },
     "within_question_exploratory": {
       "base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",
       "canonical_aggregate_report_sha256": "546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc",
       "draft_pr": 71,
       "draft_unmerged_at_checkpoint": true,
-      "git_tree": "9eb04fdefa3594ee0d7a677a57979ab9bd43fbb1",
-      "head_commit": "3cb55efce9af9513aff6830a3771e6a0028dd8c5",
+      "git_tree": "b7a2443da46ec33c27c2e9f48f3941be58b6c4a3",
+      "head_commit": "2453def81f27902633e0505f9d7e804438c72a2a",
       "issue": 70,
       "pr_ci_conclusion": "success",
-      "pr_ci_run": 51644331406,
+      "pr_ci_python": "3.12.16",
+      "pr_ci_run": 51663125601,
       "public_artifact_sha256": {
         "experiments/i3d/within-question/README.md": "3d7d9ca74168472533c547cbd02aeaf0cdecb78f0cf82695c82c6e422beeb512",
-        "experiments/i3d/within-question/project.py": "55041fad6d31fc350c637141f5ba39e5b7ac27a125ed0c1a34109bd7767f21bf",
+        "experiments/i3d/within-question/project.py": "775501ff44061caf49101c39d61686f9f5c857e78598677d8cbaf8b6c8a361c9",
         "experiments/i3d/within-question/protocol.json": "41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7",
         "experiments/i3d/within-question/report.metadata.json": "9bb4663591dcb5ea0680812ab124eb45f3781fe568d6bda2609c019f42f89ec6",
         "experiments/i3d/within-question/report.pair.aggregate.json": "40e1dcd49855c010680fc114c470cebb4aededff3ed7698551bc4bbca19239ef",
         "experiments/i3d/within-question/report.single.aggregate.json": "87a66411a66097471c2884c8dd06583aba541d2d3f4271b66f6243cbe743e240",
         "experiments/i3d/within-question/run.py": "97d575cda6ac004d8589f41b1b350cb70aa4cfd21706aa15bd022300cdddb0c1",
-        "tests/test_i3d_within_question.py": "cbdbed56da5791c0a92540a075f7a6ab819ca0a49ab56b9bd826b19183ad6fd4"
+        "tests/test_i3d_within_question.py": "1cd3037c9c98b764c7eabea98d42bd0db184c6cdbc839170b69cf4c96188bdb8"
       }
     }
   },
@@ -145,9 +154,18 @@
   "schema_version": 1,
   "scope": "Historical exploratory diagnostics and acquisition readiness, not a validated person or claim detector.",
   "verification": {
-    "combined_drafts_local_tests": 310,
+    "combined_drafts_local_tests": 313,
     "combined_drafts_local_tests_passed": true,
-    "combined_snapshot": "Exact base plus disjoint add-only #71/#72 files; both remain draft and unmerged.",
+    "combined_snapshot": "Exact base plus disjoint current #71/#72 study files; sanitized #72 publication only, drafts unmerged. Python 3.12.16 with optional numerical dependencies.",
+    "holmes_fresh_private_primary_rerank_text_voice": [
+      1,
+      4
+    ],
+    "holmes_fresh_private_replay_byte_identical": true,
+    "holmes_historical_public_rerank_text_voice": [
+      24,
+      4
+    ],
     "owner_local_panel_replay_matches_public": true,
     "owner_local_panel_replay_sha256": "3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0",
     "public_receipts": "Base artifact inventory, four original baseline byte comparisons, original archive inventories, v3.1/context validators, public pair and EVAL-05 replay all passed."

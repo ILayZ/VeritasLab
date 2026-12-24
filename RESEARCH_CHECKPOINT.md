@@ -18,7 +18,7 @@ develop commit, and original producing commits remain historical pins.
 The base is develop commit `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`.
 Two final study artifacts are still **draft PRs, unmerged**; only the
 documentation checkpoint is presented here. The JSON separately pins all
-28 additive public files of exact draft heads #71/#72; these paths are not
+15 additive public files of exact draft heads #71/#72; these paths are not
 included in the base-only hash inventory until actually integrated.
 Hash verification does not itself rerun a model, prove the accuracy of human
 review, or authenticate unavailable source material.
@@ -73,8 +73,10 @@ for p in experiments/llm/20261224-local-pilot \
 done
 ```
 
-The lean default project has zero third-party packages. Hosted 3.11/3.13 tests
-skip optional numerical fixtures where the modules are unavailable; to run
+The lean default project has zero third-party packages. Hosted PR CI runs
+on Python 3.12.16; scheduled/manual compatibility CI uses Python 3.11 and
+3.13, not the cited PR runs. Lean tests skip optional numerical fixtures
+where the modules are unavailable; to run
 the full fixture suite use the common frozen extra with Python 3.12.16.
 First resolve/install dependencies from the official package index if not
 already present:
@@ -121,6 +123,53 @@ response journals and restore exact runner source bytes:
   changes, use the exact original evidence commit and the documented
   `--evidence-root` option, not an edited digest. No external scoring.
 
+The historical archive's 358-window `common.csv` and original `run.py` are
+included in the public hash inventory. To independently reproduce the older
+CNBC rank comparison without raw media, rank C (text) and A (voice)
+ascending with average ties as percentiles over the full common support.
+Use C percentile for text and mean(A,C) percentiles for text+voice; sort
+score descending and source/start ascending, retain rows at least five
+seconds apart within each source. A retained CNBC window matches the
+archived target with at least half the target's duration in overlap. The
+following offline check confirms the 24→4 rank improvement:
+
+```bash
+python - <<'PY'
+import csv
+from pathlib import Path
+from collections import defaultdict
+with Path("experiments/holmes/Holmes-ABCD/common.csv").open() as source:
+    rows = list(csv.DictReader(source))
+assert len(rows) == 358
+for key in ("A", "C"):
+    ties = defaultdict(list)
+    for row in rows:
+        ties[float(row[key])].append(row)
+    rank = 0
+    for _, group in sorted(ties.items()):
+        percentile = (2 * rank + 1 + len(group)) / (2 * len(rows))
+        for row in group:
+            row[key + "pct"] = percentile
+        rank += len(group)
+for score, expected in ((lambda r: r["Cpct"], 24),
+                        (lambda r: (r["Apct"] + r["Cpct"]) / 2, 4)):
+    selected = []
+    for row in sorted(rows, key=lambda r: (-score(r), r["source"], float(r["start"]))):
+        start = float(row["start"])
+        if all(row["source"] != other["source"] or
+               abs(start - float(other["start"])) >= 5 for other in selected):
+            selected.append(row)
+    hits = []
+    for rank, row in enumerate(selected, 1):
+        start = float(row["start"])
+        overlap = min(467.698875 + 4.9, start + 5) - max(467.698875, start)
+        if row["source"] == "CNBC" and overlap >= 4.9 / 2:
+            hits.append(rank)
+    assert hits == [expected], hits
+print("Archived CNBC ranks: text 24, text+voice 4")
+PY
+```
+
 ## Owner-local evidence verification
 
 Only with previously authorized private archives, unpack into separate private
@@ -143,15 +192,31 @@ its aggregate output to `experiments/question-panel-v1/aggregate.json`.
 This evaluates admission gates, not a model score. A successful replay
 does not increase the strict speaker count.
 
-For final studies, the [Q4 audit](https://github.com/ILayZ/VeritasLab/blob/537c74eb55f15dca012041c22554ee9f37fd3b49/experiments/i3d/q4-audit/README.md)
-uses only the existing private source/features/pair receipts and predictions;
-it does not fit a model. Its exact owner-local replay reproduced all 15
-public aggregate files. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/3cb55efce9af9513aff6830a3771e6a0028dd8c5/experiments/i3d/within-question/README.md)
+For final studies, the [Q4 audit](https://github.com/ILayZ/VeritasLab/pull/72)
+uses existing owner-local source/features/pair receipts and predictions; it
+fits no model. Detailed historical replay artifacts and original receipts are
+archived privately, and only a sanitized coarse aggregate publication is
+pinned here. A normal corrective commit cleans the current tree, not prior
+commit objects, PR diff caches, mirrors or downloads. Historical exposure
+is not erased; no merge until the owner selects a history-remediation strategy.
+Both #72 and #73 need an authorized clean replacement or squash, not a
+normal merge that preserves superseded histories in develop. Old GitHub PR
+refs may remain accessible even after that operation.
+The exact public projection may be verified separately; do not restore
+withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/2453def81f27902633e0505f9d7e804438c72a2a/experiments/i3d/within-question/README.md)
 uses the same original exposed partitions, exact matched held forecasts and
 original keys. For verification, use its `score` and `project` steps on
 existing saved within-question forecasts, not a new inference run. The two
 public shards reconstruct the exact canonical report; see the metadata and
 section below.
+
+For the fresh Holmes ranking, the owner-local archive and its internal
+SHA256SUMS, five scoring inputs, comparison script, machine ranking report
+and narrative report are pinned in the JSON receipt. With that archive, run
+its `sha256sum -c SHA256SUMS` and documented primary `fusion/compare_fresh.py`
+command in `REPORT.md`, then compare the result byte-for-byte with
+`fusion/physical_fresh.json`. This exact ranking-only replay succeeded during
+checkpoint review; no raw extraction or new inference was run.
 
 Public media hash receipts and historic source links appear in the [Holmes
 archive](experiments/holmes/README.md); current rights-cleared/authorized
@@ -164,13 +229,14 @@ silently replace an archived hash.
 | Snapshot / evidence | Exact status |
 |---|---|
 | develop evidence base | `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`, historical baseline and archive checks passed |
-| #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `537c74eb55f15dca012041c22554ee9f37fd3b49`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51645066851) passed, aggregate digest `eaf84c7f85742bcc94daa170def2ba58fa9d6fcf4e2ff66c1d2c73c1e1728a2c` |
-| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `3cb55efce9af9513aff6830a3771e6a0028dd8c5`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51644331406) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
-| Local exact combined base + two draft additions | 310 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
+| #69 audit draft [PR #72](https://github.com/ILayZ/VeritasLab/pull/72) | `9f78ff70134e37721b287fd75fb20c4a8f467d97`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51663975522) passed, aggregate digest `7154ddbf0099b4a8b8912ddc71a6042c0ad1bf9d1afff84e0b49af132228c7c4` |
+| #70 exploratory draft [PR #71](https://github.com/ILayZ/VeritasLab/pull/71) | `2453def81f27902633e0505f9d7e804438c72a2a`, [PR CI](https://github.com/ILayZ/VeritasLab/actions/runs/51663125601) passed, canonical aggregate `546dae21652f4810a0c8727e04f476afa1781c62d2093ded5400f812ee6201fc` |
+| Local exact combined base + two draft additions | 313 tests passed with optional numerical dependencies, original four baseline files byte-identical; no remote merge |
 | Strict independent panel | Owner-local manifest validation replays exact public aggregate SHA `3e295fdd107509d1301a22ed4dd8edd891dfbe10a2e87516fe9987b745737eb0`; 4 candidate speakers / 6 contexts / 8 groups / 0 eligible of 50 |
 
-Both study PRs individually have hosted Python 3.11 and 3.13 PR CI success.
-The exact two patches are add-only and disjoint (20 Q4 paths and eight
+Both cited study PRs have hosted PR CI success on Python 3.12.16 only.
+Python 3.11/3.13 compatibility was not run on these exact reviewed heads.
+The exact two patches are add-only and disjoint (7 Q4 paths and eight
 within-question paths). No merge of either was part of this verification.
 To recreate the combined offline test snapshot using the already-present Git
 objects, from the root of a full checkout:
@@ -180,8 +246,8 @@ set -eu
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 base=b46238218b9ad854f6c63ab1f16c6ce8b28a9896
-q4=537c74eb55f15dca012041c22554ee9f37fd3b49
-within=3cb55efce9af9513aff6830a3771e6a0028dd8c5
+q4=9f78ff70134e37721b287fd75fb20c4a8f467d97
+within=2453def81f27902633e0505f9d7e804438c72a2a
 git archive "$base" | tar -x -C "$D"
 git archive "$q4" experiments/i3d/q4-audit tests/test_i3d_q4_audit.py | tar -x -C "$D"
 git archive "$within" experiments/i3d/within-question tests/test_i3d_within_question.py | tar -x -C "$D"

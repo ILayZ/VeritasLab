@@ -83,7 +83,13 @@ available; no actual #56 context descriptor fit exists.
 
 The Q4 audit (#69) shows measured reversal before exclusions on both observed
 presentation sides, but explicitly condition-dependent missing partners and
-large shifts under the complete-case gate. Before any new scoring, predefine
+changes under the complete-case gate. The corrected public audit includes
+only coarse results; historical granular outputs are held privately. A normal
+commit does not erase historical exposure, and the affected drafts must remain
+unmerged pending the owner’s decision on history remediation. If authorized,
+use a clean replacement or squash for both #72 and #73, not a normal merge of
+the superseded histories. Old GitHub PR refs may remain accessible. Before any
+new scoring, predefine
 exclusions, missingness diagnostics by condition/question, duplicate policy,
 coverage and all-source sensitivity with source-review limitations. Do not
 restore duplicate-contaminated observations to the test set. Study exact

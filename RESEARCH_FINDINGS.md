@@ -72,10 +72,12 @@ publisher editorial verdicts matched; 196 automatic source metadata matches
 and four documented manual resolutions. This is editorial-label verification,
 not independent statement adjudication or timestamped original interviews.
 The correction groups a related claim family conservatively; the old v3
-partition is archival. No validation/test inference was performed. Negation
-accuracy is 50% on the balanced corrected test, rather than the 70% ten-case
-pilot. A shortcut plausible in the small pilot does not persist in this
-balanced test.
+partition is archival. No validation/test inference was performed.
+The explicit-negation rule gets exactly 100/200 overall and 20/40
+on the balanced test **by construction**, compared with the exploratory
+legacy negation heuristic at 7/10 in the small pilot. The corpus design
+removes that shortcut from this evaluation; it does not test whether
+negation predicts falsity in the underlying source population.
 
 A reversible recognition-only masking exercise covered 20 development claims,
 50 manually reviewed replacements; no factuality scores on masked examples.
@@ -153,11 +155,19 @@ suppression, CNBC's preselected target ranked text 1, voice 23, face 46,
 text+voice 4, text+face 26, voice+face 37 and all three 19; WSJ ranked text 35
 and no other arm retained a qualifying target window. A dash/miss under
 suppression is not a detector false negative. No arm places WSJ in the top ten;
-adding channels did not improve the CNBC text rank. The older archive's
-358-window retrospective ranking is similarly inconclusive (text+voice CNBC
-rank 4; WSJ target not retained in fusion). The private fresh replay and
-historical source media were verified locally, but are not downloadable from
-this checkout. [Media hash receipts](experiments/holmes/media.sha256) and
+adding channels did not improve the CNBC text rank in the fresh replay. On
+the older 358-window common support, independently reranking the archived
+C (text) and mean-percentile A/C (text+voice) scores yields CNBC text rank
+24 and text+voice rank 4; the latter improves rather than worsens the
+rank. The direction flips across the two supports, not an isolated
+modality effect. Indeed the old measurements restricted to the fresh
+274-window support also give text rank 1. WSJ was not retained in the
+archived all-channel fusion. The owner-local fresh archive was recovered
+and its primary ranking rerun byte-identically during checkpoint review.
+The archive, five scoring inputs, comparison script and report have exact
+SHA-256 receipts in [RESEARCH_CHECKPOINT.json](RESEARCH_CHECKPOINT.json),
+but neither that archive nor historical source media is downloadable here.
+[Media hash receipts](experiments/holmes/media.sha256) and
 [archived ABCD procedure](experiments/holmes/Holmes-ABCD/README.txt) provide
 the public historical record, not the newer owner's raw material.
 
@@ -276,60 +286,37 @@ unknown-question transfer. [Full report, support, audit](experiments/i3d/pair-01
 
 All seven source tables match publisher MD5 and archived SHA-256. Independent
 one-to-one checks join all 1,568 source/opaque cases and 784 planned pairs
-to their original partition/condition/side/question mappings and scoring keys.
-All 127 non-nuisance selected features cross-check against the Full table
-(227,360 numeric and 37,632 metadata values across six distinct tables);
-all original exclusion masks and #54 fit direction/sign-test cells (508)
-and consistency/significance flags (127) reproduce. The metadata agrees
-with the assigned label mapping, but this cannot prove the underlying
-real-world truth or physical alignment. No recording timestamp/order or
-exact prompt-text field exists. The general recruitment description does not
-verify individual chronological order, exact stimulus mapping, wording or
-counterbalancing adherence; these mechanisms remain unresolved.
+to the original partition/condition/side/question mappings and scoring keys.
+The original eligibility masks and feature-audit summary reproduce. Verified
+assigned-condition metadata does not establish real-world factual truth or
+physical alignment. No recording timestamp/order or exact prompt-text field
+exists; the general recruitment description cannot verify individual order,
+wording, stimulus mapping or counterbalancing adherence.
 
-Exact existing length-only pair forecast replay reproduces Q1 12/42, Q2
-35/44, Q3 47/64, Q4 **2/42**, Q4 Brier .7861, slope +.886687 and zero
-ties. Raw pre-Platt logits/weights were not archived; none was refitted.
-Positive calibration slope and matching keys rule out inverse calibration or
-a source annotation/pair-order mismatch as the explanation on verified
-metadata. In fit-eligible pairs, positive-minus-negative word-count medians
-Q1–Q4 −20, −4, −4, +13; raw duration medians −14.968, −1.668, −2.249,
-+13.444 seconds. On exposed test Q4's 42 eligible pairs, +15 words and
-+13.700s. Both presentation-side strata reverse **before exclusions**,
-so neither pooled sides nor complete-case selection alone explains reversal.
-This is compatible with a length-related predictor learning earlier task
-structure and reversing at Q4; it does not identify a causal contribution
-of each coefficient or specifically explain Q4 semantics.
+The existing length-only pair forecast replay reproduces the severe Q4
+reversal already reported in #55 (2/42 correct). Positive calibration slope
+and matching keys do not support inverse calibration or annotation/pair-order
+mismatch as the explanation on verified metadata. No pre-Platt logits or
+weights were recovered or refitted. Both presentation-side strata reverse
+before exclusions; neither pooling nor complete-case selection alone
+explains the reversal. The pattern is compatible with a length-related
+predictor learning earlier task structure, not causal identification of
+specific coefficients or question semantics.
 
-127 pre-existing non-nuisance features were audited using paired raw
-mean/median/SD, standardized paired mean difference d_z, direction frequency,
-1,000-draw participant-block intervals and Bonferroni-controlled sign and
-question×condition diagnostics. Raw duration was additionally descriptive.
-All-source sensitivity, eligible fit-only primary, and exposed test
-descriptives kept separate; no features selected.
-
-| Cohort | Complete all-four participants | Same direction across Q | Q4 reverses all Q1–Q3 | Same direction AND significant all Q | Adjusted Q4 contrast | Adjusted Friedman |
-|---|---:|---:|---:|---:|---:|---:|
-| Fit eligible | 47 | 13 | 69 | 0 | 19 | 42 |
-| Fit all-source sensitivity | 100 | 7 | 81 | 0 | 66 | 84 |
-| Exposed test eligible (descriptive) | 26 | 5 | 73 | 0 | 13 | 21 |
-| Exposed test all-source (descriptive) | 66 | 1 | 82 | 0 | 70 | 83 |
-
-Among 47 four-question-complete fit participants, paired word-count Q4-minus-
-mean(Q1–Q3) contrast +27.383 words [21.715,33.514], standardized d_z 1.281
-[1.010,1.730]; raw audio duration +23.489s [19.123,28.356] descriptive.
-These are highly correlated measurements, not 127 independent predictors;
-Friedman p is an asymptotic heterogeneity diagnostic, not causal inference.
-Selection is clearly condition/question-related despite label-independent
-eligibility logic: exposed test Q1 had 24 pairs missing only condition 1;
-Q4 had 24 missing only condition 0. Fit sign classification changed on
-6/8/5/11 features when exclusions were applied, Q4 max direction shift .115.
-Missingness is not random; exclusions do not create the reversal but
-selection bias cannot be ruled out. All-source sensitivities include
-duplicate-contaminated cases and do not rehabilitate them as evaluation
-evidence. No new fits or score inversion.
-[Exact draft #72 audit, all 15 aggregate files and no-inference replay](https://github.com/ILayZ/VeritasLab/blob/537c74eb55f15dca012041c22554ee9f37fd3b49/experiments/i3d/q4-audit/README.md).
-
+127 previously selected non-nuisance features were audited with paired
+effect, direction and multiplicity-controlled interaction diagnostics. The
+coarse fit-only family summary records 13 features with consistent direction
+across questions, 69 with Q4 reversing Q1–Q3, zero consistently directed and
+significant in all four, 19 adjusted Q4 contrasts and 42 adjusted Friedman
+findings. These are counts of correlated features, not independent evidence.
+No feature was selected or fitted in this audit. Eligibility is condition- and
+question-related; selection bias cannot be ruled out. All-source sensitivities
+include duplicate-contaminated cases and do not rehabilitate them as evaluation
+evidence. The public release contains coarse audited conclusions only; the
+original detailed statistical artifacts and their receipts are archived
+privately. Do not reconstruct or republish per-feature/stratified cells.
+See the [reviewed #72 public audit](https://github.com/ILayZ/VeritasLab/pull/72)
+and checkpoint receipts for the sanitized report.
 
 ### #70/PR #71: familiar-question, participant-disjoint diagnostic
 
@@ -367,7 +354,7 @@ and protocol, not the existence of robust behavioral deception cues.
 Shuffled/random remain near chance; no held-out score inversion or tuning.
 No new independent speaker cohort, face recordings, verified question wording
 or claim evidence in #70. Strict #52 is unchanged. See [full familiar-question
-results](https://github.com/ILayZ/VeritasLab/blob/3cb55efce9af9513aff6830a3771e6a0028dd8c5/experiments/i3d/within-question/README.md), including support,
+results](https://github.com/ILayZ/VeritasLab/blob/2453def81f27902633e0505f9d7e804438c72a2a/experiments/i3d/within-question/README.md), including support,
 paired deltas and uncertainty by question and endpoint.
 
 
@@ -441,7 +428,8 @@ context-model fit, or cross-dataset performance can be claimed.
 | Hypothesis / question | Current status and evidence |
 |---|---|
 | No-evidence claim text alone identifies falsity | Not supported under the tested frozen prompts: false recall 0 despite some true-claim confidence; stronger model remained neutral. Other grounded protocols not ruled out. |
-| Negation or length is reliable across sources/questions | Rejected as a robust shortcut in the tested protocols: balanced text test becomes chance; I3D effects reverse strongly on Q4. |
+| Explicit negation predicts falsity in the underlying source population | Unresolved: the balanced benchmark removes the tested shortcut by construction; chance here does not estimate source-population predictive power. |
+| Length/duration transfers reliably across I3D questions | Rejected under the tested held-question protocol: effects reverse strongly on Q4. |
 | Model recognition flags clear training contamination | Rejected for these prompts: near-constant confidence and drastic flag changes across prompt framing. |
 | Behavioral prompt comparisons distinguish truth or intent | Not supported: rubric agreement on tiny/synthetic cases, low grounded pattern coverage and no independent intent labels. |
 | Voice/face salience adds reliable benefit to text | Not demonstrated: two Holmes target ranks are exploratory; I3D fusion does not beat text with uncertainty excluded; no real face increment test. |
