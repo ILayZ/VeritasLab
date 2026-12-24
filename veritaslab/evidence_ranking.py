@@ -502,8 +502,12 @@ def _dump(rows):
     return b"".join(canonical(r) for r in rows)
 
 
+def _protocol_bytes():
+    return (EXPERIMENT / "protocol.json").read_bytes()
+
+
 def _protocol_document():
-    return strict_json((EXPERIMENT / "protocol.json").read_text())
+    return strict_json(_protocol_bytes().decode())
 
 
 def _pinned(name):
@@ -540,7 +544,7 @@ def collection_worklist():
     return [{**r, "needed_before": needed[r["claim_id"]]} for r in read_rows(_pinned("citations"))]
 
 
-def build_plan(sources_folder):
+def build_plan(sources_folder, audit_sha256):
     protocol = Protocol.load()
     raw, sources = load_sources(sources_folder)
     cohort = Cohort.build(load_claims(), sources, protocol)
@@ -551,9 +555,9 @@ def build_plan(sources_folder):
         "blind/requests.jsonl": _dump({"id": t.id, "prompt": t.prompt} for t in trials),
         "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials)}
     files["manifest.json"] = canonical({
-        "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes()),
+        "protocol_sha256": sha256(_protocol_bytes()),
         "code_sha256": {name: sha256((ROOT / "veritaslab" / name).read_bytes()) for name in ANALYSIS_CODE},
-        "sources_sha256": sha256(raw),
+        "sources_sha256": sha256(raw), "audit_sha256": audit_sha256,
         "files_sha256": {name: sha256(content) for name, content in files.items()},
         "cases": len(cohort.cases), "trials": len(trials),
         "enough_cases": len(cohort.cases) >= 2 * protocol.min_cases_per_class,
@@ -573,50 +577,74 @@ def _reviewable(sources_folder, protocol):
     return raw, sources, sorted(pairs, key=lambda p: sha256(f"{protocol.order_seed}:audit:{p[1].id}".encode()))
 
 
-def _audit_sheet(sources_folder, protocol):
+def _audit_sheet(sources_folder, protocol, protocol_bytes):
     raw, sources, pairs = _reviewable(sources_folder, protocol)
     sheet = _dump({"source_id": s.id, "claim": c.text, "closest_passage": closest_window(c, s, protocol)[1],
                    "document_sha256": s.document_sha256, "relevant": None} for c, s in pairs)
     receipt = {"sources_sha256": sha256(raw), "sheet_sha256": sha256(sheet), "rows": len(pairs),
-               "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes())}
+               "protocol_sha256": sha256(protocol_bytes)}
     return sources, pairs, sheet, receipt
 
 
+def _audit_protocol():
+    """The parameters before any threshold decision."""
+    return replace(Protocol.load(), min_claim_coverage=_protocol_document()["threshold_audit"]["primary"])
+
+
+def _require_undecided():
+    require(Protocol.load() == _audit_protocol(), "The audit must start from the primary threshold")
+
+
 def write_audit(sources_folder, output):
-    """Sheet for a person to mark real relevance. It hides the match scores and thresholds.
-
-    The order is random, so the first N rows are a fair sample if not all are reviewed.
-    """
-    *_, sheet, receipt = _audit_sheet(sources_folder, Protocol.load())
+    """Sheet for a person to mark real relevance. It hides the match scores and thresholds."""
+    _require_undecided()
+    raw_protocol = _protocol_bytes()
+    *_, sheet, receipt = _audit_sheet(sources_folder, _audit_protocol(), raw_protocol)
     output = private_directory(output)
-    write_private(output / "sheet.jsonl", sheet)
-    write_private(output / "receipt.json", canonical(receipt))
-    return receipt
+    for name, content in (("sheet.jsonl", sheet), ("receipt.json", canonical(receipt)),
+                          ("protocol.json", raw_protocol)):
+        write_private(output / name, content)
+    audit = _protocol_document()["threshold_audit"]
+    return {**receipt, "rows_to_mark_first": min(audit["review_rows"], receipt["rows"])}
 
 
-def choose_threshold(options, relevant, current, audit):
-    """Predeclared rule. Returns None if no reviewed source was marked relevant."""
+def required_marks(marks, audit):
+    """The predeclared rows, in sheet order. Extra marks never count, so nobody can stop early or pick rows."""
+    first = marks[:audit["review_rows"]]
+    require(all(m is not None for _, m in first), f"Mark every one of the first {len(first)} rows")
+    if len(first) == len(marks) or sum(m for _, m in first) >= audit["min_relevant"]:
+        return dict(first)
+    require(all(m is not None for _, m in marks),
+            f"Fewer than {audit['min_relevant']} relevant sources so far: mark the whole sheet")
+    return dict(marks)
+
+
+def choose_threshold(options, relevant, audit):
+    """Predeclared rule. Returns None if no source was relevant, so nothing can be frozen."""
+    (option,) = [o for o in options if o["min_claim_coverage"] == audit["primary"]]
+    if option["class_minimum_impossible"]:
+        return audit["fallback"]
     if not relevant:
         return None
-    (option,) = [o for o in options if o["min_claim_coverage"] == current]
     too_strict = option["relevant_sources_rejected"] > audit["max_relevant_rejected"] * relevant
-    return audit["fallback"] if too_strict or option["class_minimum_impossible"] else current
+    return audit["fallback"] if too_strict else audit["primary"]
 
 
-def audit_thresholds(sources_folder, audit_folder):
+def audit_report(sources_folder, audit_folder):
     """Coverage and attrition at each candidate threshold. Never uses verdicts or model output."""
-    protocol = Protocol.load()
-    sources, pairs, sheet, receipt = _audit_sheet(sources_folder, protocol)
-    require(strict_json((Path(audit_folder) / "receipt.json").read_text()) == receipt,
+    folder, protocol, audit = Path(audit_folder), _audit_protocol(), _protocol_document()["threshold_audit"]
+    sources, pairs, sheet, receipt = _audit_sheet(sources_folder, protocol, (folder / "protocol.json").read_bytes())
+    require(strict_json((folder / "receipt.json").read_text()) == receipt,
             "Audit sheet was made from other sources or another protocol")
-    review = (Path(audit_folder) / "sheet.jsonl").read_bytes()
+    review = (folder / "sheet.jsonl").read_bytes()
     rows = read_rows(review)
     require(_dump({**r, "relevant": None} for r in rows) == sheet, "Only `relevant` may change in the audit sheet")
-    marks = {r["source_id"]: r["relevant"] for r in rows}
-    require(all(m is None or type(m) is bool for m in marks.values()), "`relevant` must be true, false or null")
+    marks = [(r["source_id"], r["relevant"]) for r in rows]
+    require(all(m is None or type(m) is bool for _, m in marks), "`relevant` must be true, false or null")
+    used = required_marks(marks, audit)
     claims, shared = load_claims(), {s.id: closest_window(c, s, protocol)[0] for c, s in pairs}
-    relevant, other = ({i for i, m in marks.items() if m is value} for value in (True, False))
-    result, audit = [], _protocol_document()["threshold_audit"]
+    relevant, other = ({i for i, m in used.items() if m is value} for value in (True, False))
+    result = []
     for threshold in audit["min_claim_coverage"]:
         option = replace(protocol, min_claim_coverage=threshold)
         kept = {s.id for c, s in pairs if shared[s.id] >= shared_terms_needed(c, option)}
@@ -630,19 +658,48 @@ def audit_thresholds(sources_folder, audit_folder):
             "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items())),
             # Fewer cases than this cannot give both classes the minimum, whatever the labels are.
             "class_minimum_impossible": len(cohort.cases) < 2 * protocol.min_cases_per_class})
-    return {**receipt, "review_sha256": sha256(review), "reviewed": sum(m is not None for m in marks.values()),
-            "reviewed_relevant": len(relevant), "sources": len(pairs), "thresholds": result,
-            "threshold_to_freeze": choose_threshold(result, len(relevant), protocol.min_claim_coverage, audit)}
+    return {**receipt, "review_sha256": sha256(review), "rows_used": len(used), "relevant_in_rows_used": len(relevant),
+            "thresholds": result, "threshold_to_freeze": choose_threshold(result, len(relevant), audit)}
 
 
-def write_plan(sources_folder, output):
-    *_, files = build_plan(sources_folder)
+def decide_threshold(sources_folder, audit_folder):
+    """Record the audit decision once."""
+    _require_undecided()
+    require((Path(audit_folder) / "protocol.json").read_bytes() == _protocol_bytes(),
+            "Protocol changed since the sheet")
+    decision = canonical(audit_report(sources_folder, audit_folder))
+    write_private(Path(audit_folder) / "decision.json", decision)
+    return {**strict_json(decision.decode()), "audit_sha256": sha256(decision)}
+
+
+def check_audit(sources_folder, audit_folder, audit_sha256):
+    """Allow planning only with the audited sources, protocol and threshold."""
+    folder = Path(audit_folder)
+    raw = (folder / "decision.json").read_bytes()
+    require(sha256(raw) == audit_sha256, "Audit decision is not the registered one")
+    require(canonical(audit_report(sources_folder, folder)) == raw, "Audit decision does not follow from its files")
+    chosen = strict_json(raw.decode())["threshold_to_freeze"]
+    require(chosen is not None, "The audit found no relevant source, so no threshold can be frozen")
+    expected = strict_json((folder / "protocol.json").read_text())
+    expected["parameters"]["min_claim_coverage"] = chosen
+    require(canonical(strict_json(_protocol_bytes().decode())) == canonical(expected),
+            f"Protocol must be the audited one with min_claim_coverage {chosen}")
+
+
+def write_plan(sources_folder, output, audit_folder, audit_sha256):
+    check_audit(sources_folder, audit_folder, audit_sha256)
+    *_, files = build_plan(sources_folder, audit_sha256)
     output = private_directory(output)
     for folder in ("blind", "private"):
         private_directory(output / folder)
     for name, raw in files.items():
         write_private(output / name, raw)
     return {**strict_json(files["manifest.json"].decode()), "plan_sha256": sha256(files["manifest.json"])}
+
+
+def rebuild_plan(sources_folder, plan):
+    """Rebuild a written plan. `check_plan` then proves it is the registered one, audit hash included."""
+    return build_plan(sources_folder, strict_json((Path(plan) / "manifest.json").read_text())["audit_sha256"])
 
 
 def check_plan(plan, files, plan_sha256):
@@ -657,7 +714,7 @@ def _load_labels():
 
 def attest_support(sources_folder, plan, plan_sha256):
     """Curator step: record only whether both classes reach the minimum, not the counts."""
-    protocol, cohort, _, files = build_plan(sources_folder)
+    protocol, cohort, _, files = rebuild_plan(sources_folder, plan)
     check_plan(plan, files, plan_sha256)
     labels = _load_labels()
     counts = Counter(labels[c.claim.id] for c in cohort.cases)
@@ -669,13 +726,13 @@ def attest_support(sources_folder, plan, plan_sha256):
 
 def score_run(sources_folder, plan, run, plan_sha256, stage_sha256):
     """Score a completed run. Labels are opened only after every receipt checks out."""
-    protocol, cohort, trials, files = build_plan(sources_folder)
+    protocol, cohort, trials, files = rebuild_plan(sources_folder, plan)
     check_plan(plan, files, plan_sha256)
     settings = _protocol_document()["model"]
     code = {name: (EXPERIMENT if "/" not in name else ROOT) / name for name in
             ("driver.py", "protocol.json", "veritaslab/__init__.py", "veritaslab/runner.py",
              "veritaslab/evidence_run.py")}
-    staged = stage_files(plan, code, _protocol_document(), sha256((EXPERIMENT / "protocol.json").read_bytes()),
+    staged = stage_files(plan, code, _protocol_document(), sha256(_protocol_bytes()),
                          plan_sha256)
     require(sha256(staged["stage.json"]) == stage_sha256, "Stage is not the registered one")
     requests = load_requests(files["blind/requests.jsonl"], strict_json(files["manifest.json"].decode()), settings)
@@ -693,7 +750,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worklist", help="list cited URLs to collect")
     sheet = commands.add_parser("audit-sheet", help="list passages for a person to mark as relevant or not")
-    audit = commands.add_parser("audit", help="compare match thresholds without labels")
+    audit = commands.add_parser("audit", help="settle the match threshold without labels")
     planning = commands.add_parser("plan", help="freeze requests from collected sources")
     support = commands.add_parser("attest", help="curator: confirm both classes are large enough")
     scoring = commands.add_parser("score", help="score a completed run once")
@@ -701,7 +758,9 @@ def main():
         command.add_argument("--sources", type=Path, required=True, help="folder with sources.jsonl and documents/")
     for command in (sheet, planning):
         command.add_argument("--output", type=Path, required=True)
-    audit.add_argument("--audit", type=Path, required=True, help="folder with the completed sheet.jsonl")
+    for command in (audit, planning):
+        command.add_argument("--audit", type=Path, required=True, help="folder with the completed sheet.jsonl")
+    planning.add_argument("--audit-sha256", required=True, help="the hash registered after the audit")
     for command in (support, scoring):
         command.add_argument("--plan", type=Path, required=True)
         command.add_argument("--plan-sha256", required=True, help="the hash registered after planning")
@@ -714,9 +773,9 @@ def main():
     if args.command == "audit-sheet":
         result = write_audit(args.sources, args.output)
     elif args.command == "audit":
-        result = audit_thresholds(args.sources, args.audit)
+        result = decide_threshold(args.sources, args.audit)
     elif args.command == "plan":
-        result = write_plan(args.sources, args.output)
+        result = write_plan(args.sources, args.output, args.audit, args.audit_sha256)
     elif args.command == "attest":
         result = attest_support(args.sources, args.plan, args.plan_sha256)
     else:

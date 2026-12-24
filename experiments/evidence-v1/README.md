@@ -81,18 +81,24 @@ Once sources are collected, compare thresholds of 20%, 30% and 40%:
 1. `audit-sheet` lists each admissible source with its closest passage, in random order.
    It hides match scores and thresholds.
 2. Someone who has not looked up the verdicts marks `relevant` true or false, opening the
-   stored document when the passage alone is unclear. Rows left null count as unreviewed;
-   the first N rows are a fair sample.
-3. `audit` refuses a sheet whose claims, passages, sources or protocol have changed. It reports, per threshold, the relevant sources rejected, irrelevant ones kept,
-   claims with passages, final cases and exclusions. It never opens labels or model output.
+   stored document when the passage alone is unclear. **They must mark all of the first 200
+   rows. If fewer than 50 of those are relevant, they mark the whole sheet.** Only these rows
+   count, so the reviewer cannot stop early or pick rows.
+3. `audit` reports, per threshold, the relevant sources rejected, irrelevant ones kept,
+   claims with passages, final cases and exclusions. It never opens labels or model output,
+   and refuses a sheet whose claims, passages, sources or protocol have changed. It records
+   the result once, as `threshold_to_freeze`.
 
 **Rule, fixed before any source was collected:** use 20% if 30% rejects more than 10% of the
-sources marked relevant, or makes 40 claims per class impossible. Otherwise keep 30%. The
-40% option is only for comparison. `audit` prints the result as `threshold_to_freeze`; it is
-null if nothing was marked relevant. The 10% is measured on reviewed rows, so review enough
-of them for it to mean something. Fewer than
-80 cases makes 40 per class impossible (`class_minimum_impossible`); with 80 or more,
-`attest` still has to confirm it. Record any change in `protocol.json` before `plan`.
+relevant sources in the required rows, or leaves fewer than 80 cases, which makes 40 per
+class impossible. Otherwise keep 30%. The 40% option is only for comparison. If nothing was
+relevant and there are enough cases, there is no result and E1 stops.
+
+If the result is 20%, change only `min_claim_coverage` in `protocol.json`. `plan` recomputes
+the audit and refuses any other threshold or any other protocol change.
+
+Eighty cases are necessary but not sufficient, so `attest` still checks both classes. **If it
+says no, E1 stops.** The threshold is not changed again, because labels must not influence it.
 
 ## Decision rule
 
@@ -199,12 +205,14 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, http_status, collector,
 #    reviewer (null for archive captures)
-# 3. Audit the match threshold: fill in `relevant` in sheet.jsonl, compare, then settle protocol.json
+# 3. Audit the match threshold: fill in `relevant` in sheet.jsonl, then register the
+#    printed audit_sha256. Update protocol.json only if the audit chose 20%.
 python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit
 python -m veritaslab.evidence_ranking audit --sources /private/sources --audit /private/audit
 # 4. Freeze the requests. Register the printed plan_sha256.
-python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan
-# 5. Curator: confirm both classes are large enough
+python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan \
+  --audit /private/audit --audit-sha256 <audit_sha256>
+# 5. Curator: confirm both classes are large enough; if not, stop
 python -m veritaslab.evidence_ranking attest --sources /private/sources --plan /private/plan \
   --plan-sha256 <plan_sha256>
 # 6. Copy the blind inputs. Register the printed stage_sha256.

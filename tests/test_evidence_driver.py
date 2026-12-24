@@ -57,6 +57,19 @@ def answer(body):
                        "cited_passages": fields["cited_passages"]["enum"][-1]})
 
 
+def mark(folder, relevant):
+    path = folder / "sheet.jsonl"
+    rows = contract.read_rows(path.read_bytes())
+    path.write_bytes(e._dump({**r, "relevant": r["source_id"] in relevant} for r in rows))
+
+
+def run_audit(sources, folder):
+    """Every fixture source is relevant, so the primary threshold is kept."""
+    e.write_audit(sources, folder)
+    mark(folder, {f"S{n}" for n in range(len(CLAIMS))})
+    return e.decide_threshold(sources, folder)["audit_sha256"]
+
+
 class Workflow(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -78,9 +91,11 @@ class Workflow(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         write_sources(self.sources)
-        self.manifest = e.write_plan(self.sources, self.plan)
+        self.audit = self.tmp / "audit"
+        self.audit_sha = run_audit(self.sources, self.audit)
+        self.manifest = e.write_plan(self.sources, self.plan, self.audit, self.audit_sha)
         self.plan_sha = self.manifest["plan_sha256"]
-        self.trials = {t.id: t for t in e.build_plan(self.sources)[2]}
+        self.trials = {t.id: t for t in e.build_plan(self.sources, self.audit_sha)[2]}
 
     def use_protocol(self, protocol):
         patch = mock.patch.object(e.Protocol, "load", return_value=protocol)
@@ -112,7 +127,7 @@ class Workflow(unittest.TestCase):
     def test_changed_document_bytes_are_refused(self):
         next((self.sources / "documents").iterdir()).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "missing or changed"):
-            e.build_plan(self.sources)
+            e.build_plan(self.sources, self.audit_sha)
 
     def test_stage_requires_enough_cases_and_attested_support(self):
         with self.assertRaises(FileNotFoundError):
@@ -123,7 +138,12 @@ class Workflow(unittest.TestCase):
             d.stage(self.plan, self.stage, self.plan_sha)
         self.use_protocol(replace(PROTOCOL, min_cases_per_class=40))
         small = self.tmp / "small"
-        result = e.write_plan(self.sources, small)
+        audit_sha = run_audit(self.sources, self.tmp / "small-audit")
+        files = e.build_plan(self.sources, audit_sha)[3]
+        for name, raw in files.items():
+            (small / name).parent.mkdir(parents=True, exist_ok=True)
+            (small / name).write_bytes(raw)
+        result = {**json.loads(files["manifest.json"]), "plan_sha256": sha256(files["manifest.json"])}
         self.assertFalse(result["enough_cases"])
         e.attest_support(self.sources, small, result["plan_sha256"])
         with mock.patch.dict(d.PROTOCOL["parameters"], min_cases_per_class=40), \
@@ -209,7 +229,7 @@ class Workflow(unittest.TestCase):
 
     def test_prompt_that_may_not_fit_the_context_stops_the_plan(self):
         with mock.patch.object(e.Cohort, "trials", return_value=[]):
-            e.build_plan(self.sources)
+            e.build_plan(self.sources, self.audit_sha)
         settings = {**d.SETTINGS, "context_tokens": 1000}
         row = contract.read_rows((self.plan / "blind/requests.jsonl").read_bytes())[0]
         contract.request_body(row, d.SETTINGS)
@@ -243,7 +263,7 @@ class Workflow(unittest.TestCase):
         with mock.patch.object(Path, "read_bytes",
                                lambda path: real(path) + (b"#" if path.name == "metrics.py" else b"")):
             with self.assertRaisesRegex(ValueError, "registered"):
-                e.check_plan(self.plan, e.build_plan(self.sources)[3], self.plan_sha)
+                e.check_plan(self.plan, e.build_plan(self.sources, self.audit_sha)[3], self.plan_sha)
 
     # Run
 
@@ -329,7 +349,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual((tokens["largest_passage_token_ratio"], tokens["cases_over_word_ratio_limit"]), (1, 0))
 
     def test_token_imbalance_is_measured_on_the_passages(self):
-        _, cohort, trials, _ = e.build_plan(self.sources)
+        _, cohort, trials, _ = e.build_plan(self.sources, self.audit_sha)
         size = {e.Arm.CLAIM_ONLY: 200, e.Arm.RELEVANT: 300, e.Arm.IRRELEVANT: 250}
         report = cohort.token_matching(trials, {t.id: size[t.arm] for t in trials})
         self.assertEqual(report["largest_passage_token_ratio"], 2)
@@ -338,58 +358,99 @@ class Workflow(unittest.TestCase):
 
     # Threshold audit
 
-    def mark(self, folder, relevant):
-        path = folder / "sheet.jsonl"
-        path.write_bytes(e._dump({**r, "relevant": r["source_id"] in relevant or None}
-                                 for r in contract.read_rows(path.read_bytes())))
-
     def test_audit_counts_rejected_relevant_sources_without_labels(self):
         # One source shares two of a longer claim's eight content words: 25%.
         long = replace(CLAIMS[0], text="Invented topic0 alpha beta gamma delta epsilon zeta")
-        audit = self.tmp / "audit"
         with mock.patch.object(e, "load_claims", lambda: [long, *CLAIMS[1:]]):
-            e.write_audit(self.sources, audit)
-            row = contract.read_rows((audit / "sheet.jsonl").read_bytes())[0]
+            e.write_audit(self.sources, self.tmp / "audit2")
+            row = contract.read_rows((self.tmp / "audit2/sheet.jsonl").read_bytes())[0]
             self.assertEqual(set(row), {"source_id", "claim", "closest_passage", "document_sha256", "relevant"})
-            self.mark(audit, {"S0"})
-            report = e.audit_thresholds(self.sources, audit)
-        self.assertEqual((report["reviewed"], report["reviewed_relevant"], report["sources"]), (1, 1, CASES))
+            mark(self.tmp / "audit2", {"S0"})
+            report = e.decide_threshold(self.sources, self.tmp / "audit2")
+            with self.assertRaisesRegex(ValueError, "with min_claim_coverage 0.2"):
+                e.write_plan(self.sources, self.tmp / "plan2", self.tmp / "audit2", report["audit_sha256"])
+            changed = json.loads(e._protocol_bytes())
+            changed["parameters"]["min_claim_coverage"] = 0.2
+            with mock.patch.object(e, "_protocol_bytes", lambda: canonical(changed)):
+                e.check_audit(self.sources, self.tmp / "audit2", report["audit_sha256"])
+                changed["parameters"]["max_passages"] = 2
+                with self.assertRaisesRegex(ValueError, "audited one"):
+                    e.check_audit(self.sources, self.tmp / "audit2", report["audit_sha256"])
+        self.assertEqual((report["rows_used"], report["relevant_in_rows_used"], report["rows"]), (CASES, 1, CASES))
         self.assertEqual([t["relevant_sources_rejected"] for t in report["thresholds"]], [0, 1, 1])
         self.assertEqual([t["claims_with_passages"] for t in report["thresholds"]], [CASES, CASES - 1, CASES - 1])
-        self.assertEqual(report["threshold_to_freeze"], 0.2)      # the one relevant source is rejected
+        self.assertEqual(report["threshold_to_freeze"], 0.2)
         self.assertEqual(self.label_reads, [])
 
     def test_threshold_rule(self):
         audit = e._protocol_document()["threshold_audit"]
 
         def choose(rejected, relevant, impossible=False):
-            options = [{"min_claim_coverage": t, "relevant_sources_rejected": rejected,
-                        "class_minimum_impossible": impossible} for t in audit["min_claim_coverage"]]
-            return e.choose_threshold(options, relevant, 0.3, audit)
-        self.assertEqual([choose(0, 50), choose(5, 50), choose(6, 50), choose(0, 50, True), choose(0, 0)],
-                         [0.3, 0.3, 0.2, 0.2, None])
+            options = [{"min_claim_coverage": t, "relevant_sources_rejected": rejected if t == 0.3 else 0,
+                        "class_minimum_impossible": impossible and t == 0.3} for t in audit["min_claim_coverage"]]
+            return e.choose_threshold(options, relevant, audit)
+        self.assertEqual([choose(0, 50), choose(5, 50), choose(6, 50), choose(0, 50, True), choose(0, 0, True),
+                          choose(0, 0)], [0.3, 0.3, 0.2, 0.2, 0.2, None])
+
+    def test_review_amount_is_fixed_in_advance(self):
+        audit = e._protocol_document()["threshold_audit"]
+        self.assertEqual((audit["review_rows"], audit["min_relevant"]), (200, 50))
+
+        def used(*marks):
+            return len(e.required_marks(list(enumerate(marks)), audit))
+        enough, few = [True] * 50 + [False] * 150, [True] * 49 + [False] * 151
+        self.assertEqual(used(*enough, *[None] * 100), 200)
+        self.assertEqual(used(*enough, *[True] * 100), 200)     # extra marks do not count
+        self.assertEqual(used(*few, *[False] * 100), 300)
+        self.assertEqual(used(True, False), 2)
+        for marks, message in (([*enough[:-1], None, True], "first 200"), ([*few, None], "whole sheet"),
+                               ([True, None], "first 2 ")):
+            with self.assertRaisesRegex(ValueError, message):
+                used(*marks)
+
+    def test_audit_starts_only_from_the_primary_threshold(self):
+        self.use_protocol(replace(PROTOCOL, min_claim_coverage=0.4))
+        for step, folder in ((e.write_audit, self.tmp / "audit2"), (e.decide_threshold, self.audit)):
+            with self.assertRaisesRegex(ValueError, "primary"):
+                step(self.sources, folder)
+
+    def test_plan_needs_the_registered_audit(self):
+        def plan(sha=self.audit_sha):
+            return e.write_plan(self.sources, self.tmp / "plan2", self.audit, sha)
+        self.assertEqual(self.manifest["audit_sha256"], self.audit_sha)
+        with self.assertRaisesRegex(ValueError, "registered"):
+            plan("0" * 64)
+        path = self.audit / "decision.json"
+        forged = canonical({**json.loads(path.read_text()), "threshold_to_freeze": 0.2})
+        path.write_bytes(forged)
+        with self.assertRaisesRegex(ValueError, "does not follow"):
+            plan(sha256(forged))
+        e.write_audit(self.sources, self.tmp / "audit2")
+        with self.assertRaises(FileNotFoundError):
+            e.write_plan(self.sources, self.tmp / "plan2", self.tmp / "audit2", self.audit_sha)
+        mark(self.tmp / "audit2", set())
+        nothing = e.decide_threshold(self.sources, self.tmp / "audit2")
+        with self.assertRaisesRegex(ValueError, "no relevant source"):
+            e.write_plan(self.sources, self.tmp / "plan2", self.tmp / "audit2", nothing["audit_sha256"])
+        self.assertFalse((self.tmp / "plan2").exists())
 
     def test_stale_or_altered_audit_is_refused(self):
-        audit = self.tmp / "audit"
-        e.write_audit(self.sources, audit)
-        self.mark(audit, {"S0"})
-        e.audit_thresholds(self.sources, audit)
         changed = [replace(CLAIMS[0], text=CLAIMS[0].text + " again"), *CLAIMS[1:]]
         with mock.patch.object(e, "load_claims", lambda: changed), self.assertRaisesRegex(ValueError, "other sources"):
-            e.audit_thresholds(self.sources, audit)
-        path = audit / "sheet.jsonl"
+            e.audit_report(self.sources, self.audit)
+        path = self.audit / "sheet.jsonl"
         good = path.read_bytes()
         rows = contract.read_rows(good)
         for bad in (rows[1:], rows[::-1], [{**rows[0], "closest_passage": "other"}, *rows[1:]],
                     [{**rows[0], "relevant": "yes"}, *rows[1:]]):
             path.write_bytes(e._dump(bad))
             with self.assertRaisesRegex(ValueError, "relevant"):
-                e.audit_thresholds(self.sources, audit)
+                e.audit_report(self.sources, self.audit)
+        path.write_bytes(good)
         with (self.sources / "sources.jsonl").open("ab") as file:
             file.write(b"\n")
-        path.write_bytes(good)
         with self.assertRaisesRegex(ValueError, "other sources"):
-            e.audit_thresholds(self.sources, audit)
+            e.audit_report(self.sources, self.audit)
 
     def test_audit_sheet_is_refused_inside_a_repository(self):
         (self.tmp / "repo/.git").mkdir(parents=True)

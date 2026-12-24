@@ -322,7 +322,7 @@ class ProjectInputs(unittest.TestCase):
         opened, real = set(), Path.read_bytes
         with mock.patch.object(Path, "read_bytes", lambda path: opened.add(path.name) or real(path)):
             claims, rows = e.load_claims(), e.collection_worklist()
-        self.assertEqual(opened, {"claims.jsonl", "citations.jsonl"})
+        self.assertEqual(opened, {"protocol.json", "claims.jsonl", "citations.jsonl"})
         self.assertEqual((len(claims), len({c.group for c in claims}), len(rows)), (120, 100, 743))
         self.assertEqual({frozenset(r) for r in rows}, {frozenset({"claim_id", "url", "needed_before"})})
         for r in e.read_rows(e._pinned("claims")):
