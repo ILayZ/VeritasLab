@@ -434,19 +434,6 @@ def write_csv(path, rows):
         writer = csv.DictWriter(f, fieldnames=list(records[0]), lineterminator="\n")
         writer.writeheader(); writer.writerows(records)
 
-def suppress_small_side_cells(rows, group_keys):
-    """Keep side sample counts but suppress both side summaries if either n<5."""
-    by = defaultdict(dict)
-    for row in rows:
-        by[tuple(row[k] for k in group_keys)][row["side"]] = row
-    for group in by.values():
-        if min(group[side]["pairs"] for side in SPLITS) < 5:
-            for side in SPLITS:
-                row = group[side]
-                for k in ("mean_delta", "median_delta", "positive", "negative", "ties", "positive_direction_frequency"):
-                    row[k] = None
-    return rows
-
 def length_support(pairs):
     """Length-only signs under the exact frozen held-Q4 fit/cal/test support, not a model refit."""
     import numpy as np
@@ -466,7 +453,7 @@ def length_support(pairs):
                                 "mean_delta": float(d.mean()) if n else None, "median_delta": float(np.median(d)) if n else None,
                                 "positive": positive, "negative": negative, "ties": n-positive-negative,
                                 "positive_direction_frequency": (positive + .5*(n-positive-negative))/n if n else None})
-    return suppress_small_side_cells(out, ("split", "question", "feature"))
+    return out
 
 def length_by_side(pairs):
     """Descriptive checks before and after selection, preserving A/B strata."""
@@ -488,7 +475,7 @@ def length_by_side(pairs):
                                     "median_delta": float(np.median(d)) if n else None, "positive": positive,
                                     "negative": negative, "ties": n-positive-negative,
                                     "positive_direction_frequency": (positive + .5*(n-positive-negative))/n if n else None})
-    return suppress_small_side_cells(out, ("split", "question", "support", "feature"))
+    return out
 
 def aggregate_summary(all_stats):
     summary = {}
@@ -539,7 +526,107 @@ def check_prior_fit_direction(effects, directions_rows):
     return {"feature_question_direction_and_sign_p_cells_matched": len(FEATURES)*4,
             "feature_direction_and_significance_flags_matched": len(FEATURES), "absolute_tolerance": 1e-12}
 
+PRIMARY_PUBLIC_COUNTS = (
+    "all_questions_same_sign",
+    "q4_sign_reversal",
+    "same_sign_and_all_significant",
+    "significant_q4_contrast",
+    "significant_friedman",
+)
+
+
+def private_destination(path):
+    """Refuse any resolved destination inside this repository or another Git tree."""
+    target = path.resolve()
+    repo = ROOT.parents[2].resolve()
+    need(not target.is_relative_to(repo), "Detailed audit must be written outside the repository")
+    need(not any((p / ".git").exists() for p in (target, *target.parents)),
+         "Detailed audit must be written outside any Git working tree")
+    return target
+
+
+def project_public(report, side_rows, erratum_sha256):
+    """Strict positive allowlist: no numeric participant-level sufficient statistics.
+
+    Only corpus verification totals, counts of findings over the single primary
+    feature family, and nonnumeric statements derived from private evidence are
+    returned. No fallback or automatic nested-dictionary promotion.
+    """
+    need(report["protocol_sha256"] == sha((ROOT / "protocol.json").read_bytes()),
+         "Unexpected scientific protocol digest")
+    need(erratum_sha256 == sha((ROOT / "protocol.erratum.json").read_bytes()),
+         "Unexpected public release policy digest")
+    sv = report["source_validation"]
+    crosscheck = report["prior_question_shift_fit_direction_crosscheck"]
+    need(len(sv["tables"]) == 7 and sv["source_rows"] == 1568 and sv["source_speakers"] == 196
+         and sv["source_pairs"] == 784 and sv["all_127_features_cross_checked"] is True
+         and report["verified_original_case_joins"] == 1568 and report["verified_pair_manifest_joins"] == 784
+         and crosscheck["feature_question_direction_and_sign_p_cells_matched"] == 508
+         and crosscheck["feature_direction_and_significance_flags_matched"] == 127,
+         "Corpus verification totals differ")
+    primary = report["effect_summary"]["fit_eligible"]
+    counts = {}
+    for field in PRIMARY_PUBLIC_COUNTS:
+        count = primary[field]
+        need(type(count) is int and 0 <= count <= 127, "Invalid public feature-family count")
+        counts[field] = count
+    q4 = report["length_forecast_replay"]["4"]
+    need((q4["wins"], q4["losses"], q4["ties"], q4["eligible"], q4["planned"]) == (2,40,0,42,66)
+         and q4["calibration_slope"] > 0 and not q4["negative_slope_neutral"],
+         "Historical length-arm verification differs")
+    subset = {(r["side"], r["question"], r["feature"]): r for r in side_rows
+              if r["split"] == "all_partitions" and r["support"] == "all_source"
+              and r["side"] in SPLITS and r["feature"] in ("word_count_id", "audio_duration")
+              and r["question"] in (1, 4)}
+    need(len(subset) == 8 and all(subset[side, 1, f]["median_delta"] < 0 <
+         subset[side, 4, f]["median_delta"] for side in SPLITS for f in ("word_count_id", "audio_duration")),
+         "Expected source-level reversal not verified")
+    primary_selection = primary["selection_descriptive_comparison"]
+    need(any(v["non_nuisance_sign_class_changes_vs_all"] > 0 for v in primary_selection.values()),
+         "Expected selection contrast not verified")
+    need(report["new_model_fits"] == 0 and report["strict_raw_media_eligible"] == 0,
+         "Unexpected new model or strict-media eligibility")
+    # Build exactly this object. Never serialize the private report, any private
+    # row or any per-feature, side, partition, support or question table here.
+    return {
+        "schema_version": 2,
+        "public_release": "coarse_summary_v2",
+        "scope": "Retrospective controlled-task audit; no factuality or intent inference",
+        "protocol_sha256": report["protocol_sha256"],
+        "privacy_erratum_sha256": erratum_sha256,
+        "integrity": {
+            "source_tables_verified": 7,
+            "source_case_joins_verified": 1568,
+            "source_participants_verified": 196,
+            "pair_manifest_joins_verified": 784,
+            "distinct_table_feature_checks_verified": 127,
+            "prior_direction_and_sign_p_cells_verified": 508,
+            "prior_direction_and_significance_flags_verified": 127,
+            "frozen_exclusion_masks_verified": True,
+        },
+        "primary_fit_feature_family": {"selected_features": 127, **counts},
+        "conclusions": {
+            "historical_length_arm_replay_verified": True,
+            "negative_calibration_not_explanation": True,
+            "source_length_reversal_present_before_exclusion_in_both_observed_sides": True,
+            "condition_question_related_selection_observed": True,
+            "actual_recording_order_and_prompt_wording_unresolved": True,
+            "exposed_test_descriptive_not_model_selection": True,
+        },
+        "new_model_fits": 0,
+        "strict_independent_raw_media_gate_met": False,
+        "detailed_results": "Owner-private aggregate archive only; not included in the public projection",
+    }
+
+
 def run(args):
+    output = private_destination(args.private_output)
+    public = args.public_output.resolve() if args.public_output is not None else None
+    if public is not None:
+        need(public != output and not public.is_relative_to(output) and not output.is_relative_to(public),
+             "Separate public and private output directories required")
+        need(not public.exists(), "Public output directory already exists")
+    need(not output.exists(), "Private output directory already exists")
     import numpy as np
     import pandas as pd
     import scipy
@@ -560,7 +647,6 @@ def run(args):
     forecast_replay = audit_forecasts(pairs, forecasts, pair_report)
     attrition_rows = attrition(pairs)
     lsupport = length_support(pairs)
-    output = args.output
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     all_stats = {}
     hashes = {}
@@ -576,8 +662,9 @@ def run(args):
     p = output / "length-held-q4-support.aggregate.csv"
     write_csv(p, lsupport)
     hashes[p.name] = sha(p.read_bytes())
+    side_rows = length_by_side(pairs)
     p = output / "length-by-side.aggregate.csv"
-    write_csv(p, length_by_side(pairs))
+    write_csv(p, side_rows)
     hashes[p.name] = sha(p.read_bytes())
     directions_verified = check_prior_fit_direction(all_stats["fit_eligible"][0], all_stats["fit_eligible"][2])
     report = {"scope": "post-hoc descriptive audit; no model fitting, inversion or independent real-world factuality evaluation",
@@ -590,15 +677,21 @@ def run(args):
               "attrition": attrition_rows, "effect_summary": aggregate_summary(all_stats), "aggregate_csv_sha256": hashes,
               "recording_order": {"observed": "one A/B side per participant and Q1-Q4 IDs agree across all source tables",
                                   "unobserved": "actual recording timestamps/order, stimulus-to-question wording, participant-level counterbalancing adherence; CSV row order is not chronology"},
-              "private_publication": "none; aggregate only", "new_model_fits": 0, "strict_raw_media_eligible": 0}
+              "private_publication": "owner-private detailed aggregate audit; never publish these artifacts", "new_model_fits": 0, "strict_raw_media_eligible": 0}
     write_json(output / "report.aggregate.json", report)
-    print("Aggregate audit complete", sha((output / "report.aggregate.json").read_bytes()))
-    print(json.dumps({k: {x: v for x, v in m.items() if x != "length_effects"} for k, m in report["effect_summary"].items()}, indent=2))
+    print("Owner-private detailed audit complete; no granular results emitted.")
+    if public is not None:
+        projected = project_public(report, side_rows, sha((ROOT / "protocol.erratum.json").read_bytes()))
+        public.mkdir(mode=0o700, parents=True, exist_ok=False)
+        write_json(public / "report.aggregate.json", projected)
+        print("Coarse public projection SHA-256", sha((public / "report.aggregate.json").read_bytes()))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("source", "blind", "keydir", "paired", "predictions", "output"):
+    for name in ("source", "blind", "keydir", "paired", "predictions"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--private-output", type=Path, required=True, help="Required owner-private destination outside every Git working tree")
+    parser.add_argument("--public-output", type=Path, help="Optional separate coarse summary directory; no detailed artifacts")
     run(parser.parse_args())
 
 if __name__ == "__main__":

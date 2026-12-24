@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import tempfile
 from pathlib import Path
 import unittest
 
@@ -53,15 +54,16 @@ class Q4AuditTests(unittest.TestCase):
         self.assertEqual(x["paired_missingness_difference_positive_minus_negative"], .2)
         self.assertEqual(x["exclusion_reasons_by_condition"]["positive"], {"synthetic": 3})
 
-    def test_suppress_small_side_statistics(self):
-        keys = dict(split="fit", question=1, feature="synthetic", mean_delta=1., median_delta=1.,
-                    positive=1, negative=1, ties=1, positive_direction_frequency=.5)
-        rows = [dict(keys, side="all", pairs=13), dict(keys, side="A", pairs=10), dict(keys, side="B", pairs=3)]
-        got = audit.suppress_small_side_cells(rows, ("split", "question", "feature"))
-        self.assertEqual(got[0]["mean_delta"], 1.)
-        self.assertIsNone(got[1]["median_delta"])
-        self.assertIsNone(got[2]["positive"])
-        self.assertEqual(got[2]["pairs"], 3)
+    def test_private_destination_outside_git_tree(self):
+        with self.assertRaisesRegex(ValueError, "outside the repository"):
+            audit.private_destination(ROOT / "detailed")
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            (base / ".git").mkdir()
+            with self.assertRaisesRegex(ValueError, "outside any Git working tree"):
+                audit.private_destination(base / "nested" / "detailed")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(audit.private_destination(Path(d) / "detailed"), Path(d).resolve() / "detailed")
 
     @unittest.skipUnless(HAS_NUMPY, "Local numerical audit requires NumPy")
     def test_weighted_paired_statistics_and_constant_dz(self):
@@ -92,50 +94,67 @@ class Q4AuditTests(unittest.TestCase):
         self.assertEqual(y["n"], 0)
         self.assertEqual(y["mean_ci95"], [None, None])
 
-    def test_public_artifacts_and_denominators(self):
+    def test_closed_public_release_and_protocol_erratum(self):
         p = ROOT / "aggregate"
+        self.assertEqual([x.name for x in p.iterdir()], ["report.aggregate.json"])
         r = json.loads((p / "report.aggregate.json").read_text())
+        self.assertEqual(set(r), {"schema_version", "public_release", "scope", "protocol_sha256",
+                                  "privacy_erratum_sha256", "integrity", "primary_fit_feature_family",
+                                  "conclusions", "new_model_fits", "strict_independent_raw_media_gate_met",
+                                  "detailed_results"})
+        self.assertEqual(r["schema_version"], 2)
+        self.assertEqual(r["public_release"], "coarse_summary_v2")
+        self.assertEqual(r["protocol_sha256"], "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8")
         self.assertEqual(r["protocol_sha256"], hashlib.sha256((ROOT / "protocol.json").read_bytes()).hexdigest())
-        self.assertEqual(r["input_artifacts_sha256"], audit.PINS)
-        self.assertEqual((r["verified_original_case_joins"], r["verified_pair_manifest_joins"]), (1568, 784))
-        self.assertEqual(r["prior_question_shift_fit_direction_crosscheck"]["feature_question_direction_and_sign_p_cells_matched"], 508)
-        self.assertEqual(r["source_validation"]["aggregate_exclusions_recomputed"],
-                         {"cross_speaker_exact_transcript": 169, "identical_feature_vector": 14})
+        self.assertEqual(r["privacy_erratum_sha256"], hashlib.sha256((ROOT / "protocol.erratum.json").read_bytes()).hexdigest())
+        self.assertEqual(set(r["integrity"]), {"source_tables_verified", "source_case_joins_verified",
+            "source_participants_verified", "pair_manifest_joins_verified", "distinct_table_feature_checks_verified",
+            "prior_direction_and_sign_p_cells_verified", "prior_direction_and_significance_flags_verified",
+            "frozen_exclusion_masks_verified"})
+        self.assertEqual(r["primary_fit_feature_family"], {"selected_features":127, "all_questions_same_sign":13,
+            "q4_sign_reversal":69, "same_sign_and_all_significant":0,
+            "significant_q4_contrast":19, "significant_friedman":42})
+        self.assertEqual(set(r["conclusions"]), {"historical_length_arm_replay_verified",
+            "negative_calibration_not_explanation", "source_length_reversal_present_before_exclusion_in_both_observed_sides",
+            "condition_question_related_selection_observed", "actual_recording_order_and_prompt_wording_unresolved",
+            "exposed_test_descriptive_not_model_selection"})
+        self.assertTrue(all(type(v) is bool for v in r["conclusions"].values()))
         self.assertEqual(r["new_model_fits"], 0)
-        self.assertEqual(r["strict_raw_media_eligible"], 0)
-        for f, digest in r["aggregate_csv_sha256"].items():
-            self.assertEqual(hashlib.sha256((p/f).read_bytes()).hexdigest(), digest)
-        for name in ("fit_eligible", "fit_all", "test_eligible", "test_all"):
-            with (p / (name + ".effects.aggregate.csv")).open(newline="") as stream:
-                effects = list(csv.DictReader(stream))
-            self.assertEqual(len(effects), 128 * 4)
-            self.assertEqual({(v["feature"], int(v["question"])) for v in effects},
-                             {(f, q) for f in audit.MEASUREMENTS for q in audit.QUESTIONS})
-            for row in effects:
-                self.assertEqual(int(row["n"]), sum(int(row[k]) for k in ("positive", "negative", "ties")))
-                self.assertAlmostEqual(float(row["direction"]), (int(row["positive"]) + .5*int(row["ties"])) / int(row["n"]))
-                if row["feature"] == "audio_duration":
-                    self.assertEqual(row["p_sign"], "")
-                else:
-                    self.assertAlmostEqual(float(row["p_sign_bonferroni"]), min(1., float(row["p_sign"]) * 508))
-            with (p / (name + ".interaction.aggregate.csv")).open(newline="") as stream:
-                inter = list(csv.DictReader(stream))
-            self.assertEqual(len(inter), 128)
-            self.assertEqual({row["feature"] for row in inter}, set(audit.MEASUREMENTS))
-            for row in inter:
-                if row["feature"] != "audio_duration":
-                    self.assertAlmostEqual(float(row["p_sign_bonferroni"]), min(1., float(row["p_sign"])*254))
-                    self.assertAlmostEqual(float(row["friedman_p_bonferroni"]), min(1., float(row["friedman_p"])*254))
-        fit = r["effect_summary"]["fit_eligible"]
-        self.assertEqual((fit["all_questions_same_sign"], fit["same_sign_and_all_significant"], fit["q4_sign_reversal"]), (13,0,69))
-        self.assertEqual((fit["significant_q4_contrast"], fit["significant_friedman"]), (19,42))
-        for row in r["attrition"]:
-            self.assertEqual(row["planned_pairs"], sum(row[k] for k in ("complete", "positive_only_missing", "negative_only_missing", "both_missing")))
-            self.assertEqual(row["positive_eligible_rows"], row["complete"]+row["negative_only_missing"])
-            self.assertEqual(row["negative_eligible_rows"], row["complete"]+row["positive_only_missing"])
-        q4 = r["length_forecast_replay"]["4"]
-        self.assertEqual((q4["wins"], q4["losses"], q4["ties"], q4["eligible"], q4["planned"]), (2,40,0,42,66))
-        self.assertGreater(q4["calibration_slope"], 0)
+        self.assertIs(r["strict_independent_raw_media_gate_met"], False)
+
+    def test_allowlist_ignores_nested_sensitive_inputs_and_rejects_bad_counts(self):
+        marker = "SYNTHETIC_PRIVATE_CANARY"
+        synthetic = {
+            "protocol_sha256": hashlib.sha256((ROOT / "protocol.json").read_bytes()).hexdigest(),
+            "private_rows": [{"id": marker, "delta": 123.456}],
+            "source_validation": {"tables": {str(i): {"private": marker} for i in range(7)},
+                                  "source_rows":1568, "source_speakers":196, "source_pairs":784,
+                                  "all_127_features_cross_checked":True, "secret":marker},
+            "verified_original_case_joins":1568, "verified_pair_manifest_joins":784,
+            "prior_question_shift_fit_direction_crosscheck": {
+                "feature_question_direction_and_sign_p_cells_matched":508,
+                "feature_direction_and_significance_flags_matched":127,
+                "full":marker},
+            "effect_summary": {"fit_eligible": {"all_questions_same_sign":13,"q4_sign_reversal":69,
+                "same_sign_and_all_significant":0,"significant_q4_contrast":19,"significant_friedman":42,
+                "selection_descriptive_comparison":{"1":{"non_nuisance_sign_class_changes_vs_all": 1}},
+                "sensitive_stats":marker}, "test_all":{"sensitive_stats":marker}},
+            "length_forecast_replay":{"4":{"wins":2,"losses":40,"ties":0,"eligible":42,"planned":66,
+                "calibration_slope":.7,"negative_slope_neutral":False,"by_side":marker}},
+            "new_model_fits":0,"strict_raw_media_eligible":0,
+        }
+        sides = [{"side": side, "question": q, "feature": feature, "split": "all_partitions",
+                  "support": "all_source", "median_delta": -10 if q == 1 else 10, "private": marker}
+                 for side in ("A","B") for q in (1,4) for feature in ("word_count_id","audio_duration")]
+        digest = hashlib.sha256((ROOT / "protocol.erratum.json").read_bytes()).hexdigest()
+        got = audit.project_public(synthetic, sides, digest)
+        expected = json.loads((ROOT / "aggregate/report.aggregate.json").read_text())
+        self.assertEqual(got, expected)
+        self.assertNotIn(marker, json.dumps(got))
+        self.assertNotIn("123.456", json.dumps(got))
+        synthetic["effect_summary"]["fit_eligible"]["q4_sign_reversal"] = True
+        with self.assertRaisesRegex(ValueError, "Invalid public feature-family count"):
+            audit.project_public(synthetic, sides, digest)
 
 if __name__ == "__main__":
     unittest.main()
