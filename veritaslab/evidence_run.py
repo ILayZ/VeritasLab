@@ -58,8 +58,8 @@ def _marks_checkout(marker):
     return marker.exists() and marker.stat().st_size > 0
 
 
-def private_directory(path):
-    """Create a new owner-only directory outside any Git checkout."""
+def private_place(path):
+    """Resolve a path and refuse one that Git or other users could reach."""
     path = Path(path).absolute()
     real = path.parent.resolve() / path.name
     # These settings can make any folder a checkout without a .git marker.
@@ -67,13 +67,30 @@ def private_directory(path):
             "Unset Git environment overrides before writing private output")
     require(not any(_marks_checkout(p / ".git") for p in (real, *real.parents)),
             "Private output must stay outside a Git repository")
-    missing = [p for p in real.parents if not p.exists()]
-    existing = real.parents[len(missing)].stat().st_mode
+    existing = next(p for p in real.parents if p.exists()).stat().st_mode
     require(not existing & (stat.S_IWGRP | stat.S_IWOTH) or existing & stat.S_ISVTX,
             "Private output cannot go in a folder other users can change")
-    for folder in reversed(missing):
+    return real
+
+
+def private_directory(path):
+    """Create a new owner-only directory outside any Git checkout."""
+    real = private_place(path)
+    for folder in reversed([p for p in real.parents if not p.exists()]):
         folder.mkdir(mode=0o700)
     real.mkdir(mode=0o700)      # fails if it exists: earlier work is never overwritten
+    return real
+
+
+def existing_private_directory(path):
+    """Check a directory made earlier: it may have been moved, copied or opened up since."""
+    real = private_place(path)
+    for item in (real, *real.rglob("*")):
+        info = item.lstat()
+        require(stat.S_ISDIR(info.st_mode) or (item != real and stat.S_ISREG(info.st_mode)),
+                "Private output must hold only real files and folders, not links")
+        require(info.st_uid == os.getuid() and not info.st_mode & 0o077,
+                "Private output must belong to you and be closed to other users")
     return real
 
 
