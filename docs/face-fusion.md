@@ -23,6 +23,26 @@ Source/id mismatch, unknown IDs, duplicate windows, malformed records or non-JSO
 
 The reviewer must verify source-window and actual tracking/cut metadata independently; a boolean in this adapter's input is not proof of true alignment. Upstream audio/video synchronization, original authorized media, detector/cut validation and human target verification are still outstanding for real cases.
 
+## Import a local, pinned OpenFace CSV (optional)
+
+When an authorized researcher already has a reviewed OpenFace export, it can be imported without installing a detector or downloading a model. This adapter does not provide detector execution or validate its accuracy. A raw local MediaPipe/model workflow remains unverified/not provided.
+
+The reviewed tracking manifest is one JSON object on one line:
+```text
+media_sha256, csv_sha256, source_time_origin_ms, all_faces_reviewed,
+shot_inventory_reviewed, cut_times_ms, detector_version, detector_config_sha256
+```
+Hashes must be lower-case SHA-256 hex; both review flags must be true. `source_time_origin_ms` is the independently verified offset of CSV time zero into the source recording, not an automatically inferred offset. `cut_times_ms` is an explicit ascending unique list of reviewed cuts in absolute source time. Both media and detector configuration digests are researcher-supplied provenance; the importer actually checks the CSV bytes against `csv_sha256` and windows against the manifest file SHA-256 in `tracking_run_sha256`. Use a reviewed all-face inventory, not a single-target crop or export that concealed other faces.
+
+CSV requires the OpenFace columns `frame, face_id, timestamp, confidence, success`, and the selected AU intensity columns. Additional columns (such as landmarks) are ignored. Frame IDs must be integral and contiguous (explicit failure rows represent missing detections), track IDs integral and ephemeral, within-frame timestamps identical, unique track IDs per frame, and frame timestamps strictly increasing at millisecond precision. Decimal seconds are rounded to the closest millisecond (half-up) before adding the reviewed origin; invalid, negative or collapsed times fail closed. Multiple candidate tracks are blocked conservatively even if one of them failed tracking. Mark every cut in the window on the next observation (last observation when the cut occurs after it), so cuts between observations cannot become acceptable.
+
+```sh
+python -m veritaslab.openface_csv --windows reviewed-openface-windows.jsonl --csv detector.csv --manifest reviewed-tracking-manifest.jsonl --output imported
+python -m veritaslab.face_features --windows reviewed-openface-windows.jsonl --frames imported/frames.jsonl --output face-run
+```
+
+The OpenFace importer is tested with mock numerical CSV only: known 3-second origin and coefficient velocity, cut after the last sample, missing face/failure row, multiple candidates, duplicate tracks, skipped frame indexes, input hash mismatch, unreviewed manifest and nonmonotone timestamps. The repository has no pinned raw detector/model or verified authorized recording for a real extraction. Do not equate imported coefficients with verified facial movements until an actual detector and alignment review are executed.
+
 ## Synthetic-only grouped seven-arm diagnostic
 
 The current evaluator intentionally **refuses non-synthetic data** and does not open any real development, validation, or test key. The synthetic rows are deterministic artificial numbers, not recordings, face images, or observations of people. Only the toy text probability includes a designed class signal. Synthetic acoustic and facial values are seeded noise independent of the toy label. Do not rank real channels or make claims about deception from this report.
