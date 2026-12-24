@@ -319,10 +319,14 @@ def measure(w, turn, media_sha, pcm_sha, audio_offset_ms):
             "timing_error_bound_ms":1000/rate,"word_count_provenance":provenance}
 
 
-def extract(media_path, turns_path, output_path, decode=False, audio_offset_ms=0):
+def extract(media_path, turns_path, output_path, decode=False, audio_offset_ms=None):
     media_path = Path(media_path).resolve(strict=True)
     if not media_path.is_file():
         raise ValueError("Media must be a local regular file")
+    if decode and audio_offset_ms is None:
+        raise ValueError("Decode requires reviewed audio_offset_ms (0 only if verified)")
+    if audio_offset_ms is None:
+        audio_offset_ms = 0
     if type(audio_offset_ms) is not int:
         raise ValueError("audio_offset_ms must be an integer")
     rows = [validate_turn(r) for r in load_lines(turns_path)]
@@ -357,6 +361,9 @@ def extract(media_path, turns_path, output_path, decode=False, audio_offset_ms=0
         result = from_pcm(media_path)
     if file_sha(media_path)!=media_sha:
         raise ValueError("Source media changed while extracting")
+    # Guard the partition boundary before publishing extracted rows, and again
+    # when independently extracted source files are combined for baselines.
+    check_disjoint(result)
     digest = write_lines(output_path,result)
     return {"rows":len(result),"status_counts":{s:sum(r["status"]==s for r in result)
             for s in ("valid","partial","blocked")},"output_sha256":digest}
@@ -455,8 +462,9 @@ def check_disjoint(rows):
 
     def reject_overlap(buckets, coordinate_offset):
         for windows in buckets.values():
-            # No overlapping prior turns (even different speakers); one exact
-            # decoded PCM reused in a new container also shares its audio clock.
+            # No overlapping prior turns or cross-partition target windows
+            # (even different speakers); exact decoded PCM reused in a new
+            # container also shares its audio clock.
             ordered = sorted(windows,key=lambda r:r["start_ms"]-coordinate_offset(r))
             for i,a in enumerate(ordered):
                 for b in ordered[i+1:]:
@@ -464,6 +472,8 @@ def check_disjoint(rows):
                         break
                     if a["role"]=="prior" or b["role"]=="prior":
                         raise ValueError("Reference windows overlap another window")
+                    if a["split"]!=b["split"]:
+                        raise ValueError("Target windows overlap across benchmark splits")
     reject_overlap(by_media,lambda r:0)
     reject_overlap(by_pcm,lambda r:r["audio_offset_ms"])
 
@@ -505,9 +515,12 @@ def make_baselines(rows):
             z[feature] = (value-entry["median"])/entry["mad_scale"] if (
                 t["status"]!="blocked" and value is not None and entry["status"]=="valid"
             ) else None
-        status = "blocked" if t["status"]=="blocked" or not any(
-            x is not None for x in z.values()
-        ) else "valid" if all(x is not None for x in z.values()) else "partial"
+        if t["status"]=="blocked":
+            status = "blocked"
+        elif not any(x is not None for x in z.values()):
+            status = "no_reference"
+        else:
+            status = "valid" if all(x is not None for x in z.values()) else "partial"
         results.append({"id":t["id"],"speaker":t["speaker"],"group_id":t["group_id"],
                         "split":t["split"],"media_sha256":t["media_sha256"],
                         "start_ms":t["start_ms"],"end_ms":t["end_ms"],

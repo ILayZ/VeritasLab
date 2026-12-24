@@ -2,6 +2,9 @@ import copy
 import hashlib
 import json
 import math
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -130,6 +133,54 @@ class Acoustic(unittest.TestCase):
             self.assertEqual(rr["features"]["duration_ms"],2800)
             self.assertEqual(rr["audio_offset_ms"],500)
 
+    def test_extraction_rejects_cross_split_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); wav=root/"signal.wav"; turns=root/"turns.jsonl";out=root/"out.jsonl"
+            write_wav(wav,synthetic_samples())
+            digest=audio.file_sha(wav)
+            write_jsonl(turns,[turn(id="a",sha=digest),turn(id="b",sha=digest,
+                split="test",group_id="other-group")])
+            with self.assertRaisesRegex(ValueError,"overlap across benchmark splits"):
+                audio.extract(wav,turns,out)
+            self.assertFalse(out.exists())
+
+    @unittest.skipUnless(shutil.which("ffmpeg"),"Optional local ffmpeg not installed")
+    def test_cli_decode_offset_provenance_and_demuxer_whitelist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); wav=root/"signal.wav";flac=root/"signal.flac"
+            turns=root/"turns.jsonl";out=root/"out.jsonl";expected=root/"expected.wav"
+            write_wav(wav,synthetic_samples(16000),16000)
+            subprocess.run(["ffmpeg","-v","error","-i",str(wav),str(flac)],check=True)
+            digest=audio.file_sha(flac)
+            write_jsonl(turns,[turn(sha=digest,start=500,end=3300)])
+            cmd=[sys.executable,"-m","veritaslab.audio","extract","--media",str(flac),
+                 "--turns",str(turns),"--output",str(out),"--decode"]
+            missing=subprocess.run(cmd,capture_output=True,text=True)
+            self.assertNotEqual(missing.returncode,0)
+            self.assertIn("requires reviewed --audio-offset-ms",missing.stderr)
+            with self.assertRaisesRegex(ValueError,"requires reviewed audio_offset_ms"):
+                audio.extract(flac,turns,out,decode=True)
+            self.assertFalse(out.exists())
+            subprocess.run(cmd+["--audio-offset-ms","500"],check=True,capture_output=True)
+            row=audio.load_lines(out)[0]
+            audio.validate_feature_row(row)
+            self.assertEqual(row["status"],"valid")
+            self.assertEqual(row["media_sha256"],digest)
+            self.assertEqual(row["audio_offset_ms"],500)
+            self.assertEqual(row["sample_rate_hz"],16000)
+            self.assertEqual(row["features"]["duration_ms"],2800)
+            self.assertAlmostEqual(row["features"]["f0_median_hz"],200,delta=2)
+            subprocess.run(["ffmpeg","-v","error","-i",str(flac),"-ar","16000","-ac","1",
+                            "-c:a","pcm_s16le",str(expected)],check=True)
+            self.assertEqual(row["pcm_sha256"],audio.file_sha(expected))
+            self.assertNotEqual(row["pcm_sha256"],digest)
+            # Even valid FLAC bytes in a playlist-named file must be rejected.
+            unsupported=root/"signal.m3u8"
+            shutil.copyfile(flac,unsupported)
+            with self.assertRaisesRegex(ValueError,"Unsupported local media extension"):
+                audio.extract(unsupported,turns,root/"bad.jsonl",decode=True,audio_offset_ms=500)
+            self.assertFalse((root/"bad.jsonl").exists())
+
     def test_silence_clipping_and_short_turn_blocked(self):
         for samples,flag,endpoint in (([0.0]*8000,"insufficient_active_audio",1000),
                 ([1.0]*8000,"clipping",1000),([0.1]*4000,"window_too_short",500)):
@@ -192,7 +243,7 @@ class Baseline(unittest.TestCase):
             audio.make_baselines(refs+[t,t])
         t=copy.deepcopy(t);t["media_sha256"]="3"*64;t["pcm_sha256"]="4"*64
         out=audio.make_baselines(refs+[t])[0]
-        self.assertEqual(out["status"],"blocked")
+        self.assertEqual(out["status"],"no_reference")
         self.assertEqual(out["excluded_not_prior"],6)
 
     def test_exact_pcm_alias_and_inconsistent_source_provenance(self):
@@ -210,6 +261,31 @@ class Baseline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Inconsistent decoded"):
             audio.make_baselines(refs+[target])
 
+    def test_target_interval_isolation_across_splits(self):
+        refs,t=self.fixtures()
+        other=copy.deepcopy(t)
+        other.update(id="other",group_id="distinct",split="test")
+        with self.assertRaisesRegex(ValueError,"overlap across benchmark splits"):
+            audio.make_baselines(refs+[t,other])
+        # Exact decoded audio with an alias container and shifted source clock.
+        other.update(media_sha256="3"*64,audio_offset_ms=1000,start_ms=31000,end_ms=35000)
+        with self.assertRaisesRegex(ValueError,"overlap across benchmark splits"):
+            audio.make_baselines(refs+[t,other])
+        # Touching half-open endpoints are not overlapping.
+        other.update(start_ms=35000,end_ms=39000)
+        self.assertEqual(len(audio.make_baselines(refs+[t,other])),2)
+        # Repeated windows within one partition can be analyzed descriptively.
+        other.update(split="development",start_ms=31000,end_ms=35000)
+        self.assertEqual(len(audio.make_baselines(refs+[t,other])),2)
+
+    def test_blocked_target_distinct_from_no_reference(self):
+        refs,t=self.fixtures()
+        self.assertEqual(audio.make_baselines([t])[0]["status"],"no_reference")
+        t.update(status="blocked",quality_flags=["speaker_not_verified"],
+                 speaker_verified=False,word_count_provenance=None,
+                 features=dict.fromkeys(audio.FEATURES))
+        self.assertEqual(audio.make_baselines(refs+[t])[0]["status"],"blocked")
+
     def test_cross_source_date_requires_reviewed_exact_prior_time(self):
         refs,t=self.fixtures()
         for prior in refs: prior["recorded_at_utc"]="2020-01-01T10:00:00Z"
@@ -222,7 +298,7 @@ class Baseline(unittest.TestCase):
     def test_insufficient_groups_coverage_and_partial_features(self):
         refs,t=self.fixtures()
         out=audio.make_baselines(refs[:4]+[t])[0]
-        self.assertEqual(out["status"],"blocked")
+        self.assertEqual(out["status"],"no_reference")
         self.assertEqual(out["reference"]["f0_median_hz"]["windows"],4)
         for ref in refs:
             ref["status"]="partial"
@@ -233,12 +309,14 @@ class Baseline(unittest.TestCase):
         self.assertEqual(out["reference"]["speaking_rate_wpm"]["windows"],0)
         self.assertEqual(out["reference"]["f0_median_hz"]["windows"],6)
         for ref in refs: ref["group_id"]="ONE"
-        self.assertEqual(audio.make_baselines(refs+[t])[0]["status"],"blocked")
+        self.assertEqual(audio.make_baselines(refs+[t])[0]["status"],"no_reference")
 
 
 class DerivedArchive(unittest.TestCase):
     def test_historical_replay_is_derived_not_raw_media(self):
         report=audio_archive.replay()
+        self.assertEqual((audio_archive.ROOT/"audio-archive-replay.json").read_bytes(),
+                         (json.dumps(report,indent=2,sort_keys=True,allow_nan=False)+"\n").encode("utf-8"))
         self.assertEqual([x["frames"] for x in report["clips"]],[553,490])
         for clip in report["clips"]:
             self.assertLessEqual(clip["max_absolute_aggregate_error"],1e-4)

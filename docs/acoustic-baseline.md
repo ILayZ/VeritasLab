@@ -123,12 +123,15 @@ python -m veritaslab.audio baseline --input /local/combined-features.jsonl \
 
 The acoustic schema is validated again. Duplicate IDs, any overlapping prior
 window on a common source or exact decoded PCM (whether with another prior or
-a target), overlapping reference/target group IDs, groups crossing splits,
+a target), overlapping target windows across benchmark partitions (including
+remuxed aliases on a matching PCM clock), overlapping reference/target group IDs, groups crossing splits,
 and inconsistent UTC origins or PCM provenance within one source fail closed. For each target, only rows of the **same reviewed speaker** and role
 `prior` in the distinct reference split are eligible, and each must end no
 later than the target starts. Same-source timing is compared by media offsets;
 cross-source timing is compared by exact reviewed UTC origins, or rejected
-from that reference if unknown. All targets, future records and other speakers
+from that reference if unknown. A single extraction rejects cross-partition overlaps before publication; when
+combining extractions, the baseline checks again across all sources.
+All targets, future records and other speakers
 are excluded from normalization. The exact PCM check also catches identical decoded audio rewrapped in another
 container, but group assignment across re-encoded/re-edited copies remains
 the caller's responsibility. The target's own feature values are
@@ -145,7 +148,11 @@ and scaled median absolute deviation (MAD × 1.4826) of those group medians
 so one abundant group does not dominate. Report support counts, reference
 IDs, median, dispersion and normalized difference. Zero MAD yields null
 standardization, not epsilon amplification. Insufficient coverage yields
-null reference/score. The normalized values are descriptive distances,
+null reference/score. The baseline uses top-level `blocked` only for an invalid
+target, `no_reference` when the target has usable measurements but no applicable
+nonconstant reference (including insufficient coverage), `partial` for some
+normalized features, and `valid` for all. Each per-feature reference entry
+retains its own support and status. The normalized values are descriptive distances,
 not p-values or measured deception indicators. Microphone/recording conditions
 and speaking context can change the reference; comparable speech and adequate
 coverage must be established separately. For other behavioral modalities use
@@ -164,7 +171,11 @@ The synthetic, numerical calibration tests verify 200 Hz periodic signal
 pitch tolerance, an internal 400 ms quiet run and separate 200 ms leading
 and trailing silence at 8/16 kHz, known turn boundaries and timed word
 rate, source/offset checks, unverified/overlap/poor recording flags and
-reference isolation/coverage. They are **not human speech validation**.
+reference isolation/coverage and the committed replay bytes. CI requires ffmpeg
+and runs an actual local FLAC-to-PCM CLI check, verifying explicit clock offset,
+source/decoded SHA-256 and rejection of unsupported playlist extensions. The
+ffmpeg test is skipped on local machines without the optional decoder. These
+are **not human speech validation**.
 
 The archived pitch/RMS frame records for the two historical interviews are
 already present in Git. The derived-frame replay validates their target-window
