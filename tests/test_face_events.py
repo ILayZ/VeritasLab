@@ -136,6 +136,21 @@ class FaceEventsTests(unittest.TestCase):
         changed=dict(dupe);changed["media_sha256"]="a"*64
         with self.assertRaises(ValueError):compare(results,[changed])
 
+    def test_reviewer_id_aliases_do_not_establish_independence(self):
+        w,f,r=fixtures()
+        results=extract_all(w,f)
+        for ids in (["reviewer", "reviewer "], [" reviewer", "other"],
+                    ["reviewer", "REVIEWER"], ["reviewer", "reviewer"],
+                    ["reviewer", "revıewer"], ["reviewer", "other\u200b"]):
+            with self.subTest(ids=ids):
+                changed=dict(r[0], reviewer_ids=ids)
+                with self.assertRaisesRegex(ValueError, "Malformed review inventory"):
+                    compare(results,[changed])
+        single=dict(r[0], reviewer_ids=["reviewer"])
+        self.assertEqual(compare(results,[single])["synthetic"]["review_eligible"],0)
+        distinct=dict(r[0], reviewer_ids=["Reviewer_A", "reviewer_b"])
+        self.assertEqual(compare(results,[distinct])["synthetic"]["review_eligible"],1)
+
     def test_unreviewed_not_negative_and_malformed_span(self):
         w,f,r=make("review")
         r["independent_review"]=False

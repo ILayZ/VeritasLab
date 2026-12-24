@@ -71,7 +71,9 @@ before scoring. No blendshape mapping from AUs is inferred.
 For evaluation each review JSONL record has id, media_sha256,
 tracking_run_sha256, schema, source_kind, channel, start_us/end_us,
 review_complete, independent_review, reviewer_ids (at least two distinct
-for eligibility), evidence_ref, and ordered nonoverlapping spans
+for eligibility, each 1–96 ASCII alphanumeric/underscore/hyphen characters,
+starting alphanumeric, no whitespace; case-folded duplicates rejected for
+identity review), evidence_ref, and ordered nonoverlapping spans
 {onset_us, peak_us, offset_us}. Positive spans must belong to the defined
 80–500 ms short-event duration class and be inside the exact window. The
 review flags are declarations, not proof: use independently timed observable

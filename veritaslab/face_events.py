@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import re
 import statistics
 from pathlib import Path
 
@@ -236,6 +237,12 @@ def extract_all(windows, frames):
     return [extract(w, grouped[w["id"]]) for w in windows]
 
 
+def reviewer_id(value):
+    """Opaque ASCII reviewer IDs; case aliases cannot establish independence."""
+    return (isinstance(value, str) and value.isascii() and
+            re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,95}", value.casefold()) is not None)
+
+
 def validate_review(r):
     if (not isinstance(r, dict) or set(r) != REVIEW_FIELDS or not text(r["id"]) or
         not sha(r["media_sha256"]) or not sha(r["tracking_run_sha256"]) or
@@ -245,8 +252,8 @@ def validate_review(r):
         not integer(r["start_us"]) or not integer(r["end_us"], 1) or
         r["start_us"] >= r["end_us"] or
         not boolean(r["review_complete"]) or not boolean(r["independent_review"]) or
-        not isinstance(r["reviewer_ids"], list) or not all(text(s) for s in r["reviewer_ids"]) or
-        len(r["reviewer_ids"]) != len(set(r["reviewer_ids"])) or
+        not isinstance(r["reviewer_ids"], list) or not all(reviewer_id(s) for s in r["reviewer_ids"]) or
+        len(r["reviewer_ids"]) != len({s.casefold() for s in r["reviewer_ids"]}) or
         not text(r["evidence_ref"]) or not isinstance(r["spans"], list)):
         raise ValueError("Malformed review inventory")
     last = r["start_us"]
