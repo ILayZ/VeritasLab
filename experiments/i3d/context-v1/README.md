@@ -112,7 +112,7 @@ provenance or train a model.
 ```sh
 python -m unittest discover -s tests -p test_i3d_question_context.py -v
 python -m veritaslab.i3d_question_context --synthetic
-python -m veritaslab.i3d_question_context --synthetic | python -m json.tool --sort-keys \
+python -m veritaslab.i3d_question_context --synthetic | python -m json.tool --sort-keys --indent 2 \
   > /tmp/ctx01_fixture.json
 cmp /tmp/ctx01_fixture.json experiments/i3d/context-v1/synthetic-interface.json
 ```
