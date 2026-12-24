@@ -1,0 +1,50 @@
+{
+  "archive_report_sha256": "3c4d7572ddc2acc3ca85a4a5febac2f766c61a8cc531c391aa266612f195ec65",
+  "blind_sha256": {
+    "cal": "bb5419cbf821b0fcd033c56d4d27d7f099e8e07cf1289263bdda8a2d3b8b2c86",
+    "fit": "248936b195d9106f8f82213204a569facad72bb3ff487ada266e63d776b2fac7",
+    "test": "62bce484e7309be58b4b342a6e629f6be1981ad60624e80d8d5266d8fd89e41c"
+  },
+  "fit_calibration_support": {
+    "all_questions": {
+      "cal": {
+        "eligible_rows": 217,
+        "eligible_speakers": 30,
+        "planned_rows": 240,
+        "planned_speakers": 30
+      },
+      "fit": {
+        "eligible_rows": 715,
+        "eligible_speakers": 99,
+        "planned_rows": 800,
+        "planned_speakers": 100
+      }
+    },
+    "heldout_q4": {
+      "cal": {
+        "eligible_rows": 160,
+        "eligible_speakers": 30,
+        "planned_rows": 180,
+        "planned_speakers": 30
+      },
+      "fit": {
+        "eligible_rows": 540,
+        "eligible_speakers": 99,
+        "planned_rows": 600,
+        "planned_speakers": 100
+      }
+    }
+  },
+  "metric_definitions": {
+    "accuracy_decided": "(TP + TN) / all decided cases",
+    "brier": "mean squared probability error over valid forecasts, including probability 0.5",
+    "confusion_decided": "TP, FP, TN, FN only for decided cases; abstentions and missing or invalid forecasts excluded",
+    "false_positive_rate": "FP / all planned negatives, including abstentions and missing or invalid forecasts",
+    "positive": "author-assigned deceptive narrative condition (label 1)",
+    "precision": "TP / (TP + FP), conditional on flagged predictions",
+    "recall": "TP / all planned positives, including abstentions and missing or invalid forecasts",
+    "roc_auc": "pairwise ranking over valid forecasts, including ties at probability 0.5",
+    "threshold": "p_positive > 0.5 flags positive; p_positive < 0.5 clears; 0.5 abstains"
+  },
+  "schema_version": 1
+}

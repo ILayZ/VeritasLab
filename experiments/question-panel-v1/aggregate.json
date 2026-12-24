@@ -1,0 +1,87 @@
+{
+  "atomic_claim_groups": 8,
+  "attrition_reasons_claim_groups_nonexclusive": {
+    "audiovisual_alignment_not_independently_reviewed": 8,
+    "claim_only_input_not_reviewed": 8,
+    "complete_exchange_not_independently_reviewed": 8,
+    "dedup_not_complete": 8,
+    "exact_target_clock_not_reviewed": 8,
+    "face_visibility_not_verified": 8,
+    "matching_covariates_not_reviewed": 8,
+    "no_strict_distinct_context_match": 8,
+    "unseen_split_not_frozen": 8
+  },
+  "benchmark_ready": false,
+  "candidate_label_counts": {
+    "contradicted": 4,
+    "supported": 4,
+    "undetermined": 0
+  },
+  "candidate_speakers": 4,
+  "claim_strata_marginal_counts": {
+    "challenge": {
+      "repeated_challenge": 6,
+      "routine": 2,
+      "unknown": 0
+    },
+    "delivery": {
+      "mixed": 0,
+      "notes_visible": 1,
+      "spontaneous_looking": 5,
+      "unknown": 2
+    },
+    "polarity": {
+      "affirmative": 6,
+      "mixed": 1,
+      "negative": 1,
+      "unknown": 0
+    },
+    "question_form": {
+      "closed": 1,
+      "mixed": 6,
+      "open": 1,
+      "unknown": 0
+    },
+    "question_purpose": {
+      "campaign_strategy": 1,
+      "fact_challenge": 4,
+      "policy_position": 1,
+      "regulatory_clarification": 2,
+      "unknown": 0
+    },
+    "stakes": {
+      "other": 0,
+      "public_accountability": 6,
+      "regulatory_accountability": 2,
+      "unknown": 0
+    },
+    "topic": {
+      "election_integrity": 2,
+      "employment": 3,
+      "other": 0,
+      "press_policy": 1,
+      "regulation": 2,
+      "unknown": 0
+    }
+  },
+  "contexts": 6,
+  "distinct_context_matched_candidate_claim_groups": 0,
+  "endpoint": "factual_support",
+  "evidence_reviewed_claim_groups": 8,
+  "full_recordings": 3,
+  "input_manifest_sha256": "15c70b5bf3cdbe5680df7a43d91c5fedae1fb8481e065bc234f6eaf20ea8edbe",
+  "linked_mixed_contexts": 2,
+  "minimum_unseen_speakers": 50,
+  "partial_recordings": 1,
+  "remaining_unseen_speakers": 50,
+  "same_source_opposite_label_groups": 4,
+  "schema": "veritaslab.question-panel.aggregate.v1",
+  "scored": false,
+  "sources": 4,
+  "speaker_contrasts": {
+    "both_labels": 4,
+    "single_or_unresolved": 0
+  },
+  "strict_eligible_claim_groups": 0,
+  "strict_eligible_unseen_speakers": 0
+}
