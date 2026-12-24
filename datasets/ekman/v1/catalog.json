@@ -1,0 +1,780 @@
+{
+  "schema_version": 1,
+  "catalog_version": "1.0.0",
+  "review_date": "2026-12-24",
+  "source_scope": {
+    "project_url": "https://www.paulekman.com/projects/lie-to-me/",
+    "project_status": "Search-indexed project page confirms consultant role; direct retrieval unsuccessful.",
+    "commentary_index": "https://lietome.com/the-science-of-lie-to-me/",
+    "season_guides": [
+      "https://lietome.com/season-1/",
+      "https://lietome.com/season-2/",
+      "https://lietome.com/season-3/"
+    ],
+    "notes": "Numbered series scope is 13/22/13. The S1 index shows 12 titles, so it is not evidence that every episode commentary remains available. All 48 episode numbers are inventoried; only retrieved pages count as reviewed. No episode media or transcripts accessed. The source index asserts episode critique availability, not scientific validation."
+  },
+  "episodes": [
+    {
+      "episode_id": "S01E01",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S01E02",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S01E03",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S01E04",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E05",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E06",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E07",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E08",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E09",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E10",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E11",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E12",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S01E13",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E01",
+      "status": "unavailable",
+      "note": "Attempt to retrieve commentary page failed; no techniques attributed."
+    },
+    {
+      "episode_id": "S02E02",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E03",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E04",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E05",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E06",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E07",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E08",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E09",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E10",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E11",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E12",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E13",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E14",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E15",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E16",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E17",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S02E18",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E19",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E20",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E21",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S02E22",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E01",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S03E02",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S03E03",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E04",
+      "status": "reviewed",
+      "note": "Commentary page retrieved and selected cues cataloged; not film annotation."
+    },
+    {
+      "episode_id": "S03E05",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E06",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E07",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E08",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E09",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E10",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E11",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E12",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    },
+    {
+      "episode_id": "S03E13",
+      "status": "unreviewed",
+      "note": "Numbered episode in series scope; no commentary review attempted."
+    }
+  ],
+  "techniques": [
+    {
+      "technique_id": "EK-ANGER-FEAR",
+      "observable_cue": "Sequential or overlapping short facial movement configurations",
+      "proposed_interpretation": "Ekman proposes that fear and anger can occur in close succession; distinguish the observed sequence from interpreted affect.",
+      "alternative_explanations": [
+        "startle followed by emphasis",
+        "ordinary expression change",
+        "speech or head movement",
+        "reaction to questioning"
+      ],
+      "measurable_features": [
+        "event-to-event lag",
+        "coactivation overlap",
+        "event order",
+        "tracking continuity"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S03E02",
+          "url": "https://lietome.com/season-3/episode-02/",
+          "locator": "Anger + Fear",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary describes affective transitions with potentially brief intervals."
+        },
+        {
+          "episode_id": "S03E02",
+          "url": "https://lietome.com/season-3/episode-02/",
+          "locator": "Anger + Fear",
+          "attribution": "project_hypothesis",
+          "summary": "Test event ordering without assuming subjective feeling or truth."
+        }
+      ],
+      "evidence_gap": "No independently measured event timing or emotion sequence labels in the commentary."
+    },
+    {
+      "technique_id": "EK-CAUSE-TARGET",
+      "observable_cue": "Facial movement attributed by a viewer to a particular emotion",
+      "proposed_interpretation": "Ekman stresses that even identifying emotion does not identify its cause or the person toward whom it is directed.",
+      "alternative_explanations": [
+        "multiple possible triggers",
+        "off-camera stimulus",
+        "private thoughts",
+        "different interpretation by observer"
+      ],
+      "measurable_features": [
+        "movement label confidence",
+        "availability of preceding context",
+        "reviewer disagreement"
+      ],
+      "disposition": "excluded",
+      "sources": [
+        {
+          "episode_id": "S03E01",
+          "url": "https://lietome.com/season-3/episode-01/",
+          "locator": "What Expressions Don’t Tell",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary explicitly separates possible affect from causal target."
+        },
+        {
+          "episode_id": "S03E01",
+          "url": "https://lietome.com/season-3/episode-01/",
+          "locator": "A NOTE FROM DR. EKMAN",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman notes dramatization compresses scientific work and shows greater certainty than his own practice."
+        }
+      ],
+      "evidence_gap": "Causal target cannot be inferred from motion alone; not an admissible deception predictor or label."
+    },
+    {
+      "technique_id": "EK-FEAR",
+      "observable_cue": "Raised and converging brows and changes in eyelid aperture or lip stretch",
+      "proposed_interpretation": "Ekman proposes an affect pattern, with some components easier to pose than others. Do not equate any pattern with concealment.",
+      "alternative_explanations": [
+        "surprise",
+        "bright light",
+        "startle",
+        "acting",
+        "facial anatomy"
+      ],
+      "measurable_features": [
+        "brow rise/convergence",
+        "eyelid aperture",
+        "lip lateral motion",
+        "motion synchrony"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S03E04",
+          "url": "https://lietome.com/season-3/episode-04/",
+          "locator": "Fear",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary distinguishes eye widening from the combined brow movement and discusses voluntary pose."
+        },
+        {
+          "episode_id": "S03E04",
+          "url": "https://lietome.com/season-3/episode-04/",
+          "locator": "Not Always Right",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman acknowledges erroneous veracity judgments and cautions against falsely suspecting nervous truthful people."
+        },
+        {
+          "episode_id": "S03E04",
+          "url": "https://lietome.com/season-3/episode-04/",
+          "locator": "Fear",
+          "attribution": "project_hypothesis",
+          "summary": "Evaluate independently annotated coactivation and separately labeled affect, with confidence gates."
+        }
+      ],
+      "evidence_gap": "Needs independent evidence for recognition, posing and generalization; not a veracity detector."
+    },
+    {
+      "technique_id": "EK-GAZE",
+      "observable_cue": "Change in gaze direction during an answer relative to prior answers",
+      "proposed_interpretation": "Ekman explicitly rejects gaze aversion as sufficient evidence of deception; compare with the same speaker under similar cognitive load.",
+      "alternative_explanations": [
+        "memory retrieval",
+        "careful word choice",
+        "anxiety",
+        "camera position",
+        "visual distraction"
+      ],
+      "measurable_features": [
+        "gaze-away proportion",
+        "transition count",
+        "latency relative to question",
+        "matched within-speaker difference"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Looking While Lying",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary discusses gaze shifts during careful thinking and cautions against the standalone gaze myth."
+        },
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Looking While Lying",
+          "attribution": "project_hypothesis",
+          "summary": "Compare only with reviewed prior turns matched for task and camera."
+        }
+      ],
+      "evidence_gap": "No controlled deception effect or minimum meaningful difference established by this source."
+    },
+    {
+      "technique_id": "EK-HEAD-SPEECH",
+      "observable_cue": "Small nod or shake temporally aligned to spoken affirmative or negative answer",
+      "proposed_interpretation": "Ekman describes head movement that seems inconsistent with words; test observable semantic mismatch, not lying.",
+      "alternative_explanations": [
+        "backchannel",
+        "quotation",
+        "double negation",
+        "different gesture convention",
+        "misalignment"
+      ],
+      "measurable_features": [
+        "head pitch/yaw event",
+        "spoken polarity",
+        "question and answer span",
+        "timing confidence"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Yes or No?",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary singles out a slight nod during a negative utterance."
+        },
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Yes or No?",
+          "attribution": "project_hypothesis",
+          "summary": "Use bilingual/cultural review with abstention for unresolved linguistic context."
+        }
+      ],
+      "evidence_gap": "No reviewed mismatch labels or measured predictive utility in this source."
+    },
+    {
+      "technique_id": "EK-LIP-PRESS",
+      "observable_cue": "Lip compression or tightening during a question or answer",
+      "proposed_interpretation": "Ekman limits interpretation to possible regulation of expression or speech.",
+      "alternative_explanations": [
+        "speaking articulation",
+        "dry lips",
+        "habit",
+        "concentration",
+        "social restraint"
+      ],
+      "measurable_features": [
+        "lip compression magnitude",
+        "event timing",
+        "speech activity overlap",
+        "local baseline deviation"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Famous Lip Presses",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary interprets lip compression narrowly and rejects stronger inference."
+        },
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Famous Lip Presses",
+          "attribution": "project_hypothesis",
+          "summary": "Exclude articulation periods in a movement-detection test."
+        }
+      ],
+      "evidence_gap": "Need independently reviewed events and a control for articulation; no established relation to factual labels."
+    },
+    {
+      "technique_id": "EK-LOW-EXPRESSION",
+      "observable_cue": "Low observable facial or vocal movement compared with a reviewed within-speaker reference",
+      "proposed_interpretation": "Ekman discusses absent expected affect but later acknowledges grave errors when assuming familiarity with a person’s expression patterns. Exclude absence as a deception rule.",
+      "alternative_explanations": [
+        "individual expressive style",
+        "culture",
+        "fatigue",
+        "medication",
+        "trauma response",
+        "camera or audio quality"
+      ],
+      "measurable_features": [
+        "valid facial motion coverage",
+        "within-speaker motion distribution",
+        "voice variability"
+      ],
+      "disposition": "excluded",
+      "sources": [
+        {
+          "episode_id": "S01E02",
+          "url": "https://lietome.com/season-1/episode-02/",
+          "locator": "No Emotion",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary discusses interpreting absent affect; the scenario is not independently validated."
+        },
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Absence of Emotion",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman cautions that expression absence can mislead and emphasizes personal baseline."
+        },
+        {
+          "episode_id": "S01E02",
+          "url": "https://lietome.com/season-1/episode-02/",
+          "locator": "No Emotion",
+          "attribution": "scripted_dramatization",
+          "summary": "The scripted inference from a missing affective response is not a valid factuality label."
+        }
+      ],
+      "evidence_gap": "No expected emotional response can be presumed for a speaker; no individual or claim-level veracity inference supported. Motion coverage may still be studied."
+    },
+    {
+      "technique_id": "EK-MICRO",
+      "observable_cue": "Brief facial movement followed by return toward local baseline",
+      "proposed_interpretation": "Ekman proposes that rapid facial movements can expose a concealed affective response; no implication about claim truth is established.",
+      "alternative_explanations": [
+        "transient ordinary facial movement",
+        "speech articulation",
+        "camera cut or tracker error"
+      ],
+      "measurable_features": [
+        "event duration",
+        "onset/peak/offset",
+        "local baseline amplitude",
+        "face size",
+        "valid frame cadence"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Leakage & Emblematic Slips",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman interprets a brief facial change as an affective leak."
+        },
+        {
+          "episode_id": "S01E02",
+          "url": "https://lietome.com/season-1/episode-02/",
+          "locator": "Micro Expressions",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary describes training to detect fleeting expressions."
+        },
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Leakage & Emblematic Slips",
+          "attribution": "project_hypothesis",
+          "summary": "Test duration and amplitude on reviewed movement labels before any affect task."
+        }
+      ],
+      "evidence_gap": "Episode commentary supplies neither independently timed events nor a blinded estimate of factuality prediction."
+    },
+    {
+      "technique_id": "EK-NAME-REPAIR",
+      "observable_cue": "Given name spoken before adding a surname in the same response",
+      "proposed_interpretation": "Ekman offers a speculative explanation involving the speaker’s relationship with the named person; relationship is not established by this pattern.",
+      "alternative_explanations": [
+        "retrieval delay",
+        "natural correction",
+        "disfluency",
+        "formality",
+        "multilingual naming conventions"
+      ],
+      "measurable_features": [
+        "name-token timing",
+        "pause duration",
+        "repair count",
+        "question context"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Saying First and Last Names",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary explicitly presents a conjecture rather than a demonstrated effect."
+        },
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Saying First and Last Names",
+          "attribution": "project_hypothesis",
+          "summary": "Measure disfluency with exact context and use matched controls; do not infer relationships."
+        }
+      ],
+      "evidence_gap": "No validation of the proposed relationship inference; repair can be studied only as observable behavior."
+    },
+    {
+      "technique_id": "EK-NOSTRIL",
+      "observable_cue": "Change in nostril opening or shape",
+      "proposed_interpretation": "Ekman disputes the dramatic cause inference; at most evaluate whether a movement was observable.",
+      "alternative_explanations": [
+        "breathing effort",
+        "nasal anatomy",
+        "head pose",
+        "lighting",
+        "exercise"
+      ],
+      "measurable_features": [
+        "nostril aperture change",
+        "pose-adjusted baseline",
+        "breathing phase",
+        "quality confidence"
+      ],
+      "disposition": "excluded",
+      "sources": [
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Flared Nostrils",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman questions whether the actor moved his nostrils and rejects the specific motive claim."
+        },
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Flared Nostrils",
+          "attribution": "scripted_dramatization",
+          "summary": "A scripted assertion about motive is not movement or intent ground truth."
+        }
+      ],
+      "evidence_gap": "Low face resolution and respiratory confounds may make this unmeasurable; do not score inferred motive."
+    },
+    {
+      "technique_id": "EK-SAD-BROW",
+      "observable_cue": "Oblique inner-brow motion",
+      "proposed_interpretation": "The commentary associates a particular brow configuration with sadness; emotion interpretation remains a distinct experiment.",
+      "alternative_explanations": [
+        "anatomical variation",
+        "concentration",
+        "pain",
+        "deliberate pose",
+        "detector ambiguity"
+      ],
+      "measurable_features": [
+        "bilateral inner brow elevation",
+        "inner brow angle",
+        "temporal coactivation",
+        "tracking confidence"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Eyebrows Give You Away",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman proposes a brow configuration as a sadness cue."
+        },
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Eyebrows Give You Away",
+          "attribution": "project_hypothesis",
+          "summary": "Measure motion separately from any emotion labels."
+        }
+      ],
+      "evidence_gap": "Voluntary-control assertions and diagnostic validity require independent scientific evidence; source is commentary only."
+    },
+    {
+      "technique_id": "EK-SELF-TOUCH",
+      "observable_cue": "Hand-to-body contact or repetitive self-directed movement during a reply",
+      "proposed_interpretation": "Ekman frames some such gestures as potentially soothing discomfort but explicitly asks for competing explanations to be considered.",
+      "alternative_explanations": [
+        "habit",
+        "itch",
+        "temperature",
+        "pain",
+        "ordinary stress"
+      ],
+      "measurable_features": [
+        "contact count",
+        "contact duration",
+        "body region",
+        "within-speaker change"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E03",
+          "url": "https://lietome.com/season-1/episode-03/",
+          "locator": "Comforting Gestures",
+          "attribution": "ekman_commentary",
+          "summary": "The commentary allows interpretations of discomfort unrelated to falsehood."
+        },
+        {
+          "episode_id": "S01E03",
+          "url": "https://lietome.com/season-1/episode-03/",
+          "locator": "Comforting Gestures",
+          "attribution": "project_hypothesis",
+          "summary": "Measure contact before affect hypotheses."
+        }
+      ],
+      "evidence_gap": "No evidence here establishing that the cue distinguishes true and false propositions."
+    },
+    {
+      "technique_id": "EK-SHRUG",
+      "observable_cue": "One-sided or incomplete shoulder lift accompanying a spoken reply",
+      "proposed_interpretation": "Ekman suggests an incomplete gesture may express uncertainty inconsistent with a spoken assertion.",
+      "alternative_explanations": [
+        "habitual asymmetric posture",
+        "mobility limitation",
+        "ordinary emphasis",
+        "cultural convention"
+      ],
+      "measurable_features": [
+        "left/right shoulder displacement",
+        "gesture duration",
+        "gesture-to-utterance lag",
+        "utterance polarity"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Leakage & Emblematic Slips",
+          "attribution": "ekman_commentary",
+          "summary": "The pilot commentary describes a partial shrug and emphasizes culturally specific gesture meanings."
+        },
+        {
+          "episode_id": "S01E01",
+          "url": "https://lietome.com/season-1/episode-01/",
+          "locator": "Leakage & Emblematic Slips",
+          "attribution": "project_hypothesis",
+          "summary": "Estimate gesture and utterance mismatch after culture and synchronization review."
+        }
+      ],
+      "evidence_gap": "Independent dual-channel annotation, gesture meaning and between-person variation remain unverified."
+    },
+    {
+      "technique_id": "EK-SURPRISE",
+      "observable_cue": "Joint brow elevation, eye widening and jaw opening (or their absence)",
+      "proposed_interpretation": "The commentary distinguishes a combined facial configuration from an isolated brow lift; it does not establish a knowledge or truth label.",
+      "alternative_explanations": [
+        "posed expression",
+        "startle",
+        "speech articulation",
+        "habitual raised brow",
+        "occlusion"
+      ],
+      "measurable_features": [
+        "bilateral brow rise",
+        "eyelid aperture",
+        "jaw displacement",
+        "coactivation timing"
+      ],
+      "disposition": "exploratory",
+      "sources": [
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Not Surprised",
+          "attribution": "ekman_commentary",
+          "summary": "Ekman disputes the classification based on one raised brow without other expected components."
+        },
+        {
+          "episode_id": "S02E17",
+          "url": "https://lietome.com/season-2/episode-17/",
+          "locator": "Not Surprised",
+          "attribution": "project_hypothesis",
+          "summary": "Test movement combinations versus isolated motions with reviewed annotations."
+        }
+      ],
+      "evidence_gap": "Independent emotion labels and spontaneous examples needed; no inference of prior knowledge."
+    }
+  ]
+}

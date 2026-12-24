@@ -1,0 +1,1271 @@
+{
+  "assessments": [
+    {
+      "controls": [
+        "culture and display rules",
+        "speech",
+        "fear and anger co-occurrence",
+        "neutral ambiguous configuration"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "VRIJ2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "General review does not substantiate any narrow cue as a dependable indicator.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Neither the configuration nor a category inference validates claim truth.",
+        "rating": "gap"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "CRIVELLI2016",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Cross-cultural disagreement on fear-like versus threat-like meaning argues against a universal rule.",
+            "uncertainty": null
+          },
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Context sensitivity limits emotion recognition.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Need separate evidence of actual experience; pose labels are not felt emotion.",
+        "rating": "counterevidence"
+      },
+      "features": [
+        "AU04_r",
+        "AU05_r",
+        "AU07_r",
+        "AU20_r",
+        "AU23_r",
+        "AU24_r",
+        "event_to_event_lag_ms",
+        "event_sequence",
+        "coactivation_overlap_ms"
+      ],
+      "hypothesis": "Score observable channel transitions, coactivation and order against independent labels, without choosing an internal-state category.",
+      "limits": "Several channels not in current adapter; no categorical emotion inference.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of brow and eye configuration differences.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of brow and eye configuration differences at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-ANGER-FEAR"
+    },
+    {
+      "controls": [
+        "unrelated event",
+        "interviewer behavior",
+        "temporal co-occurrence without causal link"
+      ],
+      "deception": {
+        "findings": [],
+        "gap": "No veracity inference justified by guessed cause or target.",
+        "rating": "gap"
+      },
+      "disposition": "excluded",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Facial motion alone does not establish experienced emotion, much less its cause.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No independent benchmark supports inferring emotional target or cause from this cue.",
+        "rating": "gap"
+      },
+      "features": [],
+      "hypothesis": "Require explicit documentary or utterance evidence to establish claimed cause and target; otherwise abstain.",
+      "limits": "Excluded as latent inference; usable only as a review warning.",
+      "movement": {
+        "findings": [],
+        "gap": "Target and cause are contextual relationships, not directly measurable facial events.",
+        "rating": "not_applicable"
+      },
+      "technique_id": "EK-CAUSE-TARGET"
+    },
+    {
+      "controls": [
+        "surprise",
+        "illumination",
+        "arousal independent of truth",
+        "speech-related mouth motion"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "VRIJ2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "General review does not substantiate any narrow cue as a dependable indicator.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No fear configuration-specific factuality effect; negative composites do not isolate fear.",
+        "rating": "gap"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "CRIVELLI2016",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The gasping configuration interpreted as fear in one population was interpreted as threatening in the other.",
+            "uncertainty": null
+          },
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Emotion category is not uniquely mapped to facial configuration.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No independently verified fear state in target clips; do not infer fear.",
+        "rating": "counterevidence"
+      },
+      "features": [
+        "AU01_r",
+        "AU02_r",
+        "AU04_r",
+        "AU05_r",
+        "AU20_r",
+        "AU25_r",
+        "AU26_r"
+      ],
+      "hypothesis": "Measure occurrence and co-occurrence of separately annotated movements, not fear.",
+      "limits": "AU05 unavailable in current adapter; explicit missing channel.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of eye widening, brow and mouth motion.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of eye widening, brow and mouth motion at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-FEAR"
+    },
+    {
+      "controls": [
+        "camera position",
+        "visual task and natural gaze",
+        "eye occlusion",
+        "cultural convention"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "pearson_r",
+              "value": 0.027
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 2, gaze aversion",
+            "ref_id": "SPO2007",
+            "relation": "direct",
+            "sample_override": "N=303; k=5 tests",
+            "summary": "Little evidence for greater gaze aversion.",
+            "uncertainty": {
+              "lower": -0.089,
+              "measure": "95_percent_CI_r",
+              "upper": 0.141
+            }
+          },
+          {
+            "effect": {
+              "measure": "pearson_r",
+              "value": -0.011
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 2, combined eye contact",
+            "ref_id": "SPO2007",
+            "relation": "direct",
+            "sample_override": "N=1094; k=20 tests",
+            "summary": "Combined eye-contact estimate near zero.",
+            "uncertainty": {
+              "lower": -0.072,
+              "measure": "95_percent_CI_r",
+              "upper": 0.05
+            }
+          },
+          {
+            "effect": null,
+            "effect_direction": "null",
+            "locator": "Experiments 1–3",
+            "ref_id": "WISEMAN2012",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Specific left/right lying pattern and instruction-based improvement unsupported across all three studies.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No justification for gaze-direction truth scoring; avoid making autism, culture or disability effects look like deceit.",
+        "rating": "counterevidence"
+      },
+      "disposition": "excluded",
+      "emotion": {
+        "findings": [],
+        "gap": "Not an emotion-recognition hypothesis; no emotion output permitted.",
+        "rating": "not_applicable"
+      },
+      "features": [
+        "gaze_azimuth",
+        "gaze_elevation",
+        "gaze_away_rate",
+        "gaze_transition_count",
+        "within_speaker_gaze_away_delta"
+      ],
+      "hypothesis": "Retain only as measurement/quality or shortcut control; no lie-direction hypothesis.",
+      "limits": "Excluded from deceptive feature selection.",
+      "movement": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "interrater_ICC",
+              "value": 0.89
+            },
+            "effect_direction": "not_applicable",
+            "locator": "Experiment 1, Coding of interviews",
+            "ref_id": "WISEMAN2012",
+            "relation": "direct",
+            "sample_override": "32 interview pairs; N=256 coded values",
+            "summary": "Manual upper-left/right gaze coding showed high agreement; not detector validation.",
+            "uncertainty": {
+              "measure": "p_value_upper_bound_exclusive",
+              "value": 0.001
+            }
+          },
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Gaze estimation available in a benchmark toolkit.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Head pose, camera geometry and visible eyes affect gaze confidence; no target-domain validation.",
+        "rating": "direct_support"
+      },
+      "technique_id": "EK-GAZE"
+    },
+    {
+      "controls": [
+        "quotation",
+        "double negation",
+        "listener backchannel",
+        "rhetorical emphasis",
+        "clock shift and edit",
+        "culture-specific gesture"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 0.34
+            },
+            "effect_direction": "increase",
+            "locator": "Table 4, cue 014",
+            "ref_id": "DEP2003",
+            "relation": "adjacent",
+            "sample_override": "N=243; k=7 independent effect sizes",
+            "summary": "Broad impressions of discrepancy show a difference, not a specific nod/word mismatch.",
+            "uncertainty": {
+              "lower": 0.2,
+              "measure": "95_percent_CI_cohen_d",
+              "upper": 0.48
+            }
+          },
+          {
+            "effect": {
+              "measure": "pearson_r",
+              "value": 0.059
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 2, head movements",
+            "ref_id": "SPO2007",
+            "relation": "adjacent",
+            "sample_override": "N=362; k=7 tests",
+            "summary": "General movement frequency inconclusive.",
+            "uncertainty": {
+              "lower": -0.048,
+              "measure": "95_percent_CI_r",
+              "upper": 0.163
+            }
+          },
+          {
+            "effect": {
+              "measure": "pearson_r",
+              "value": -0.091
+            },
+            "effect_direction": "decrease",
+            "locator": "Table 2, nodding",
+            "ref_id": "SPO2007",
+            "relation": "adjacent",
+            "sample_override": "N=590; k=9 tests",
+            "summary": "A small decrease in nod frequency, not speech/gesture contradiction.",
+            "uncertainty": {
+              "lower": -0.17,
+              "measure": "95_percent_CI_r",
+              "upper": -0.007
+            }
+          }
+        ],
+        "gap": "No direct estimate for aligned yes/no disagreement; mismatch is not truth or intent.",
+        "rating": "mixed_weak"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [],
+        "gap": "Not an emotion-recognition hypothesis; no emotion output permitted.",
+        "rating": "not_applicable"
+      },
+      "features": [
+        "gesture_direction",
+        "gesture_onset_ms",
+        "gesture_offset_ms",
+        "clause_polarity",
+        "clause_onset_ms",
+        "clause_offset_ms",
+        "clock_alignment_error_ms"
+      ],
+      "hypothesis": "Measure agreement with independent human labels for explicit affirmation/denial paired with reviewed nod/shake.",
+      "limits": "Ablate incompatible speech and motion; abstain when uncertain.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Head-pose estimation is available for measurement.",
+            "uncertainty": null
+          },
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "MCCLAVE2000",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Head nods have several discourse functions, including inviting listener feedback.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Need independent timing and semantic annotation for exact disagreement, including cultural and backchannel cases.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-HEAD-SPEECH"
+    },
+    {
+      "controls": [
+        "mouth closure during speech",
+        "dry lips",
+        "suppression and ordinary tension",
+        "camera resolution"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 0.16
+            },
+            "effect_direction": "increase",
+            "locator": "Table 3, cue 011",
+            "ref_id": "DEP2003",
+            "relation": "direct",
+            "sample_override": "N=199; k=4 independent effect sizes",
+            "summary": "Small heterogeneous association for lip pressing; insufficient for individual judgment.",
+            "uncertainty": {
+              "lower": 0.01,
+              "measure": "95_percent_CI_cohen_d",
+              "upper": 0.3
+            }
+          }
+        ],
+        "gap": "No replication or incremental validation on independent factuality data; candidate only.",
+        "rating": "mixed_weak"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The face-emotion mapping changes with person, context and culture; posed label agreement does not establish internal state.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Direct emotion ground truth and generalization missing; do not infer emotion from the feature.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "AU23_r",
+        "AU24_r",
+        "lip_contact_duration_ms"
+      ],
+      "hypothesis": "Check human-reviewed lip contact and visible AU onset/offset; later exploratory incremental prediction only with compatible labels.",
+      "limits": "Current adapter lacks AU23/AU24; do not approximate with jaw closure or mouth pucker.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of lip pressing.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of lip pressing at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-LIP-PRESS"
+    },
+    {
+      "controls": [
+        "individual baseline",
+        "motor differences",
+        "face visibility",
+        "camera resolution",
+        "task and fatigue"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 0.12
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 4, cue 017",
+            "ref_id": "DEP2003",
+            "relation": "adjacent",
+            "sample_override": "N=251; k=3 independent effect sizes",
+            "summary": "General facial expressiveness was inconclusive; direction not consistent with reduced movement claim.",
+            "uncertainty": {
+              "lower": -0.05,
+              "measure": "95_percent_CI_cohen_d",
+              "upper": 0.29
+            }
+          }
+        ],
+        "gap": "No benchmark demonstrates that less expression indicates falsity.",
+        "rating": "counterevidence"
+      },
+      "disposition": "excluded",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The face-emotion mapping changes with person, context and culture; posed label agreement does not establish internal state.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Direct emotion ground truth and generalization missing; do not infer emotion from the feature.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "channel_activity_fraction",
+        "within_channel_variation",
+        "event_count_per_second"
+      ],
+      "hypothesis": "Measure only as a nuisance/quality control or separate observable validation; excluded from candidate cue selection.",
+      "limits": "Cannot convert low motion into personality or emotion judgment.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of low facial movement.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of low facial movement at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-LOW-EXPRESSION"
+    },
+    {
+      "controls": [
+        "natural blink and speech articulation",
+        "track switch/cut/occlusion",
+        "matched slower movements",
+        "downsampled native footage"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 0.38
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 2, 0.04–0.20 s",
+            "ref_id": "MAT2018",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Shortest event bin did not distinguish conditions reliably.",
+            "uncertainty": {
+              "measure": "p_value",
+              "value": 0.185
+            }
+          },
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 1.02
+            },
+            "effect_direction": "increase",
+            "locator": "Table 2, <=0.50 s",
+            "ref_id": "MAT2018",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Longer duration bin showed a composite difference in one exploratory instructed task.",
+            "uncertainty": {
+              "measure": "p_value",
+              "value": 0.003
+            }
+          },
+          {
+            "effect": null,
+            "effect_direction": "null",
+            "locator": "Abstract",
+            "ref_id": "JORDAN2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Randomized microexpression training gave no veracity-judgment advantage over sham or no training; overall accuracy below 50%.",
+            "uncertainty": null
+          },
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "LUKE2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Selection and low power can inflate reported cue associations.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No independent evidence of incremental prediction of factual support or spontaneous veracity; threshold search and rarity are serious concerns.",
+        "rating": "mixed_weak"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Facial configuration is not a generally diagnostic readout of felt emotion.",
+            "uncertainty": null
+          },
+          {
+            "effect": {
+              "measure": "selected_five_category_classification_accuracy",
+              "value": 0.6341
+            },
+            "effect_direction": "not_applicable",
+            "locator": "Results, Table 4",
+            "ref_id": "CASME2014",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Selected categories on high-speed clips; no claim-veracity endpoint.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Stimulus, self-report and configuration labels are not interchangeable.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "event_onset_ms",
+        "event_peak_ms",
+        "event_offset_ms",
+        "event_duration_ms",
+        "event_amplitude",
+        "channel_id",
+        "native_face_width_px",
+        "observed_frame_interval_ms"
+      ],
+      "hypothesis": "Against blinded reviewed event spans, estimate onset/offset error, precision and recall at a frozen duration definition; repeat controlled frame-rate/face-size degradation.",
+      "limits": "No emotion or deception label. Event spotting at 200 fps does not validate low-resolution clips.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Methods; Results",
+            "ref_id": "CASME2014",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Human-coded short facial events exist and can be timed at 200 fps. Selected events are not evidence of spotting performance in untrimmed material.",
+            "uncertainty": null
+          },
+          {
+            "effect": {
+              "measure": "proportion_expressions_micro",
+              "value": 0.02
+            },
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "PORTER2008",
+            "relation": "direct",
+            "sample_override": null,
+            "summary": "Very few of the coded expressions were microevents.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No validated minimum face size, frame rate or detection performance on interviews.",
+        "rating": "direct_support"
+      },
+      "technique_id": "EK-MICRO"
+    },
+    {
+      "controls": [
+        "ordinary lexical retrieval",
+        "transcription error",
+        "speaker namesakes",
+        "quotation and multiple referents"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": -0.29
+            },
+            "effect_direction": "decrease",
+            "locator": "Table 7, cue 072",
+            "ref_id": "DEP2003",
+            "relation": "adjacent",
+            "sample_override": "N=183; k=5 independent effect sizes",
+            "summary": "General spontaneous correction was less common among liars; not name substitution specifically.",
+            "uncertainty": {
+              "lower": -0.56,
+              "measure": "95_percent_CI_cohen_d",
+              "upper": -0.02
+            }
+          }
+        ],
+        "gap": "No located direct evidence that a specific name repair predicts veracity; adjacent result cannot be transferred.",
+        "rating": "mixed_weak"
+      },
+      "disposition": "exploratory",
+      "emotion": {
+        "findings": [],
+        "gap": "Not an emotion-recognition hypothesis; no emotion output permitted.",
+        "rating": "not_applicable"
+      },
+      "features": [
+        "given_name_span_ms",
+        "surname_span_ms",
+        "name_completion_gap_ms",
+        "repair_count"
+      ],
+      "hypothesis": "Compare transcript and trusted timing against independently marked given-name-then-surname completions or repairs; do not call completion an error.",
+      "limits": "Spontaneous-correction results do not directly apply to name completion. No deception or personality inference.",
+      "movement": {
+        "findings": [],
+        "gap": "Text/speech observation rather than visual motion.",
+        "rating": "not_applicable"
+      },
+      "technique_id": "EK-NAME-REPAIR"
+    },
+    {
+      "controls": [
+        "breathing and exertion",
+        "head pitch/yaw",
+        "poor lighting",
+        "speaking and illness"
+      ],
+      "deception": {
+        "findings": [],
+        "gap": "No located veracity evidence specific to nostril movement.",
+        "rating": "gap"
+      },
+      "disposition": "excluded",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The face-emotion mapping changes with person, context and culture; posed label agreement does not establish internal state.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Direct emotion ground truth and generalization missing; do not infer emotion from the feature.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "nostril_width_left",
+        "nostril_width_right",
+        "nostril_width_delta"
+      ],
+      "hypothesis": "Measure only as a nuisance/quality control or separate observable validation; excluded from candidate cue selection.",
+      "limits": "No inferred emotion or lie score.",
+      "movement": {
+        "findings": [],
+        "gap": "No isolated nostril-flare detector benchmark was located; landmark proxy requires validation.",
+        "rating": "gap"
+      },
+      "technique_id": "EK-NOSTRIL"
+    },
+    {
+      "controls": [
+        "lighting",
+        "other brow configurations",
+        "speech and facial morphology",
+        "detector resolution"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "VRIJ2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "General review does not substantiate any narrow cue as a dependable indicator.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No cue-specific evidence linking isolated inner brow movement to independently verified falsehood.",
+        "rating": "gap"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The face-emotion mapping changes with person, context and culture; posed label agreement does not establish internal state.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Direct emotion ground truth and generalization missing; do not infer emotion from the feature.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "AU01_r",
+        "browInnerUp",
+        "event_duration_ms",
+        "inner_brow_angle",
+        "bilateral_brow_elevation"
+      ],
+      "hypothesis": "Detect reviewed brow movement without labeling sadness.",
+      "limits": "AU measurements do not identify sadness.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of inner brow raising.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of inner brow raising at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-SAD-BROW"
+    },
+    {
+      "controls": [
+        "itch and grooming",
+        "glasses adjustment",
+        "occluded hands",
+        "interviewer demand"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "pearson_r",
+              "value": 0.018
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 2, adaptors",
+            "ref_id": "SPO2007",
+            "relation": "adjacent",
+            "sample_override": "N=1539; k=27 tests",
+            "summary": "Broader self-adaptor behavior has near-zero weighted association.",
+            "uncertainty": {
+              "lower": -0.03,
+              "measure": "95_percent_CI_r",
+              "upper": 0.072
+            }
+          }
+        ],
+        "gap": "No evidence for a specific nose/face touch rule.",
+        "rating": "counterevidence"
+      },
+      "disposition": "exploratory",
+      "emotion": {
+        "findings": [],
+        "gap": "Not an emotion-recognition hypothesis; no emotion output permitted.",
+        "rating": "not_applicable"
+      },
+      "features": [
+        "hand_body_contact_count",
+        "contact_duration_ms",
+        "contact_region"
+      ],
+      "hypothesis": "Test agreement with manual contact annotations, only where hands and face are visible.",
+      "limits": "Not a sign of lying.",
+      "movement": {
+        "findings": [],
+        "gap": "Hand-to-body contact needs hand and region visibility, explicit contact definition and independent annotations.",
+        "rating": "gap"
+      },
+      "technique_id": "EK-SELF-TOUCH"
+    },
+    {
+      "controls": [
+        "camera roll and torso movement",
+        "seated posture",
+        "uncertainty and emphasis",
+        "clothing and partial visibility"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": {
+              "measure": "cohen_d",
+              "value": 0.04
+            },
+            "effect_direction": "inconclusive",
+            "locator": "Table 4, cue 034",
+            "ref_id": "DEP2003",
+            "relation": "adjacent",
+            "sample_override": "N=321; k=6 independent effect sizes",
+            "summary": "General shrug frequency near zero; does not test a single-sided shrug or its timing.",
+            "uncertainty": {
+              "lower": -0.13,
+              "measure": "95_percent_CI_cohen_d",
+              "upper": 0.21
+            }
+          }
+        ],
+        "gap": "No evidence of useful directional veracity effect for this specific cue.",
+        "rating": "mixed_weak"
+      },
+      "disposition": "exploratory",
+      "emotion": {
+        "findings": [],
+        "gap": "Not an emotion-recognition hypothesis; no emotion output permitted.",
+        "rating": "not_applicable"
+      },
+      "features": [
+        "left_shoulder_elevation",
+        "right_shoulder_elevation",
+        "shoulder_asymmetry",
+        "event_duration_ms"
+      ],
+      "hypothesis": "Reviewers should agree on observable elevation and sidedness independently of verbal content.",
+      "limits": "No assumption of disbelief or lying.",
+      "movement": {
+        "findings": [],
+        "gap": "No reviewed benchmark isolated unilateral versus bilateral shoulder movement; pose coding requires visible shoulders.",
+        "rating": "gap"
+      },
+      "technique_id": "EK-SHRUG"
+    },
+    {
+      "controls": [
+        "speech jaw opening",
+        "unexpected true events",
+        "posed displays",
+        "slow change versus brief event"
+      ],
+      "deception": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "VRIJ2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "General review does not substantiate any narrow cue as a dependable indicator.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No independently validated relationship between timed surprise configuration and claim truth.",
+        "rating": "gap"
+      },
+      "disposition": "testable_measurement",
+      "emotion": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "mixed",
+            "locator": "Abstract",
+            "ref_id": "BARRETT2019",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "The face-emotion mapping changes with person, context and culture; posed label agreement does not establish internal state.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "Direct emotion ground truth and generalization missing; do not infer emotion from the feature.",
+        "rating": "context_limited"
+      },
+      "features": [
+        "AU01_r",
+        "AU02_r",
+        "AU05_r",
+        "AU26_r",
+        "event_duration_ms"
+      ],
+      "hypothesis": "Compare independently reviewed co-occurring motions and duration, without declaring surprise genuine/faked.",
+      "limits": "No fixed duration rule for authenticity.",
+      "movement": {
+        "findings": [
+          {
+            "effect": null,
+            "effect_direction": "not_applicable",
+            "locator": "Abstract",
+            "ref_id": "OPENFACE2018",
+            "relation": "adjacent",
+            "sample_override": null,
+            "summary": "Automated AU and landmark estimation is established in benchmark settings, but not a specific validation of brow raise, eye widen and jaw movement.",
+            "uncertainty": null
+          }
+        ],
+        "gap": "No event-level validation of brow raise, eye widen and jaw movement at target resolution; require reviewed labels and actual detector-channel support.",
+        "rating": "adjacent_support"
+      },
+      "technique_id": "EK-SURPRISE"
+    }
+  ],
+  "catalog_sha256": "3d99f4f5bd8b6b478a78cad8105487731cb05626dda35a908c0b9769c418a160",
+  "catalog_version": "1.0.0",
+  "matrix_version": "1.0.0",
+  "references": [
+    {
+      "access": "abstract",
+      "citation": "Porter & ten Brinke (2008), Reading between the lies",
+      "comparator": "Genuine versus deliberately altered facial display",
+      "doi": "10.1111/j.1467-9280.2008.02116.x",
+      "limitation": "Expression concealment is not factual falsity; selected task and brief expressions were rare. Sample size in persons not verified from abstract.",
+      "population": "Adults producing genuine and deceptive facial displays",
+      "ref_id": "PORTER2008",
+      "sample": "697 expressions; 104,550 frames",
+      "study_type": "experiment",
+      "task": "View emotional or neutral pictures and show genuine, simulated, neutralized or masked displays",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/18466413/"
+    },
+    {
+      "access": "full_text",
+      "citation": "Sporer & Schwandt (2007), Moderators of nonverbal indicators of deception",
+      "comparator": "Truthful versus deceptive communications",
+      "doi": "10.1037/1076-8971.13.1.1",
+      "limitation": "Heterogeneous tasks and operationalizations, correlations not classification thresholds.",
+      "population": "Multiple experimental samples of adult communicators",
+      "ref_id": "SPO2007",
+      "sample": "Cue-specific samples and test counts given in findings",
+      "study_type": "meta_analysis",
+      "task": "Synthesis of 11 visible behavior families and moderators",
+      "url": "https://doi.org/10.1037/1076-8971.13.1.1"
+    },
+    {
+      "access": "full_text",
+      "citation": "DePaulo et al. (2003), Cues to deception",
+      "comparator": "Truthful versus deceptive communications",
+      "doi": "10.1037/0033-2909.129.1.74",
+      "limitation": "Older, heterogeneous studies, definitions broader than corresponding project cues; vulnerable to selection bias.",
+      "population": "Adults in various communication paradigms",
+      "ref_id": "DEP2003",
+      "sample": "120 independent samples; 1,338 estimates for 158 cues; cue-specific N and k below",
+      "study_type": "meta_analysis",
+      "task": "Synthesis of behaviors observable to human perceivers",
+      "url": "https://doi.org/10.1037/0033-2909.129.1.74"
+    },
+    {
+      "access": "abstract",
+      "citation": "Bond & DePaulo (2006), Accuracy of deception judgments",
+      "comparator": "Correct truth and lie judgments; chance baseline",
+      "doi": "10.1207/s15327957pspr1003_2",
+      "limitation": "Human judgment accuracy, not accuracy of any specific cue or automated classifier.",
+      "population": "Human judges",
+      "ref_id": "BOND2006",
+      "sample": "206 documents; 24,483 judges",
+      "study_type": "meta_analysis",
+      "task": "Unaided veracity judgments",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/16859438/"
+    },
+    {
+      "access": "abstract",
+      "citation": "Vrij, Hartwig & Granhag (2019), Reading Lies",
+      "comparator": "Prior truthful and deceptive communications",
+      "doi": "10.1146/annurev-psych-010418-103135",
+      "limitation": "Overview of weak cues; no cue-specific estimates taken from abstract.",
+      "population": "Prior deception research",
+      "ref_id": "VRIJ2019",
+      "sample": "Not a single experiment; no pooled N extracted",
+      "study_type": "review",
+      "task": "Review of nonverbal communication and deception",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30609913/"
+    },
+    {
+      "access": "abstract",
+      "citation": "Luke (2019), Lessons From Pinocchio",
+      "comparator": "Empirical results and Monte Carlo simulations",
+      "doi": "10.1177/1745691619838258",
+      "limitation": "Bias analysis cautions against treating even published associations as reliable.",
+      "population": "Published deception-cue studies and simulated studies",
+      "ref_id": "LUKE2019",
+      "sample": "No single participant N; no aggregate effect extracted",
+      "study_type": "meta_research",
+      "task": "Analysis of small samples, selective reporting and effect inflation",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31173537/"
+    },
+    {
+      "access": "abstract",
+      "citation": "Barrett et al. (2019), Emotional Expressions Reconsidered",
+      "comparator": "Emotion categories across contexts, people and cultures",
+      "doi": "10.1177/1529100619832930",
+      "limitation": "Agreement on posed labels is not independent validation of felt emotion.",
+      "population": "Multiple cultural, developmental and adult populations",
+      "ref_id": "BARRETT2019",
+      "sample": "No pooled N extracted",
+      "study_type": "review",
+      "task": "Review of facial configuration production and perception",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31313636/"
+    },
+    {
+      "access": "full_text",
+      "citation": "Yan et al. (2014), CASME II",
+      "comparator": "Manually coded onset, offset, AUs and dataset category labels",
+      "doi": "10.1371/journal.pone.0086041",
+      "limitation": "Selected events, not continuous spotting benchmark; category labels partly stimulus and self-report based; no veracity label.",
+      "population": "Young Chinese adults, primarily students",
+      "ref_id": "CASME2014",
+      "sample": "35 enrolled; 26 represented by 247 chosen events; 200 fps; face region about 280x340 pixels",
+      "study_type": "dataset_benchmark",
+      "task": "Suppression while viewing emotion-eliciting material; high-speed facial recordings",
+      "url": "https://doi.org/10.1371/journal.pone.0086041"
+    },
+    {
+      "access": "abstract",
+      "citation": "Baltrušaitis et al. (2018), OpenFace 2.0",
+      "comparator": "Benchmark annotation and previous toolkit",
+      "doi": "10.1109/FG.2018.00019",
+      "limitation": "Toolkit capability, not validation of narrow event spotting at broadcast resolution or of intent; per-channel error varies.",
+      "population": "Benchmark facial recordings",
+      "ref_id": "OPENFACE2018",
+      "sample": "No cue-level N extracted from abstract",
+      "study_type": "dataset_benchmark",
+      "task": "Landmark, gaze, pose and AU measurement",
+      "url": "https://ieeexplore.ieee.org/document/8373812/"
+    },
+    {
+      "access": "full_text",
+      "citation": "Wiseman et al. (2012), The Eyes Don’t Have It",
+      "comparator": "Predicted upper-left/right eye patterns in true versus false reports and training versus no training",
+      "doi": "10.1371/journal.pone.0040259",
+      "limitation": "Directional NLP pattern is narrower than general gaze aversion; initial sample primarily students.",
+      "population": "Right-handed adult speakers; adult judges; public press-conference recordings",
+      "ref_id": "WISEMAN2012",
+      "sample": "Study 1: 32 speakers, 64 interviews; study 2: 50 judges; study 3 N not extracted here",
+      "study_type": "experiment",
+      "task": "Instructed office-task truths/lies; training vs control judges; additional high-stakes records",
+      "url": "https://doi.org/10.1371/journal.pone.0040259"
+    },
+    {
+      "access": "abstract",
+      "citation": "Jordan et al. (2019), A test of the micro-expressions training tool",
+      "comparator": "Microexpression training versus two control groups",
+      "doi": "10.1002/jip.1532",
+      "limitation": "Tests human training, not a particular automated detector; null group advantage is not proof of no facial signal.",
+      "population": "90 adult observers",
+      "ref_id": "JORDAN2019",
+      "sample": "90 observers",
+      "study_type": "experiment",
+      "task": "Random assignment to microexpression, sham or no training before veracity judgments",
+      "url": "https://doi.org/10.1002/jip.1532"
+    },
+    {
+      "access": "full_text",
+      "citation": "Matsumoto & Hwang (2018), Microexpressions Differentiate Truths From Lies About Future Malicious Intent",
+      "comparator": "37 truth and 40 lie participants, negative-expression composites by duration",
+      "doi": "10.3389/fpsyg.2018.02545",
+      "limitation": "Exploratory duration thresholds, composites, one task, limited sample; authors sell related training products; needs preregistered independent replication.",
+      "population": "77 community volunteers, European Americans and Chinese immigrants",
+      "ref_id": "MAT2018",
+      "sample": "77 participants with duration-specific findings",
+      "study_type": "experiment",
+      "task": "Randomized instructed mock scenario, initial security-style interview; blinded human facial coders",
+      "url": "https://doi.org/10.3389/fpsyg.2018.02545"
+    },
+    {
+      "access": "abstract",
+      "citation": "Crivelli et al. (2016), The fear gasping face as a threat display in a Melanesian society",
+      "comparator": "Trobriand vs Spanish interpretation of gasping and scowling faces",
+      "doi": "10.1073/pnas.1611622113",
+      "limitation": "Perception study rather than verification of actual felt emotion.",
+      "population": "Trobriand and Spanish adolescents",
+      "ref_id": "CRIVELLI2016",
+      "sample": "Two experiments; exact N not extracted from abstract",
+      "study_type": "experiment",
+      "task": "Attribute meaning to posed configuration; select threat display",
+      "url": "https://doi.org/10.1073/pnas.1611622113"
+    },
+    {
+      "access": "abstract",
+      "citation": "McClave (2000), Linguistic functions of head movements in the context of speech",
+      "comparator": "Different discoursal functions of head movement",
+      "doi": "10.1016/S0378-2166(99)00079-X",
+      "limitation": "Qualitative conversational analysis; not deception ground truth, culture-specific.",
+      "population": "American English conversation participants",
+      "ref_id": "MCCLAVE2000",
+      "sample": "N not extracted from abstract",
+      "study_type": "observational",
+      "task": "Microanalysis of videotaped natural dialogue",
+      "url": "https://doi.org/10.1016/S0378-2166(99)00079-X"
+    }
+  ],
+  "rubric": {
+    "context_findings": [
+      {
+        "effect": {
+          "measure": "unaided_judgment_accuracy",
+          "value": 0.54
+        },
+        "effect_direction": "not_applicable",
+        "locator": "Abstract",
+        "ref_id": "BOND2006",
+        "relation": "adjacent",
+        "sample_override": null,
+        "summary": "Mean human classification accuracy 54%; 47% lies classified deceptive; 61% truths classified nondeceptive. This is not a model score.",
+        "uncertainty": null
+      },
+      {
+        "effect": null,
+        "effect_direction": "mixed",
+        "locator": "Abstract",
+        "ref_id": "VRIJ2019",
+        "relation": "adjacent",
+        "sample_override": null,
+        "summary": "Review finds unreliable behavioral indicators; prioritizes research of heterogeneous settings.",
+        "uncertainty": null
+      }
+    ],
+    "dispositions": {
+      "excluded": "No candidate deceptive feature or score; may be a caution or quality control.",
+      "exploratory": "Only optional exploratory or nuisance control pending measurement validation.",
+      "testable_measurement": "Test observable measurements against independent labels only."
+    },
+    "exclude": "Entertainment, product claims, secondary unsourced summaries, unverified statistics, and evidence without a stated relationship to the actual endpoint.",
+    "include": "Peer-reviewed empirical studies, published datasets/benchmarks, quantitative syntheses and scientific reviews; prefer primary papers and official bibliographic records. Retain null, mixed and unfavorable findings.",
+    "query_log": [
+      "Reading Lies Vrij Hartwig Granhag 2019; DePaulo 2003 cues; Sporer Schwandt 2007 visible behavior meta-analysis; Bond DePaulo 2006",
+      "Porter ten Brinke 2008 expression concealment; Matsumoto Hwang 2018 duration; Jordan et al 2019 METT training; Luke 2019 publication bias",
+      "CASME II 200 fps 2014; OpenFace 2.0 2018; Wiseman 2012 eye movements; McClave 2000 head-speech discourse; Barrett 2019 emotion; Crivelli 2016 fear gasping"
+    ],
+    "ratings": {
+      "adjacent_support": "Relevant measurement of a broader or related feature, not the narrow claim.",
+      "context_limited": "Evidence depends on task, context or labels; no validated internal-state inference.",
+      "counterevidence": "Evidence against a broad claimed interpretation or showing important contrary results.",
+      "direct_support": "Direct measurement of observable cue under documented conditions; not generalization.",
+      "gap": "No suitable direct evidence located in this screen; not proof of absence.",
+      "mixed_weak": "Small, heterogeneous, sparse, indirect or mixed results; not a reliable decision rule.",
+      "not_applicable": "Endpoint does not apply; no inference."
+    },
+    "scope": "Study results were extracted from indicated abstract/full text; no new model, data, or footage was evaluated. Published metrics are not VeritasLab results. Null intervals indicate uncertainty was not extracted, not zero uncertainty.",
+    "scoring_policy": "No directional truth or deception thresholds, clinical inference, or person-level judgments. A factuality endpoint needs independently verified claims; controlled instructed deception and acted scenes are separate. No numeric evidence pooling or reuse of published effect sizes as model weights.",
+    "selection": "Targeted, non-exhaustive literature screen of catalog concepts and counterexamples through 2026-12-24. Not a systematic review.",
+    "version": "1.0.0"
+  },
+  "schema_version": 1
+}
