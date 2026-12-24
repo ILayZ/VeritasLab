@@ -99,6 +99,10 @@ actual objects from the target transcript, other guesses, or round labels.
 
 1. Account for repeated guest aliases, multipart source recordings and
    duplicates; assign stable canonical local speaker IDs and episode IDs.
+   Distinct speaker ID spellings that collide after Unicode NFKC normalization
+   and case folding block import before any split is exported. Resolve the
+   identity ambiguity in the reviewed manifest; the importer never silently
+   combines identities. This check is not a comprehensive identity audit.
 2. With authorized original media (not downloaded by this code), independently
    verify speaker, source timebase, complete question/answer, offsets and edits.
    Establish each round's actual boundaries and earliest outcome-bearing frame

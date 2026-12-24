@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -146,6 +147,7 @@ def normalize(manifest, media_root, key, *, seed=42):
         raise ValueError("No episodes")
     episode_ids, source_ids, media_hashes = set(), set(), set()
     roles_by_speaker, participant_counts = {}, Counter()
+    speaker_spellings = {}
     episode_info, pending = [], []
     counters, exclusions, label_counts = Counter(), Counter(), Counter()
     for ep in eps:
@@ -179,6 +181,11 @@ def normalize(manifest, media_root, key, *, seed=42):
         for participant in series(ep["participants"], "participants"):
             fields(participant, "speaker_id role", "participant")
             s = token(participant["speaker_id"], "speaker_id")
+            # Keep reviewed IDs unchanged; equivalent spellings may represent
+            # an unresolved identity alias and must not earn separate splits.
+            alias_key = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", s).casefold())
+            if speaker_spellings.setdefault(alias_key, s) != s:
+                raise ValueError("Conflicting speaker ID spellings; identity review required")
             role = enum(participant["role"], ROLES, "role")
             if s in people or (s in roles_by_speaker and roles_by_speaker[s] != role):
                 raise ValueError("Duplicate speaker or inconsistent role")

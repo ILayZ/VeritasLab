@@ -1,4 +1,6 @@
 import copy
+from contextlib import redirect_stderr
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -91,6 +93,23 @@ class BoxTest(unittest.TestCase):
         self.assertEqual(report["strict_split_counts"], {"unassigned": 9})
         self.assertFalse(report["guest_diagnostic_is_strict"])
         self.assertEqual(set(report["guest_diagnostic_split_counts"]), {"development", "validation", "test"})
+
+    def test_conflicting_speaker_aliases_require_identity_review(self):
+        for hosts in (("host", "HOST", "Host"), ("hôst", "ho\u0302st", "other"),
+                      ("host", "ｈｏｓｔ", "other"), ("Straße", "STRASSE", "other")):
+            with self.subTest(hosts=hosts), self.assertRaisesRegex(ValueError, "identity review required"):
+                self.norm(fixture(self.root, hosts))
+        # The CLI must reject before writing any private split artifacts.
+        manifest_path = self.root / "manifest.json"
+        manifest_path.write_text(json.dumps(fixture(self.root, ("host", "HOST", "Host"))))
+        key_path = self.root / "key"
+        key_path.write_bytes(self.key)
+        output = self.root / "normalized"
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            bol.main(["import", "--manifest", str(manifest_path), "--media-root", str(self.root),
+                      "--pseudonym-key", str(key_path), "--output", str(output)])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertFalse(output.exists())
 
     def test_disjoint_groups_and_determinism(self):
         manifest = fixture(self.root, ("host-0","host-1","host-2"))
