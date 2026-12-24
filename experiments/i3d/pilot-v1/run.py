@@ -1,14 +1,10 @@
 """One-off controlled-task derived-feature evaluation, not a factuality/intent detector."""
 from __future__ import annotations
-import argparse, csv, hashlib, hmac, json, math, secrets, sys, unicodedata
+import argparse, csv, hashlib, hmac, json, math, os, secrets, sys, unicodedata
 from collections import Counter
 from pathlib import Path
-import numpy as np
-import pandas as pd
-from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import roc_auc_score
 from veritaslab.metrics import score_positive, paired_positive_intervals
+from veritaslab.i3d_pilot_receipt import load_verified_blind, metadata
 
 ROOT=Path(__file__).resolve().parent
 EXPECTED_MD5={
@@ -52,7 +48,14 @@ def speaker_split(ids_by_side):
             ids=ids[n:]
     return results
 
+def write_private_key(path: Path, secret: bytes):
+    """Create exclusively with owner-only access from the first write (POSIX)."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+        stream.write(secret)
+
 def prepare(data:Path, out:Path, keydir:Path):
+    import numpy as np
+    import pandas as pd
     out.mkdir(mode=0o700,parents=True,exist_ok=False);keydir.mkdir(mode=0o700,parents=True,exist_ok=False)
     hashes={};frames={}
     for name,expected in EXPECTED_MD5.items():
@@ -84,7 +87,7 @@ def prepare(data:Path, out:Path, keydir:Path):
     signatures=pd.util.hash_pandas_object(v,index=False)
     feature_dup=signatures.duplicated(keep=False)
     secret=secrets.token_bytes(32)
-    (keydir/"pseudonym-key.bin").write_bytes(secret)
+    write_private_key(keydir/"pseudonym-key.bin", secret)
     partitions={s:[] for s in ("fit","cal","test")}
     key=[];inventory=Counter()
     for ix,r in d.iterrows():
@@ -128,11 +131,23 @@ def check_splits(rows):
             else: need(bool(r["exclusions"]),"missing reason")
     need(len({r['speaker'] for r in rows["test"]})>=50,"insufficient unseen speaker IDs")
 
+def guarded_calibration(slope, eligible_count, predict):
+    """Do not allow a negative Platt slope to reverse the learned ranking."""
+    need(math.isfinite(slope), "nonfinite calibration slope")
+    if slope < 0:
+        return [.5] * eligible_count
+    return predict()
+
 def infer(out:Path,dest:Path):
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
     rows={s:load(out/(s+".json")) for s in ("fit","cal","test")}; check_splits(rows)
     audit=load(out/"audit.json")
     for s in rows: need(sha(out/(s+".json"))==audit["blind_sha256"][s],"modified frozen input")
-    forecasts={}
+    diagnostics_path=dest.with_name(dest.name+".calibration.json")
+    need(not dest.exists() and not diagnostics_path.exists(),"forecast or calibration receipt already exists")
+    forecasts={}; diagnostics={}
     for mode in ("all_questions","heldout_q4"):
         fit=[r for r in rows["fit"] if r["features"] is not None and (mode=="all_questions" or r["question"]!=4)]
         cal=[r for r in rows["cal"] if r["features"] is not None and (mode=="all_questions" or r["question"]!=4)]
@@ -140,21 +155,30 @@ def infer(out:Path,dest:Path):
         eligible=[r for r in planned if r["features"] is not None]
         need(len({r["speaker"] for r in eligible})>=50,"insufficient eligible test speakers")
         result={"neutral":{r["id"]:(.5 if r["features"] is not None else None) for r in planned}}
+        diagnostics[mode]={}
         for name,cols in ARMS.items():
             arrays=lambda rs:np.asarray([[r["features"][c] for c in cols] for r in rs],dtype=np.float64)
             xf,xc,xt=map(arrays,(fit,cal,eligible)); scaler=StandardScaler().fit(xf)
             learn=lambda: LogisticRegression(C=1,solver="lbfgs",max_iter=5000,random_state=52)
             model=learn().fit(scaler.transform(xf),[r["label"] for r in fit])
             calibrator=learn().fit(model.decision_function(scaler.transform(xc)).reshape(-1,1),[r["label"] for r in cal])
-            p=calibrator.predict_proba(model.decision_function(scaler.transform(xt)).reshape(-1,1))[:,1]
+            slope=float(calibrator.coef_[0,0])
+            p=guarded_calibration(slope,len(eligible),lambda:calibrator.predict_proba(model.decision_function(scaler.transform(xt)).reshape(-1,1))[:,1])
+            diagnostics[mode][name]={"slope":slope,"negative_slope_abstained":slope < 0}
             result[name]={r["id"]:None for r in planned}
             result[name].update({r["id"]:float(x) for r,x in zip(eligible,p)})
         forecasts[mode]=result
-    dump(dest,forecasts);print("Frozen predictions",sha(dest))
+    dump(dest,forecasts)
+    digest=sha(dest)
+    dump(diagnostics_path,{"schema_version":1,"predictions_sha256":digest,"blind_sha256":audit["blind_sha256"],"modes":diagnostics})
+    print("Frozen predictions",digest)
+    print("Calibration diagnostics",json.dumps(diagnostics,sort_keys=True,allow_nan=False))
 
 def score(out:Path,keydir:Path,preds:Path,dest:Path):
     audit=load(out/"audit.json");need(sha(keydir/"test-key.json")==audit["test_key_sha256"],"key changed")
-    key=load(keydir/"test-key.json");f=load(preds); result={"audit":audit,"predictions_sha256":sha(preds),"modes":{}}
+    rows=load_verified_blind(out,audit)
+    check_splits(rows)
+    key=load(keydir/"test-key.json");f=load(preds); result={"audit":audit,"predictions_sha256":sha(preds),"modes":{},**metadata(rows)}
     for mode,arms in f.items():
         selected=[r for r in key if mode=="all_questions" or r["question"]==4]
         labels={r["id"]:r["label"] for r in selected};people={r["id"]:r["speaker"] for r in selected}
