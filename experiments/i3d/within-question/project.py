@@ -29,6 +29,7 @@ def project(raw,dest):
     result={k:report[k] for k in META}
     result["full_report_sha256"]=FULL_SHA
     result["shard_sha256"]={}
+    dest.mkdir(parents=True,exist_ok=True)
     for endpoint in sorted(report["endpoints"]):
         shard=compact(report["endpoints"][endpoint])
         result["shard_sha256"][endpoint]=hashlib.sha256(shard).hexdigest()

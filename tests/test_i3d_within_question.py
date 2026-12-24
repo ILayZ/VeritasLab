@@ -2,6 +2,8 @@
 import hashlib
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -76,6 +78,35 @@ class WithinQuestionTests(unittest.TestCase):
             with (folder/"report.single.aggregate.json").open("ab") as f:f.write(b" ")
             with self.assertRaisesRegex(ValueError,"Changed report shard"):
                 P.reassemble(folder)
+
+    def test_projection_cli_creates_fresh_nested_destination_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            raw=folder/"report.json"
+            raw.write_bytes(P.reassemble(ROOT))
+            dest=folder/"fresh"/"public-report"
+            command=[sys.executable,str(ROOT/"project.py"),str(raw),str(dest)]
+            self.assertFalse(dest.exists())
+            result=subprocess.run(command,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            names=("report.metadata.json","report.pair.aggregate.json","report.single.aggregate.json")
+            for name in names:
+                self.assertEqual((dest/name).read_bytes(),(ROOT/name).read_bytes())
+            self.assertEqual(P.reassemble(dest),raw.read_bytes())
+            again=subprocess.run(command,capture_output=True,text=True)
+            self.assertNotEqual(again.returncode,0)
+            for name in names:
+                self.assertEqual((dest/name).read_bytes(),(ROOT/name).read_bytes())
+
+    def test_projection_invalid_input_does_not_create_destination(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            raw=folder/"bad.json"
+            raw.write_text("{}")
+            dest=folder/"fresh"/"public-report"
+            with self.assertRaisesRegex(ValueError,"Unexpected report bytes"):
+                P.project(raw,dest)
+            self.assertFalse(dest.parent.exists())
 
     @unittest.skipUnless(NUMERIC,"Optional numerical dependencies")
     def test_numeric_pair_antisymmetry_and_negative_calibration(self):
