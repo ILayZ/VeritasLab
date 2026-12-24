@@ -1,0 +1,270 @@
+{
+  "captures": {
+    "cnbc": {
+      "decoded_frames": 36,
+      "full_frame": {
+        "1": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": null,
+          "exactly_one_face_width_median_effective_px": null,
+          "exactly_one_face_width_min_effective_px": null,
+          "face_count_histogram": {
+            "0": 36
+          },
+          "paired_channel_mean_absolute_difference": null,
+          "same_decoded_frame_single_face_pairs": null
+        },
+        "2": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": null,
+          "exactly_one_face_width_median_effective_px": null,
+          "exactly_one_face_width_min_effective_px": null,
+          "face_count_histogram": {
+            "0": 36
+          },
+          "paired_channel_mean_absolute_difference": null,
+          "same_decoded_frame_single_face_pairs": 0
+        },
+        "4": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": 31.169,
+          "exactly_one_face_width_median_effective_px": 29.308,
+          "exactly_one_face_width_min_effective_px": 21.142,
+          "face_count_histogram": {
+            "0": 28,
+            "1": 8
+          },
+          "paired_channel_mean_absolute_difference": null,
+          "same_decoded_frame_single_face_pairs": 0
+        },
+        "8": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": null,
+          "exactly_one_face_width_median_effective_px": null,
+          "exactly_one_face_width_min_effective_px": null,
+          "face_count_histogram": {
+            "0": 36
+          },
+          "paired_channel_mean_absolute_difference": null,
+          "same_decoded_frame_single_face_pairs": 0
+        }
+      },
+      "legacy_monitor_roi": {
+        "stress": {
+          "1": {
+            "exactly_one_face_at_least_80px": 0,
+            "exactly_one_face_width_max_effective_px": 32.968,
+            "exactly_one_face_width_median_effective_px": 31.522,
+            "exactly_one_face_width_min_effective_px": 30.374,
+            "face_count_histogram": {
+              "1": 36
+            },
+            "paired_channel_mean_absolute_difference": null,
+            "same_decoded_frame_single_face_pairs": null
+          },
+          "2": {
+            "exactly_one_face_at_least_80px": 0,
+            "exactly_one_face_width_max_effective_px": 16.572,
+            "exactly_one_face_width_median_effective_px": 16.036,
+            "exactly_one_face_width_min_effective_px": 15.387,
+            "face_count_histogram": {
+              "1": 36
+            },
+            "paired_channel_mean_absolute_difference": {
+              "browInnerUp": 0.000213,
+              "eyeBlinkLeft": 0.058543,
+              "eyeBlinkRight": 0.061042,
+              "jawOpen": 0.085289,
+              "mouthPucker": 0.240769,
+              "mouthStretchLeft": 0.00033,
+              "mouthStretchRight": 0.000341
+            },
+            "same_decoded_frame_single_face_pairs": 36
+          },
+          "4": {
+            "exactly_one_face_at_least_80px": 0,
+            "exactly_one_face_width_max_effective_px": null,
+            "exactly_one_face_width_median_effective_px": null,
+            "exactly_one_face_width_min_effective_px": null,
+            "face_count_histogram": {
+              "0": 36
+            },
+            "paired_channel_mean_absolute_difference": null,
+            "same_decoded_frame_single_face_pairs": 0
+          },
+          "8": {
+            "exactly_one_face_at_least_80px": 0,
+            "exactly_one_face_width_max_effective_px": null,
+            "exactly_one_face_width_median_effective_px": null,
+            "exactly_one_face_width_min_effective_px": null,
+            "face_count_histogram": {
+              "0": 36
+            },
+            "paired_channel_mean_absolute_difference": null,
+            "same_decoded_frame_single_face_pairs": 0
+          }
+        },
+        "xyxy": [
+          345,
+          0,
+          625,
+          185
+        ]
+      },
+      "native_height_px": 360,
+      "native_width_px": 640,
+      "temporal_decimation": {
+        "1": {
+          "gaps_above_40ms": 0,
+          "max_gap_us": 34000,
+          "median_gap_us": 33000,
+          "nonpositive_gaps": 0,
+          "samples": 36
+        },
+        "2": {
+          "gaps_above_40ms": 17,
+          "max_gap_us": 67000,
+          "median_gap_us": 67000,
+          "nonpositive_gaps": 0,
+          "samples": 18
+        },
+        "4": {
+          "gaps_above_40ms": 8,
+          "max_gap_us": 134000,
+          "median_gap_us": 133500.0,
+          "nonpositive_gaps": 0,
+          "samples": 9
+        }
+      }
+    },
+    "wsj": {
+      "decoded_frames": 35,
+      "full_frame": {
+        "1": {
+          "exactly_one_face_at_least_80px": 35,
+          "exactly_one_face_width_max_effective_px": 186.54,
+          "exactly_one_face_width_median_effective_px": 182.666,
+          "exactly_one_face_width_min_effective_px": 181.158,
+          "face_count_histogram": {
+            "1": 35
+          },
+          "paired_channel_mean_absolute_difference": null,
+          "same_decoded_frame_single_face_pairs": null
+        },
+        "2": {
+          "exactly_one_face_at_least_80px": 35,
+          "exactly_one_face_width_max_effective_px": 93.359,
+          "exactly_one_face_width_median_effective_px": 91.324,
+          "exactly_one_face_width_min_effective_px": 90.651,
+          "face_count_histogram": {
+            "1": 35
+          },
+          "paired_channel_mean_absolute_difference": {
+            "browInnerUp": 0.007527,
+            "eyeBlinkLeft": 0.001034,
+            "eyeBlinkRight": 0.00492,
+            "jawOpen": 0.001503,
+            "mouthPucker": 0.001926,
+            "mouthStretchLeft": 0.000959,
+            "mouthStretchRight": 0.021984
+          },
+          "same_decoded_frame_single_face_pairs": 35
+        },
+        "4": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": 46.266,
+          "exactly_one_face_width_median_effective_px": 45.791,
+          "exactly_one_face_width_min_effective_px": 45.137,
+          "face_count_histogram": {
+            "1": 35
+          },
+          "paired_channel_mean_absolute_difference": {
+            "browInnerUp": 0.010005,
+            "eyeBlinkLeft": 0.008487,
+            "eyeBlinkRight": 0.020681,
+            "jawOpen": 0.014498,
+            "mouthPucker": 0.002989,
+            "mouthStretchLeft": 0.001557,
+            "mouthStretchRight": 0.03771
+          },
+          "same_decoded_frame_single_face_pairs": 35
+        },
+        "8": {
+          "exactly_one_face_at_least_80px": 0,
+          "exactly_one_face_width_max_effective_px": 23.968,
+          "exactly_one_face_width_median_effective_px": 23.444,
+          "exactly_one_face_width_min_effective_px": 22.767,
+          "face_count_histogram": {
+            "1": 35
+          },
+          "paired_channel_mean_absolute_difference": {
+            "browInnerUp": 0.01789,
+            "eyeBlinkLeft": 0.05248,
+            "eyeBlinkRight": 0.076247,
+            "jawOpen": 0.045024,
+            "mouthPucker": 0.013326,
+            "mouthStretchLeft": 0.003656,
+            "mouthStretchRight": 0.075621
+          },
+          "same_decoded_frame_single_face_pairs": 35
+        }
+      },
+      "native_height_px": 720,
+      "native_width_px": 1280,
+      "temporal_decimation": {
+        "1": {
+          "gaps_above_40ms": 0,
+          "max_gap_us": 34000,
+          "median_gap_us": 33000.0,
+          "nonpositive_gaps": 0,
+          "samples": 35
+        },
+        "2": {
+          "gaps_above_40ms": 17,
+          "max_gap_us": 67000,
+          "median_gap_us": 67000,
+          "nonpositive_gaps": 0,
+          "samples": 18
+        },
+        "4": {
+          "gaps_above_40ms": 8,
+          "max_gap_us": 134000,
+          "median_gap_us": 133500.0,
+          "nonpositive_gaps": 0,
+          "samples": 9
+        }
+      }
+    }
+  },
+  "cropped_target_not_all_face_inventory": true,
+  "event_accuracy": "not_measured",
+  "intervals_physical_pts_us": {
+    "cnbc": [
+      471000000,
+      472200000
+    ],
+    "wsj": [
+      198400000,
+      199600000
+    ]
+  },
+  "model_sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "scales_are_divisors": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "scope": "detector_resolution_sensitivity_only_no_ground_truth_events",
+  "source_sha256": {
+    "cnbc": "ef6a9810a738f11273f4973efa5fa77b969ed466e3f30f5f1559c830c2e21573",
+    "wsj": "312fd6cf0b4b4ac93e2d5f05f81221702a2cd4339c43aa3197513ce8c22707c2"
+  },
+  "target_identity_verified": false,
+  "versions": {
+    "av": "16.1.0",
+    "mediapipe": "0.10.32",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0"
+  }
+}
