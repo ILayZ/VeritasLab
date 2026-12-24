@@ -42,7 +42,7 @@ def write_sources(folder):
                      "kind": "archive_capture", "available_on": "2014-01-01",
                      "retrieved_url": f"https://web.archive.org/web/20140101000000/https://example.org/{n}",
                      "date_evidence": "capture timestamp", "document_sha256": sha256(document), "text": text,
-                     "text_sha256": sha256(text.encode()), "collector": "A", "reviewer": None})
+                     "text_sha256": sha256(text.encode()), "http_status": 200, "collector": "A", "reviewer": None})
     (folder / "sources.jsonl").write_bytes(e._dump(rows))
 
 
@@ -71,6 +71,12 @@ class Workflow(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.use_protocol(PROTOCOL)
+        document = e._protocol_document()
+        document["parameters"]["min_cases_per_class"] = PROTOCOL.min_cases_per_class
+        for patch in (mock.patch.object(e, "_protocol_document", lambda: document),
+                      mock.patch.dict(d.PROTOCOL["parameters"], document["parameters"])):
+            patch.start()
+            self.addCleanup(patch.stop)
         write_sources(self.sources)
         self.manifest = e.write_plan(self.sources, self.plan)
         self.plan_sha = self.manifest["plan_sha256"]
@@ -84,7 +90,7 @@ class Workflow(unittest.TestCase):
     def make_stage(self):
         e.attest_support(self.sources, self.plan, self.plan_sha)
         self.label_reads.clear()
-        receipt = d.stage(self.plan, self.stage)
+        receipt = d.stage(self.plan, self.stage, self.plan_sha)
         self.stage_sha = receipt["stage_sha256"]
         return receipt
 
@@ -110,18 +116,38 @@ class Workflow(unittest.TestCase):
 
     def test_stage_requires_enough_cases_and_attested_support(self):
         with self.assertRaises(FileNotFoundError):
-            d.stage(self.plan, self.stage)
+            d.stage(self.plan, self.stage, self.plan_sha)
         with mock.patch.dict(LABELS, dict.fromkeys(LABELS, 1)):
             self.assertFalse(e.attest_support(self.sources, self.plan, self.plan_sha)["sufficient"])
         with self.assertRaisesRegex(ValueError, "attested"):
-            d.stage(self.plan, self.stage)
+            d.stage(self.plan, self.stage, self.plan_sha)
         self.use_protocol(replace(PROTOCOL, min_cases_per_class=40))
         small = self.tmp / "small"
         result = e.write_plan(self.sources, small)
         self.assertFalse(result["enough_cases"])
         e.attest_support(self.sources, small, result["plan_sha256"])
-        with self.assertRaisesRegex(ValueError, "too few"):
-            d.stage(small, self.stage)
+        with mock.patch.dict(d.PROTOCOL["parameters"], min_cases_per_class=40), \
+                self.assertRaisesRegex(ValueError, "too few"):
+            d.stage(small, self.stage, result["plan_sha256"])
+        self.assertFalse(self.stage.exists())
+
+    def test_stage_checks_the_plan_against_the_protocol(self):
+        e.attest_support(self.sources, self.plan, self.plan_sha)
+        support, manifest = self.plan / "private/support.json", self.plan / "manifest.json"
+        attested, planned = json.loads(support.read_text()), json.loads(manifest.read_text())
+        with self.assertRaisesRegex(ValueError, "registered"):
+            d.stage(self.plan, self.stage, "0" * 64)
+        for change in ({"minimum_per_class": 1}, {"minimum_per_class": 3.0}, {"sufficient": 1}, {"extra": 1}):
+            support.write_bytes(canonical({**attested, **change}))
+            with self.assertRaisesRegex(ValueError, "attested"):
+                d.stage(self.plan, self.stage, self.plan_sha)
+        for change, message in (({"cases": 1, "trials": 3}, "too few"), ({"trials": 1}, "three requests"),
+                                ({"cases": True, "trials": 3}, "three requests")):
+            raw = canonical({**planned, "enough_cases": True, **change})
+            manifest.write_bytes(raw)
+            support.write_bytes(canonical({**attested, "plan_sha256": sha256(raw)}))
+            with self.assertRaisesRegex(ValueError, message):
+                d.stage(self.plan, self.stage, sha256(raw))
         self.assertFalse(self.stage.exists())
 
     def test_attestation_reveals_no_counts(self):
@@ -155,7 +181,7 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "registered"):
             d.verify_stage(self.stage, self.stage_sha)
         shutil.rmtree(self.stage)
-        d.stage(self.plan, self.stage)
+        d.stage(self.plan, self.stage, self.plan_sha)
         self.assertEqual((self.stage / d.RECEIPT).read_bytes(), receipt)
         (self.stage / "crosswalk.jsonl").write_text("{}\n")
         with self.assertRaisesRegex(ValueError, "leakage"):
@@ -201,6 +227,16 @@ class Workflow(unittest.TestCase):
             else:
                 with self.assertRaisesRegex(ValueError, "limit is"):
                     d.count_tokens([("a", {})], 1, post)
+
+    def test_memory_check_is_at_least_as_long_as_the_longest_prompt(self):
+        limit = contract.prompt_limit(d.SETTINGS)
+        for ratio, extra in ((1, 15), (0.5, 15), (1.5, 3)):
+            for longest in (200, 1500, limit - 40):
+                body, tokens = d.invented_request(
+                    longest, lambda b: int(ratio * b["messages"][0]["content"].count("word")) + extra)
+                self.assertTrue(longest <= tokens <= limit, (ratio, longest, tokens))
+        with self.assertRaisesRegex(ValueError, "required length"):
+            d.invented_request(1500, lambda b: 5)
 
     def test_changed_analysis_code_invalidates_the_plan(self):
         real = Path.read_bytes
@@ -258,11 +294,18 @@ class Workflow(unittest.TestCase):
 
     def test_private_output_is_refused_in_repositories_and_open_folders(self):
         (self.tmp / "repo/.git").mkdir(parents=True)
+        contract.private_directory(self.tmp / "repo/empty-marker-is-fine")
+        (self.tmp / "repo/.git/HEAD").write_text("ref")
+        (self.tmp / "linked").mkdir()
+        (self.tmp / "linked/.git").write_text("gitdir: elsewhere")
         (self.tmp / "open").mkdir()
         (self.tmp / "open").chmod(0o777)
-        for parent in ("repo", "repo/new/deep", "open", "open/new"):
+        for parent in ("repo", "repo/new/deep", "linked", "open", "open/new"):
             with self.assertRaises(ValueError):
                 contract.private_directory(self.tmp / parent / "out")
+        for name in contract.GIT_OVERRIDES:
+            with mock.patch.dict(contract.os.environ, {name: "/x"}), self.assertRaisesRegex(ValueError, "Unset"):
+                contract.private_directory(self.tmp / "overridden")
         self.assertFalse((self.tmp / "repo/new").exists() or (self.tmp / "open/new").exists())
 
     # Scoring
@@ -295,23 +338,53 @@ class Workflow(unittest.TestCase):
 
     # Threshold audit
 
+    def mark(self, folder, relevant):
+        path = folder / "sheet.jsonl"
+        path.write_bytes(e._dump({**r, "relevant": r["source_id"] in relevant or None}
+                                 for r in contract.read_rows(path.read_bytes())))
+
     def test_audit_counts_rejected_relevant_sources_without_labels(self):
-        sheet = self.tmp / "sheet.jsonl"
-        e.write_audit(self.sources, sheet)
-        rows = contract.read_rows(sheet.read_bytes())
-        self.assertEqual(set(rows[0]), {"source_id", "claim", "closest_passage", "document_sha256", "relevant"})
-        # Make one source share two of a longer claim's eight content words: 25%.
+        # One source shares two of a longer claim's eight content words: 25%.
         long = replace(CLAIMS[0], text="Invented topic0 alpha beta gamma delta epsilon zeta")
+        audit = self.tmp / "audit"
         with mock.patch.object(e, "load_claims", lambda: [long, *CLAIMS[1:]]):
-            sheet.write_bytes(e._dump({**r, "relevant": r["source_id"] == "S0" or None} for r in rows))
-            report = e.audit_thresholds(self.sources, sheet)
+            e.write_audit(self.sources, audit)
+            row = contract.read_rows((audit / "sheet.jsonl").read_bytes())[0]
+            self.assertEqual(set(row), {"source_id", "claim", "closest_passage", "document_sha256", "relevant"})
+            self.mark(audit, {"S0"})
+            report = e.audit_thresholds(self.sources, audit)
         self.assertEqual((report["reviewed"], report["reviewed_relevant"], report["sources"]), (1, 1, CASES))
         self.assertEqual([t["relevant_sources_rejected"] for t in report["thresholds"]], [0, 1, 1])
         self.assertEqual([t["claims_with_passages"] for t in report["thresholds"]], [CASES, CASES - 1, CASES - 1])
         self.assertEqual(self.label_reads, [])
-        sheet.write_bytes(e._dump(rows[1:]))
-        with self.assertRaisesRegex(ValueError, "does not match"):
-            e.audit_thresholds(self.sources, sheet)
+
+    def test_stale_or_altered_audit_is_refused(self):
+        audit = self.tmp / "audit"
+        e.write_audit(self.sources, audit)
+        self.mark(audit, {"S0"})
+        e.audit_thresholds(self.sources, audit)
+        changed = [replace(CLAIMS[0], text=CLAIMS[0].text + " again"), *CLAIMS[1:]]
+        with mock.patch.object(e, "load_claims", lambda: changed), self.assertRaisesRegex(ValueError, "other sources"):
+            e.audit_thresholds(self.sources, audit)
+        path = audit / "sheet.jsonl"
+        good = path.read_bytes()
+        rows = contract.read_rows(good)
+        for bad in (rows[1:], rows[::-1], [{**rows[0], "closest_passage": "other"}, *rows[1:]],
+                    [{**rows[0], "relevant": "yes"}, *rows[1:]]):
+            path.write_bytes(e._dump(bad))
+            with self.assertRaisesRegex(ValueError, "relevant"):
+                e.audit_thresholds(self.sources, audit)
+        with (self.sources / "sources.jsonl").open("ab") as file:
+            file.write(b"\n")
+        path.write_bytes(good)
+        with self.assertRaisesRegex(ValueError, "other sources"):
+            e.audit_thresholds(self.sources, audit)
+
+    def test_audit_sheet_is_refused_inside_a_repository(self):
+        (self.tmp / "repo/.git").mkdir(parents=True)
+        (self.tmp / "repo/.git/HEAD").write_text("ref")
+        with self.assertRaisesRegex(ValueError, "Git"):
+            e.write_audit(self.sources, self.tmp / "repo/audit")
 
     def reseal(self):
         summary = json.loads((self.out / "summary.json").read_text())

@@ -55,14 +55,17 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 3. The retrieved bytes are kept and checked by SHA-256. The collector copies the full
    text without picking excerpts or consulting the verdict. **Code cannot confirm that
    the text was extracted faithfully or that the reviewer was independent.**
-   A passage must share at least 2 content words and 30% of them with the claim, so an
-   error page cannot count as evidence. This threshold was set without labels: it blocked
-   three sample error pages for all 120 claims, and about 96% of unrelated political text.
+   A passage must share at least 2 content words and 30% of them with the claim.
+   This is a heuristic, set without labels: it blocked three sample error pages for all 120
+   claims and about 96% of unrelated political text. An error page that repeats the claim's
+   words could still pass, so only responses with HTTP status 200 are accepted, and the
+   audit below looks at the passages themselves.
    **The 30% is provisional** until the audit below. A passage is also capped at 1,200 bytes, and `plan` refuses any prompt that might not
    fit in the model context.
 4. A repeated URL, document or text counts once per claim.
 5. An irrelevant packet comes from another group, predates the claim, has the same
-   number of passages and a word count within a 1.25 ratio, and shares no cited URL.
+   number of passages and a word count within a 1.25 ratio, and shares no cited URL
+   or document, even one mirrored at another address.
    It must also match the claim's wording less well than its own packet. A claim with
    no such donor is excluded and counted. The plan reports the achieved matching.
 6. The committed inputs hold development claims only. `curate.py` is the one step that
@@ -80,7 +83,7 @@ Once sources are collected, compare thresholds of 20%, 30% and 40%:
 2. Someone who has not looked up the verdicts marks `relevant` true or false, opening the
    stored document when the passage alone is unclear. Rows left null count as unreviewed;
    the first N rows are a fair sample.
-3. `audit` reports, per threshold, the relevant sources rejected, irrelevant ones kept,
+3. `audit` refuses a sheet whose claims, passages, sources or protocol have changed. It reports, per threshold, the relevant sources rejected, irrelevant ones kept,
    claims with passages, final cases and exclusions. It never opens labels or model output.
 
 Keep 30% unless it rejects too many relevant sources or leaves too few cases. Fewer than
@@ -121,18 +124,21 @@ balanced by date and compared with the date baseline before claims about real tr
 From `python experiments/evidence-v1/power.py`, which runs the real rule on simulated
 scores with 52 claims per class and controls at AUC 0.50:
 
-| True AUC gain | Advance, ideal scores | Advance, realistic scores | Stop, realistic scores |
+| True AUC gain | Advance, ideal scores | Advance, 1% lost replies | Advance, 3% lost replies |
 |---:|---:|---:|---:|
-| 0 | <1% | 1% | 52% |
-| 0.10 | 26% | 14% | 8% |
-| 0.15 | 60% | 33% | 2% |
-| 0.20 | 90% | 64% | <1% |
-| 0.25 | 99% | 88% | 0% |
+| 0 | <1% | 1% | 1% |
+| 0.10 | 26% | 14% | 10% |
+| 0.15 | 60% | 38% | 26% |
+| 0.20 | 90% | 69% | 46% |
+| 0.25 | 99% | 90% | 64% |
 
-"Realistic" means grouped claims, probabilities rounded to 0.1, 20% neutral replies and
-3% lost ones. Those are assumptions, not measurements of Qwen3-4B. With 40 claims per
-class, a true gain of 0.20 advances 53% of the time. **An inconclusive result is likely
-unless the effect is large**, and it is not evidence that evidence fails to help.
+The last two columns also use grouped claims, probabilities rounded to 0.1 and 20% neutral
+replies. Those are assumptions, not measurements of Qwen3-4B. The gain is the one built into
+the simulated scores; rounding and neutral replies shrink the observed gain, for example
+from 0.20 to 0.17. **Lost replies matter most:** at 3% lost, 29% of runs fail the 95%
+usable-reply rule and are invalid, against under 1% of runs at 1% lost. With 40 claims per
+class and 1% lost, a true gain of 0.20 advances 56% of the time. An inconclusive result is
+likely unless the effect is large, and it is not evidence that evidence fails to help.
 
 Intervals treat the irrelevant-evidence assignment as fixed. A packet may serve two
 claims, so they do not cover uncertainty from choosing different donors.
@@ -163,8 +169,9 @@ URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
   mistakes and altered files, not someone fabricating a whole run.
 - **Context and memory:** `preflight` counts real tokens for every request, chat template
   included, and refuses more than 7,936 (8,192 minus the 256-token reply). It then sends
-  one invented prompt as long as the longest planned one and records peak memory, swap and
-  time. It asks nothing about a planned claim. `run` repeats the token check before its
+  one invented prompt at least as long as the longest planned one, with a full-length reply,
+  and records peak memory, swap and time. A machine that is too slow can hit the 300-second
+  limit per call or the 8-hour limit per run, and those calls count as lost. It asks nothing about a planned claim. `run` repeats the token check before its
   first call. Run `preflight` on the machine that will do the run.
 - **Pinned files:** weights, llama.cpp and its server program must match their SHA-256.
 - **Privacy:** outputs are readable only by you, and are refused inside a Git repository
@@ -186,17 +193,19 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 # 2. Collect into /private/sources: documents/<sha256> holds each retrieved file, and
 #    sources.jsonl has one object per document with these fields:
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
-#    document_sha256, text, text_sha256, collector, reviewer (null for archive captures)
-# 3. Audit the match threshold: fill in `relevant`, compare, then settle protocol.json
-python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit.jsonl
-python -m veritaslab.evidence_ranking audit --sources /private/sources --review /private/audit.jsonl
+#    document_sha256, text, text_sha256, http_status, collector,
+#    reviewer (null for archive captures)
+# 3. Audit the match threshold: fill in `relevant` in sheet.jsonl, compare, then settle protocol.json
+python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit
+python -m veritaslab.evidence_ranking audit --sources /private/sources --audit /private/audit
 # 4. Freeze the requests. Register the printed plan_sha256.
 python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan
 # 5. Curator: confirm both classes are large enough
 python -m veritaslab.evidence_ranking attest --sources /private/sources --plan /private/plan \
   --plan-sha256 <plan_sha256>
 # 6. Copy the blind inputs. Register the printed stage_sha256.
-python experiments/evidence-v1/driver.py stage --plan /private/plan --output /private/stage
+python experiments/evidence-v1/driver.py stage --plan /private/plan \
+  --output /private/stage --plan-sha256 <plan_sha256>
 # 7. Check token counts and memory, from the staged copy
 python /private/stage/driver.py preflight --weights /private/Qwen3-4B-Q4_K_M.gguf \
   --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \

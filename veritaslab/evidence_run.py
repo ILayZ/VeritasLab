@@ -22,6 +22,7 @@ TEMPLATE_TOKENS = 64         # generous allowance for the chat template
 PROBABILITIES = tuple(n / 100 for n in range(101))
 INPUTS = ("requests.jsonl", "plan-manifest.json", "support.json")
 RECEIPT = "stage.json"
+GIT_OVERRIDES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")
 RUN_FILES = ("manifest.json", "journal.jsonl", "replies.jsonl", "summary.json")
 
 
@@ -48,11 +49,23 @@ def digest(path):
 
 # --- Private files -----------------------------------------------------------
 
+def _marks_checkout(marker):
+    """True for a real or unreadable .git. Some sandboxes leave empty ones, which mark nothing."""
+    if marker.is_symlink():
+        return True
+    if marker.is_dir():
+        return any(marker.iterdir())
+    return marker.exists() and marker.stat().st_size > 0
+
+
 def private_directory(path):
     """Create a new owner-only directory outside any Git checkout."""
     path = Path(path).absolute()
     real = path.parent.resolve() / path.name
-    require(not any((p / ".git").exists() for p in (real, *real.parents)),
+    # These settings can make any folder a checkout without a .git marker.
+    require(not any(os.environ.get(name) for name in GIT_OVERRIDES),
+            "Unset Git environment overrides before writing private output")
+    require(not any(_marks_checkout(p / ".git") for p in (real, *real.parents)),
             "Private output must stay outside a Git repository")
     missing = [p for p in real.parents if not p.exists()]
     existing = real.parents[len(missing)].stat().st_mode
@@ -157,16 +170,21 @@ def completion_text(reply, settings):
 
 # --- Stage and run receipts --------------------------------------------------
 
-def stage_files(plan, code, settings, protocol_sha256):
+def stage_files(plan, code, protocol, protocol_sha256, plan_sha256):
     """The exact staged bytes for a plan. The private crosswalk is left behind."""
     plan = Path(plan)
     raw, manifest, support = (
         (plan / name).read_bytes() for name in ("blind/requests.jsonl", "manifest.json", "private/support.json"))
+    require(sha256(manifest) == plan_sha256, "Plan is not the registered one")
+    settings, minimum = protocol["model"], protocol["parameters"]["min_cases_per_class"]
     parsed, attested = strict_json(manifest.decode()), strict_json(support.decode())
     require(parsed["protocol_sha256"] == protocol_sha256, "Plan used another protocol")
-    require(parsed["enough_cases"] is True, "Plan has too few cases for the minimum per class")
-    require(attested == {"plan_sha256": sha256(manifest), "minimum_per_class": attested["minimum_per_class"],
-                         "sufficient": True}, "Class support is not attested for this plan")
+    cases, trials = parsed["cases"], parsed["trials"]
+    require(type(cases) is type(trials) is int and trials == 3 * cases, "Plan needs three requests per case")
+    require(cases >= 2 * minimum, "Plan has too few cases for the minimum per class")
+    # Compared as bytes, so 1 cannot stand in for true.
+    require(canonical(attested) == canonical({"plan_sha256": plan_sha256, "minimum_per_class": minimum,
+                                              "sufficient": True}), "Class support is not attested for this plan")
     load_requests(raw, parsed, settings)
     files = {name: Path(path).read_bytes() for name, path in code.items()}
     files.update(zip(INPUTS, (raw, manifest, support)))

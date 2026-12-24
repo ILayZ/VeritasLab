@@ -28,14 +28,15 @@ from veritaslab.evidence_run import (INPUTS, RECEIPT, completion_text, digest, l
                                      private_file, prompt_limit, provenance, require, server_flags, stage_files, write_private)
 from veritaslab.runner import HttpTransport, NoRedirect, Reply, canonical, sha256, strict_json, utc_now
 
-SETTINGS = strict_json((HERE / "protocol.json").read_text())["model"]
+PROTOCOL = strict_json((HERE / "protocol.json").read_text())
+SETTINGS = PROTOCOL["model"]
 CODE = {"driver.py": HERE / "driver.py", "protocol.json": HERE / "protocol.json",
         **{name: ROOT / name for name in
            ("veritaslab/__init__.py", "veritaslab/runner.py", "veritaslab/evidence_run.py")}}
 
 
-def stage(plan, output):
-    files = stage_files(plan, CODE, SETTINGS, digest(HERE / "protocol.json"))
+def stage(plan, output, plan_sha256):
+    files = stage_files(plan, CODE, PROTOCOL, digest(HERE / "protocol.json"), plan_sha256)
     output = private_directory(output)
     private_directory(output / "veritaslab")
     for name, content in files.items():
@@ -150,16 +151,33 @@ def post_json(port, path, body):
         return json.load(response)
 
 
+def prompt_tokens(body, port, post=post_json):
+    """Real prompt tokens, chat template included. Generates nothing."""
+    text = post(port, "/apply-template", body)["prompt"]
+    return len(post(port, "/tokenize", {"content": text, "add_special": True, "parse_special": True})["tokens"])
+
+
 def count_tokens(requests, port, post=post_json):
-    """Real prompt tokens per request, chat template included. Generates nothing."""
     counts = {}
     for request_id, body in requests:
-        text = post(port, "/apply-template", body)["prompt"]
-        counts[request_id] = len(post(port, "/tokenize", {
-            "content": text, "add_special": True, "parse_special": True})["tokens"])
+        counts[request_id] = prompt_tokens(body, port, post)
         require(0 < counts[request_id] <= prompt_limit(SETTINGS),
                 f"Prompt {request_id} has {counts[request_id]} tokens; the limit is {prompt_limit(SETTINGS)}")
     return counts
+
+
+def invented_request(longest, count):
+    """An invented prompt with `longest` to the allowed number of tokens, and a full-length reply."""
+    words = longest
+    for _ in range(30):
+        body = {"model": SETTINGS["name"], "messages": [{"role": "user", "content": "word " * words}],
+                "max_tokens": SETTINGS["max_output_tokens"], "temperature": SETTINGS["temperature"],
+                "seed": SETTINGS["seed"], "stream": False, "ignore_eos": True}
+        tokens = count(body)
+        if longest <= tokens <= prompt_limit(SETTINGS):
+            return body, tokens
+        words += (longest if tokens < longest else prompt_limit(SETTINGS)) - tokens
+    raise ValueError("Could not build a memory check of the required length")
 
 
 def kilobytes(path, field):
@@ -183,21 +201,24 @@ def preflight(output, weights, archive, stage_sha256):
     private_directory(output)
     with local_server(weights, archive, output / "server.log") as (process, port):
         counts = count_tokens(requests, port)
-        # One invented prompt at least as long as the longest planned one.
         longest = max(counts.values())
-        body = {**requests[0][1], "response_format": {"type": "text"}, "ignore_eos": True,
-                "messages": [{"role": "user", "content": "word " * min(longest, prompt_limit(SETTINGS) - 64)}]}
+        body, planned = invented_request(longest, lambda b: prompt_tokens(b, port))
         started = time.monotonic()
         reply = HttpTransport("local", port, None, SETTINGS["request_timeout_seconds"])(body)
         elapsed = time.monotonic() - started
         require(reply.status == "http_ok", f"Longest-prompt check failed: {reply.status}")
         usage = strict_json(reply.raw_body)["usage"]
+        require(usage["prompt_tokens"] == planned and usage["completion_tokens"] == SETTINGS["max_output_tokens"],
+                "Memory check did not process the intended workload")
         peak, swapped = (kilobytes(f"/proc/{process.pid}/status", name) for name in ("VmHWM", "VmSwap"))
     result = {"stage_sha256": stage_sha256, "requests": len(counts), "prompt_token_limit": prompt_limit(SETTINGS),
               "longest_prompt_tokens": longest, "mean_prompt_tokens": sum(counts.values()) / len(counts),
               "memory_check": {"prompt_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
                                "seconds": round(elapsed, 1), "peak_memory_bytes": peak, "swapped_bytes": swapped,
                                "available_before_bytes": available,
+                               # Longest prompt and longest reply every time: an upper estimate.
+                               "slowest_run_hours": round(elapsed * len(counts) / 3600, 1),
+                               "run_deadline_hours": SETTINGS["run_deadline_seconds"] / 3600,
                                "fits": peak <= available and swapped == 0}}
     write_private(output / "preflight.json", canonical(result))
     return result
@@ -222,6 +243,7 @@ def main():
     staging = commands.add_parser("stage", help="copy blind inputs to a new folder")
     staging.add_argument("--plan", type=Path, required=True)
     staging.add_argument("--output", type=Path, required=True)
+    staging.add_argument("--plan-sha256", required=True, help="the hash registered after planning")
     checking = commands.add_parser("preflight", help="check token counts and memory (from the staged folder)")
     running = commands.add_parser("run", help="run every request once (from the staged folder)")
     for command in (checking, running):
@@ -232,7 +254,7 @@ def main():
     running.add_argument("--max-calls", type=int, required=True, help="must equal planned_calls from stage")
     args = parser.parse_args()
     if args.command == "stage":
-        result = stage(args.plan, args.output)
+        result = stage(args.plan, args.output, args.plan_sha256)
     elif args.command == "preflight":
         result = preflight(args.output, args.weights, args.server_archive, args.stage_sha256)
     else:

@@ -97,6 +97,7 @@ class Source:
     document_sha256: str
     text: str
     text_sha256: str
+    http_status: int                # of the retrieved response; error pages are not evidence
     collector: str
     reviewer: str | None
 
@@ -105,6 +106,7 @@ class Source:
         require(re.fullmatch(r"[0-9a-f]{64}", self.document_sha256), "Missing document digest")
         require(url_key(self.retrieved_url) == self.key, "Retrieved page is not the cited one")
         require(self.collector.strip() and self.date_evidence.strip(), "Missing collection record")
+        require(type(self.http_status) is int and self.http_status == 200, "Source was not retrieved successfully")
         capture = WAYBACK.fullmatch(self.retrieved_url)
         if self.kind == "archive_capture":
             require(capture and len(capture[1]) == 14, "Archive capture needs a full timestamp")
@@ -122,11 +124,16 @@ class Source:
     def key(self):
         return url_key(self.cited_url)
 
+    @property
+    def identity(self):
+        """The same document may be cited under different URLs."""
+        return frozenset({self.key, self.text_sha256, self.document_sha256})
+
 
 @dataclass(frozen=True)
 class Passage:
     source_id: str
-    source_key: str
+    source_identity: frozenset[str]
     available_on: date
     text: str
 
@@ -136,6 +143,7 @@ class Packet:
     """The passages mechanically selected for one claim."""
     claim_id: str
     passages: tuple[Passage, ...]
+    considered: frozenset[str] = frozenset()    # identities of all the claim's admitted sources
 
     @property
     def words(self):
@@ -239,16 +247,15 @@ def admit_sources(claim, sources, protocol):
     """Split one claim's sources into admitted ones and reasons for the rest."""
     admitted, dropped, seen = [], {}, set()
     for source in sorted(sources, key=lambda s: s.id):
-        identity = {source.key, source.text_sha256, source.document_sha256}
         if is_fact_check(source.cited_url, source.text, protocol):
             dropped[source.id] = Exclusion.FACT_CHECK
         elif source.available_on >= claim.as_of:
             dropped[source.id] = Exclusion.NOT_BEFORE_CLAIM
-        elif identity & seen:
+        elif source.identity & seen:
             dropped[source.id] = Exclusion.DUPLICATE
         else:
             admitted.append(source)
-            seen |= identity
+            seen |= source.identity
     return admitted, dropped
 
 
@@ -276,9 +283,10 @@ def select_packet(claim, sources, protocol):
                     for t in sorted(query & counts.keys()))
         rank = (-value, position)
         if len(query & counts.keys()) >= needed and (source.id not in best or rank < best[source.id][0]):
-            best[source.id] = rank, Passage(source.id, source.key, source.available_on, text)
+            best[source.id] = rank, Passage(source.id, source.identity, source.available_on, text)
     chosen = sorted(best.items(), key=lambda item: (item[1][0][0], item[0]))[:protocol.max_passages]
-    return Packet(claim.id, tuple(passage for _, (_, passage) in chosen))
+    return Packet(claim.id, tuple(passage for _, (_, passage) in chosen),
+                  frozenset().union(*(s.identity for s in sources)))
 
 
 def shared_terms_needed(claim, protocol):
@@ -302,7 +310,7 @@ def is_match(claim, own, donor, protocol):
     return (donor.available_before(claim.as_of)
             and len(donor.passages) == len(own.passages)
             and max(donor.words, own.words) <= protocol.max_length_ratio * min(donor.words, own.words)
-            and not {p.source_key for p in donor.passages} & claim.cited
+            and not any(p.source_identity & (claim.cited | own.considered) for p in donor.passages)
             and not {p.text for p in donor.passages} & {p.text for p in own.passages}
             and _claim_coverage(claim, donor) < _claim_coverage(claim, own))
 
@@ -565,26 +573,37 @@ def _reviewable(sources_folder, protocol):
     return raw, sources, sorted(pairs, key=lambda p: sha256(f"{protocol.order_seed}:audit:{p[1].id}".encode()))
 
 
+def _audit_sheet(sources_folder, protocol):
+    raw, sources, pairs = _reviewable(sources_folder, protocol)
+    sheet = _dump({"source_id": s.id, "claim": c.text, "closest_passage": closest_window(c, s, protocol)[1],
+                   "document_sha256": s.document_sha256, "relevant": None} for c, s in pairs)
+    receipt = {"sources_sha256": sha256(raw), "sheet_sha256": sha256(sheet), "rows": len(pairs),
+               "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes())}
+    return sources, pairs, sheet, receipt
+
+
 def write_audit(sources_folder, output):
     """Sheet for a person to mark real relevance. It hides the match scores and thresholds.
 
     The order is random, so the first N rows are a fair sample if not all are reviewed.
     """
-    protocol = Protocol.load()
-    raw, _, pairs = _reviewable(sources_folder, protocol)
-    write_private(output, _dump(
-        {"source_id": s.id, "claim": c.text, "closest_passage": closest_window(c, s, protocol)[1],
-         "document_sha256": s.document_sha256, "relevant": None} for c, s in pairs))
-    return {"rows": len(pairs), "sources_sha256": sha256(raw)}
+    *_, sheet, receipt = _audit_sheet(sources_folder, Protocol.load())
+    output = private_directory(output)
+    write_private(output / "sheet.jsonl", sheet)
+    write_private(output / "receipt.json", canonical(receipt))
+    return receipt
 
 
-def audit_thresholds(sources_folder, review):
+def audit_thresholds(sources_folder, audit_folder):
     """Coverage and attrition at each candidate threshold. Never uses verdicts or model output."""
     protocol = Protocol.load()
-    raw, sources, pairs = _reviewable(sources_folder, protocol)
-    rows = read_rows(Path(review).read_bytes())
+    sources, pairs, sheet, receipt = _audit_sheet(sources_folder, protocol)
+    require(strict_json((Path(audit_folder) / "receipt.json").read_text()) == receipt,
+            "Audit sheet was made from other sources or another protocol")
+    review = (Path(audit_folder) / "sheet.jsonl").read_bytes()
+    rows = read_rows(review)
+    require(_dump({**r, "relevant": None} for r in rows) == sheet, "Only `relevant` may change in the audit sheet")
     marks = {r["source_id"]: r["relevant"] for r in rows}
-    require(len(rows) == len(marks) and set(marks) == {s.id for _, s in pairs}, "Review does not match these sources")
     require(all(m is None or type(m) is bool for m in marks.values()), "`relevant` must be true, false or null")
     claims, shared = load_claims(), {s.id: closest_window(c, s, protocol)[0] for c, s in pairs}
     result = []
@@ -602,7 +621,7 @@ def audit_thresholds(sources_folder, review):
             "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items())),
             # Fewer cases than this cannot give both classes the minimum, whatever the labels are.
             "class_minimum_impossible": len(cohort.cases) < 2 * protocol.min_cases_per_class})
-    return {"sources_sha256": sha256(raw), "reviewed": sum(m is not None for m in marks.values()),
+    return {**receipt, "review_sha256": sha256(review), "reviewed": sum(m is not None for m in marks.values()),
             "reviewed_relevant": sum(m is True for m in marks.values()), "sources": len(pairs), "thresholds": result}
 
 
@@ -646,7 +665,8 @@ def score_run(sources_folder, plan, run, plan_sha256, stage_sha256):
     code = {name: (EXPERIMENT if "/" not in name else ROOT) / name for name in
             ("driver.py", "protocol.json", "veritaslab/__init__.py", "veritaslab/runner.py",
              "veritaslab/evidence_run.py")}
-    staged = stage_files(plan, code, settings, sha256((EXPERIMENT / "protocol.json").read_bytes()))
+    staged = stage_files(plan, code, _protocol_document(), sha256((EXPERIMENT / "protocol.json").read_bytes()),
+                         plan_sha256)
     require(sha256(staged["stage.json"]) == stage_sha256, "Stage is not the registered one")
     requests = load_requests(files["blind/requests.jsonl"], strict_json(files["manifest.json"].decode()), settings)
     replies, tokens = verify_run(run, requests, stage_sha256, settings)
@@ -671,7 +691,7 @@ def main():
         command.add_argument("--sources", type=Path, required=True, help="folder with sources.jsonl and documents/")
     for command in (sheet, planning):
         command.add_argument("--output", type=Path, required=True)
-    audit.add_argument("--review", type=Path, required=True, help="the completed audit sheet")
+    audit.add_argument("--audit", type=Path, required=True, help="folder with the completed sheet.jsonl")
     for command in (support, scoring):
         command.add_argument("--plan", type=Path, required=True)
         command.add_argument("--plan-sha256", required=True, help="the hash registered after planning")
@@ -684,7 +704,7 @@ def main():
     if args.command == "audit-sheet":
         result = write_audit(args.sources, args.output)
     elif args.command == "audit":
-        result = audit_thresholds(args.sources, args.review)
+        result = audit_thresholds(args.sources, args.audit)
     elif args.command == "plan":
         result = write_plan(args.sources, args.output)
     elif args.command == "attest":

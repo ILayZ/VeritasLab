@@ -28,7 +28,7 @@ def source(c, suffix="a", day=date(2014, 1, 1), text=None, **changes):
     values = dict(id=f"{c.id}-{suffix}", claim_id=c.id, cited_url=url, kind="archive_capture",
                   retrieved_url=f"https://web.archive.org/web/{day:%Y%m%d}120000/{url}", available_on=day,
                   date_evidence="capture timestamp", document_sha256=e.sha256(b"raw" + text.encode()),
-                  text=text, text_sha256=e.sha256(text.encode()), collector="A", reviewer=None)
+                  text=text, text_sha256=e.sha256(text.encode()), http_status=200, collector="A", reviewer=None)
     return e.Source(**{**values, **changes})
 
 
@@ -124,13 +124,27 @@ class PassageSelection(unittest.TestCase):
             self.assertIn("item1", p.text)
             self.assertLessEqual(len(p.text.split()), PROTOCOL.window_words)
 
-    def test_error_page_is_not_evidence_for_any_development_claim(self):
+    def test_unsuccessful_retrieval_is_refused(self):
+        for status in (404, 301, None, True, "200"):
+            with self.assertRaisesRegex(ValueError, "successfully"):
+                source(claim(1), http_status=status)
+
+    def test_same_document_under_another_url_is_not_unrelated(self):
+        own, other = claim(1), claim(2)
+        words = [*own.text.split(), *["filler"] * 200, *other.text.split()]
+        a, b = (source(c, text=" ".join(words)) for c in (own, other))
+        packets = {c.id: e.select_packet(c, [s], PROTOCOL) for c, s in ((own, a), (other, b))}
+        self.assertNotEqual(packets[own.id].passages[0].text, packets[other.id].passages[0].text)
+        self.assertNotEqual(a.key, b.key)
+        self.assertFalse(e.is_match(own, packets[own.id], packets[other.id], PROTOCOL))
+
+    def test_sample_error_page_matches_no_development_claim(self):
         page = ("Page not found. Sorry, we can't find the page you're looking for. It's possible that it has moved. "
                 "All rights reserved. Don't have an account? Sign up for news and politics.")
         for c in e.load_claims():
             url = "https://" + min(c.cited, default="example.org/x")
             s = e.Source("x", c.id, url, "archive_capture", f"https://web.archive.org/web/20000101000000/{url}",
-                         date(2000, 1, 1), "capture", "0" * 64, page, e.sha256(page.encode()), "A", None)
+                         date(2000, 1, 1), "capture", "0" * 64, page, e.sha256(page.encode()), 200, "A", None)
             self.assertEqual(e.select_packet(c, [s], PROTOCOL).passages, (), c.text)
 
     def test_text_without_spaces_is_capped(self):
