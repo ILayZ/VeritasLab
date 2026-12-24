@@ -63,6 +63,41 @@ class QuestionPanelTest(unittest.TestCase):
         self.assertEqual(report['attrition_reasons_claim_groups_nonexclusive']['statement_evidence_not_agreed'], 1)
         self.assertEqual(report['attrition_reasons_claim_groups_nonexclusive']['statement_label_undetermined'], 1)
 
+    def test_distinct_context_clips_cannot_share_source_clock_content(self):
+        for start in (0, 1000, 4000):
+            with self.subTest(start=start):
+                d = fixture()
+                d['contexts'][1]['source_start_ms'] = start
+                d['contexts'][1]['source_end_ms'] = start + 5000
+                self.assertNotEqual(d['contexts'][0]['clip_sha256'], d['contexts'][1]['clip_sha256'])
+                with self.assertRaisesRegex(ValueError, 'overlapping contexts'):
+                    aggregate(d, DIGEST)
+                # The check is independent of manifest ordering.
+                d['contexts'].reverse()
+                with self.assertRaisesRegex(ValueError, 'overlapping contexts'):
+                    aggregate(d, DIGEST)
+        # Exact boundary contact remains valid.
+        self.assertEqual(aggregate(fixture(), DIGEST)['strict_eligible_claim_groups'], 2)
+
+    def test_duplicate_source_digest_cannot_evade_overlap_guard(self):
+        d = fixture()
+        duplicate = copy.deepcopy(d['sources'][0])
+        duplicate['id'] = 'another-source'
+        d['sources'].append(duplicate)
+        d['contexts'][1]['source_id'] = duplicate['id']
+        with self.assertRaisesRegex(ValueError, 'duplicate source bytes'):
+            aggregate(d, DIGEST)
+
+    def test_quarantine_participates_in_indivisible_split_groups(self):
+        d = fixture()
+        d['claims'][0]['split'] = 'quarantine'
+        with self.assertRaisesRegex(ValueError, 'crosses splits'):
+            aggregate(d, DIGEST)
+        d['claims'][1]['split'] = 'quarantine'
+        report = aggregate(d, DIGEST)
+        self.assertEqual(report['strict_eligible_claim_groups'], 0)
+        self.assertFalse(report['benchmark_ready'])
+
     def test_context_requires_own_clip_digest(self):
         d = fixture()
         d['contexts'][1]['clip_sha256'] = d['contexts'][0]['clip_sha256']

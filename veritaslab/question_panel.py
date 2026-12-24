@@ -88,11 +88,13 @@ def validate(data: dict) -> tuple[dict, dict, dict]:
     # V1 requires one dedicated clip per complete question context.
     # Its local clock starts at the context's source_start_ms.
     media_hashes = set()
+    source_intervals = defaultdict(list)
     for c in contexts.values():
         require(c.get('source_id') in sources, 'unknown context source')
         source = sources[c['source_id']]
         start, end = c.get('source_start_ms'), c.get('source_end_ms')
         require(ms(start) and ms(end) and source['source_clock_start_ms'] <= start < end <= source['source_clock_end_ms'], 'context outside source')
+        source_intervals[c['source_id']].append((start, end))
         require(ms(c.get('clip_duration_ms')) and abs(c['clip_duration_ms'] - (end-start)) <= 100, 'clip duration mismatch')
         require(digest(c.get('clip_sha256')) and c['clip_sha256'] not in media_hashes, 'invalid/duplicate media digest')
         media_hashes.add(c['clip_sha256'])
@@ -101,6 +103,13 @@ def validate(data: dict) -> tuple[dict, dict, dict]:
         for k in ('question_windows_ms', 'answer_windows_ms'):
             ws = c.get(k)
             require(isinstance(ws, list) and bool(ws) and all(interval(w, c['clip_duration_ms']) for w in ws), f'invalid {k}')
+    # Distinct output hashes do not imply distinct source content. Within
+    # each unique source digest/clock, complete context intervals must be
+    # disjoint. Touching half-open intervals are permitted.
+    for intervals in source_intervals.values():
+        ordered = sorted(intervals)
+        require(all(a[1] <= b[0] for a, b in zip(ordered, ordered[1:])),
+                'overlapping contexts on one source clock')
     groups = set()
     for row in claims.values():
         require(row.get('context_id') in contexts, 'unknown claim context')
@@ -207,6 +216,8 @@ def aggregate(data: dict, input_sha256: str) -> dict:
         if rid not in eligible:
             reasons[rid].add('no_strict_distinct_context_match')
     # Separate split-contamination gate: every speaker/event/source sha must stay in one split.
+    # Quarantine participates deliberately: a quarantined member keeps its
+    # entire linked identity/event/source group out of an otherwise clean split.
     assignments = defaultdict(set)
     for r in claims.values():
         c=contexts[r['context_id']]; s=sources[c['source_id']]
