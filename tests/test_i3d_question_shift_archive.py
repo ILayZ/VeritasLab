@@ -31,6 +31,40 @@ def load_module(name):
 
 
 class QuestionShiftArchiveTests(unittest.TestCase):
+    def test_calibration_erratum_preserves_original_protocol_hash(self):
+        protocol_path = ROOT / "protocol.json"
+        original = json.loads(protocol_path.read_text())
+        correction = json.loads((ROOT / "protocol.errata.json").read_text())
+        self.assertEqual(correction["historical_protocol_sha256"],
+                         "ec9b14c58de6244e62603fe4cf4061a8fac4f35ac9cd7c225ccfa8bd8327280f")
+        self.assertEqual(correction["historical_protocol_sha256"],
+                         hashlib.sha256(protocol_path.read_bytes()).hexdigest())
+        self.assertEqual(len(correction["corrections"]), 1)
+        erratum = correction["corrections"][0]
+        self.assertEqual(erratum["field"], "calibration")
+        self.assertEqual(erratum["original_text"], original["calibration"])
+        self.assertIn("p_clip = clip(p, 1e-6, 1 - 1e-6)", erratum["effective_text"])
+        self.assertIn("z = ln(p_clip / (1 - p_clip))", erratum["effective_text"])
+
+    def test_calibration_logit_clips_probability_before_monotone_log(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("NumPy optional for hosted archive tests")
+        run = load_module("run")
+        p = np.array([0, 1e-12, 1e-6, 1e-4, .1, .5, .9, 1-1e-4, 1-1e-6, 1-1e-12, 1])
+        result = run.calibration_logit(p)
+        # Match the literal frozen expression without tolerance.
+        historic_p = np.clip(p, 1e-6, 1-1e-6)
+        historic = np.log(historic_p/(1-historic_p)).reshape(-1,1)
+        np.testing.assert_array_equal(result, historic)
+        self.assertEqual(result.shape, (len(p), 1))
+        self.assertTrue(np.all(np.isfinite(result)))
+        self.assertTrue(np.all(np.diff(result[:,0]) >= 0))
+        self.assertAlmostEqual(result[0,0], -13.815509557963773, places=8)
+        self.assertAlmostEqual(result[-1,0], 13.815509557963773, places=8)
+        self.assertEqual(result[5,0], 0.)
+
     def test_loading_runner_ignores_and_restores_foreign_policy(self):
         foreign = ModuleType("policy")
         with patch.dict(sys.modules, {"policy": foreign}):

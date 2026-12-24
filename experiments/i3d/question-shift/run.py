@@ -82,6 +82,12 @@ def signed_fit_stability(fit, cols):
                           "standardized_median_difference":{c:float(m/s) if s else None for c,m,s in zip(cols,med,std)}}
     return report
 
+def calibration_logit(raw_probability):
+    """Clip probabilities before converting to log-odds (historical operation)."""
+    import numpy as np
+    p = np.clip(raw_probability,1e-6,1-1e-6)
+    return np.log(p/(1-p)).reshape(-1,1)
+
 def infer(folder, dest):
     import numpy as np
     import sklearn
@@ -103,9 +109,6 @@ def infer(folder, dest):
               "numpy":np.__version__,"sklearn":sklearn.__version__,"catboost":catboost.__version__},
               "feature_counts":{name:len(cols) for name,cols in arms.items()},
               "folds":{}}
-    def logit(model, x):
-        p = np.clip(model.predict_proba(x)[:,1],1e-6,1-1e-6)
-        return np.log(p/(1-p)).reshape(-1,1)
     for held in QUESTIONS:
         planned, eligible, refs = {}, {}, {}
         for split in rows:
@@ -123,8 +126,8 @@ def infer(folder, dest):
             xf,xc,xt = map(scaler.transform,(xf,xc,xt))
             for classifier, build in models.items():
                 model = build(**PROTOCOL["models"][classifier]).fit(xf, yfit)
-                cal = LogisticRegression(**PROTOCOL["models"]["logistic"]).fit(logit(model,xc),ycal)
-                logits = logit(model,xt)
+                cal = LogisticRegression(**PROTOCOL["models"]["logistic"]).fit(calibration_logit(model.predict_proba(xc)[:,1]),ycal)
+                logits = calibration_logit(model.predict_proba(xt)[:,1])
                 slope = float(cal.coef_[0,0])
                 p = cal.predict_proba(logits)[:,1] if slope >= 0 else np.full(len(xt),np.mean(ycal))
                 raw = model.predict_proba(xt)[:,1]

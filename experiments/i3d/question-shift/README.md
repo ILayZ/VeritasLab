@@ -40,6 +40,13 @@ fixed parameters, and pre-scoring choices are in `protocol.json`.
 Predictors and calibration are trained on the disjoint fit and calibration
 participants only. Fit-only scaler; logistic Platt calibration with a
 nonnegative-slope policy (if negative, use a constant calibration prevalence).
+For raw positive-class probability `p`, the implementation computes
+`p_clip = clip(p, 1e-6, 1 - 1e-6)`, then
+`z = ln(p_clip / (1 - p_clip))` (range approximately ±13.81551).
+The original `protocol.json` prose incorrectly said that log-odds were
+clipped; `protocol.errata.json` records the corrected effective wording
+and historical protocol hash. The original protocol bytes, predictions
+and scores remain unchanged.
 No negative slopes actually occurred. Thus raw and calibrated AUC agree in all
 60 fits; the protocol does not invert a negative held-out ranking. Neutral
 predicts 0.5. Confidence intervals jointly resample the same 66 participant
@@ -97,8 +104,8 @@ the same environment. SHA-256 predictions:
 aggregate private report:
 `35d4bdc83a7933210b73c2217f4642a5c12ca1221c5be637474ac3ba78896048`.
 The original run passed 214 local tests including five policy tests. Review
-follow-up adds six archive tests (one optional numerical split fixture;
-the remaining five are stdlib).
+follow-up adds eight archive tests (two optional numerical fixtures;
+the remaining six are stdlib).
 Hosted CI is fixture/policy verification, not access to the private inputs
 or real inference. The reviewed aggregate-only projection
 `macro-and-coverage.aggregate.json` contains exact macro intervals and support

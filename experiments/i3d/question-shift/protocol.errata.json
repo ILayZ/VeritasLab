@@ -1,0 +1,13 @@
+{
+  "corrections": [
+    {
+      "effective_text": "Fit-only StandardScaler; separate C=1 Platt calibrator on calibration speakers. For raw positive-class probability p, p_clip = clip(p, 1e-6, 1 - 1e-6); z = ln(p_clip / (1 - p_clip)). Fit the calibrator on z and labels from calibration speakers only. If calibrator slope is negative, use a constant calibration prevalence (no ranking inversion). Score all four folds without tuning or selection.",
+      "field": "calibration",
+      "original_text": "Fit-only StandardScaler; separate C=1 Platt calibrator on calibration speakers, raw log odds clipped to [1e-6,1-1e-6]. If calibrator slope is negative, use a constant calibration prevalence (no ranking inversion). Score all four folds without tuning or selection.",
+      "reason": "The original wording incorrectly described clipping log-odds. The frozen implementation always clips probabilities before the logit transformation. This erratum records actual historical behavior; it does not change the protocol bytes, forecasts, or scores."
+    }
+  ],
+  "historical_implementation_commit": "4f350043f98813d21c434cc8e8c8611245730eec",
+  "historical_protocol_sha256": "ec9b14c58de6244e62603fe4cf4061a8fac4f35ac9cd7c225ccfa8bd8327280f",
+  "schema_version": 1
+}
