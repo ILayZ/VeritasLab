@@ -1,4 +1,6 @@
-# Local pilot — 2026-12-24 UTC (partial LLM-01 / #7)
+# Local pilot — 2026-12-24 UTC (local LLM-01 / #7)
+
+Follow-up: [the separately authorized guest-web comparison](../20261224-guest-web-pilot/README.md) adds ChatGPT and Gemini without an API key. Model revisions and decoding settings for those arms remain unknown.
 
 **Exploratory claim-level evaluation, not deception or intent detection.** Two of four model families executed. No GPT or Gemini inference was executed in this run. No paid calls, GPU, external search or retrieval. This is the same ten English paraphrases and frozen prompt as v0.1, five true and five false claims across five speakers. Each request contained exactly one exchange; the inference checkout physically omitted the evidence CSV. Inputs and outputs were frozen before scoring, no silent retries or omissions. The public dataset is recognizable and may be in training data; this is not an independent holdout.
 

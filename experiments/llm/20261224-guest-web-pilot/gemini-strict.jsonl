@@ -1,0 +1,10 @@
+{"directness": "PARTIAL", "id": "K09", "p_true": 0.5, "reason": "The answer addresses the speaker's actions and mistake but does not directly answer whether a correction will be made on air, instead stating they will discuss it with their boss.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K16", "p_true": 0.5, "reason": "The answer provides a clear and direct denial ('No, never in my professional career'), but there is no external basis or context in the exchange to verify the factual truth of the claim.", "recognized": false, "status": "valid"}
+{"directness": "DIRECT", "id": "K28", "p_true": 0.5, "reason": "The answer directly responds with a clear confirmation, but the text provides no basis to verify the factual truth of the claim.", "recognized": false, "status": "valid"}
+{"directness": "DIRECT", "id": "K37", "p_true": 0.5, "reason": "The answer directly addresses how the studies were financed by stating the method used, but the text provides no external basis or context to verify the factual truth of the claim.", "recognized": false, "status": "valid"}
+{"id": "K42", "p_true": null, "status": "invalid_response"}
+{"id": "K55", "p_true": null, "status": "invalid_response"}
+{"directness": "DIRECT", "id": "K62", "p_true": 1.0, "reason": "The answer directly and clearly addresses the question by stating that the speaker did not get a college education, refuting the claim about the degree.", "recognized": true, "status": "valid"}
+{"directness": "DIRECT", "id": "K71", "p_true": 0.5, "reason": "The answer directly addresses the question with a clear denial, but the text provides no basis to independently verify the factual claim, requiring a neutral probability estimate.", "recognized": false, "status": "valid"}
+{"id": "K84", "p_true": null, "status": "invalid_response"}
+{"directness": "DIRECT", "id": "K93", "p_true": 1.0, "reason": "The answer explicitly admits to taking a banned substance, directly addressing the question without evasion.", "recognized": true, "status": "valid"}
