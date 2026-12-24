@@ -1,5 +1,7 @@
 # EVAL-04 (#36): transfer from scripted to spontaneous observable behavior
 
+Catalog scope remains 14 hypothesis IDs from 7 of 48 episode commentaries (1 attempted but unavailable; 40 unreviewed), with **zero independently validated deception rules**. The evidence matrix covers all 14 cataloged techniques, not the entire series. Issue #28 remains open for further commentary coverage.
+
 **Status: synthetic diagnostic executable; empirical evaluation blocked.** No recorded people, footage, music/audio, transcript, actual model inference, restricted dataset credentials or signed agreements are present. Do not interpret these numbers as deception detection accuracy or evidence about actual speakers.
 
 ## Fixed protocol and target definition
