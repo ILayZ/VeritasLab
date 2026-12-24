@@ -1,8 +1,11 @@
 """Media provenance and time-alignment tests without any network/model calls."""
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 from veritaslab import media_alignment as m
@@ -43,6 +46,51 @@ class MediaAlignment(unittest.TestCase):
         self.assertEqual(r["historical_coordinate_rows_checked"], 6)
         self.assertEqual(r["recordings_verified"], 0)
         self.assertEqual(r["speech_intervals_verified"], 0)
+
+    def test_committed_report_cannot_drift(self):
+        media = self.directory / "media-v1"
+        shutil.copytree(m.MEDIA, media)
+        path = media / "inventory-report.json"
+        report = m.read_json(path)
+        for drift in (dict(report, development_candidates=24),
+                      dict(report, recordings_verified=False)):
+            path.write_text(json.dumps(drift))
+            with self.assertRaisesRegex(ValueError, "committed inventory report"):
+                m.validate_inventory(media=media)
+
+    def test_frozen_inventory_inconsistent_ids_or_missing_fields(self):
+        media = self.directory / "media-v1"
+        shutil.copytree(m.MEDIA, media)
+        manifest = m.read_json(media / "manifest.json")
+        del manifest["schema_version"]
+        (media / "manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "frozen inventory input"):
+            m.validate_inventory(media=media)
+        # Simulate a pinned audit dataset that lacks one evidence row.
+        original_rows = m.rows
+        with patch.object(m, "rows", side_effect=lambda path:
+                          original_rows(path)[:-1] if path.name == "audit.jsonl"
+                          else original_rows(path)):
+            with self.assertRaisesRegex(ValueError, "IDs differ"):
+                m.validate_inventory()
+
+    def test_missing_directory_and_duration_errors(self):
+        with self.assertRaises(ValueError):
+            m.verify_historical(self.directory / "missing")
+        with self.assertRaises(ValueError):
+            m.duration_ms(self.directory / "missing.wav")
+        video = self.directory / "fixture.mkv"
+        video.write_bytes(b"synthetic invalid container")
+        for err in (FileNotFoundError("missing ffprobe"),
+                    subprocess.CalledProcessError(1, ["ffprobe"]),
+                    subprocess.TimeoutExpired(["ffprobe"], 30)):
+            with patch.object(m.subprocess, "run", side_effect=err):
+                with self.assertRaisesRegex(ValueError, "cannot determine duration"):
+                    m.duration_ms(video)
+        with patch.object(m.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, stdout=b'{"format":{"duration":"bad"}}')):
+            with self.assertRaisesRegex(ValueError, "cannot determine duration"):
+                m.duration_ms(video)
 
     def test_verified_hash_only_not_alignment(self):
         result = m.verify_historical(self.directory)

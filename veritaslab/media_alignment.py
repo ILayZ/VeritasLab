@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -87,6 +87,18 @@ def legacy_expected(root):
 
 def validate_inventory(root=ROOT, media=MEDIA):
     root, media = Path(root), Path(media)
+    try:
+        report = _validate_inventory(root, media)
+        committed = read_json(media / "inventory-report.json")
+        if (not isinstance(committed, dict) or committed != report
+                or any(type(value) is not int for value in committed.values())):
+            raise ValueError("committed inventory report differs from recomputed report")
+        return report
+    except (KeyError, TypeError, OSError, InvalidOperation) as exc:
+        raise ValueError("invalid or unavailable frozen inventory input") from exc
+
+
+def _validate_inventory(root, media):
     m = read_json(media / "manifest.json")
     if m["schema_version"] != 1 or m["dataset_version"] != "v3.1":
         raise ValueError("wrong manifest version")
@@ -136,6 +148,8 @@ def validate_inventory(root=ROOT, media=MEDIA):
     key = {r["id"]: r for r in rows(root / "datasets/v3.1/key/evidence.jsonl")}
     split = {r["id"]: r["split"] for r in rows(root / "datasets/v3.1/split.jsonl")}
     audit = {r["id"]: r for r in rows(root / "datasets/v3/source-audit/audit.jsonl")}
+    if set(key) != set(split) or set(key) != set(audit):
+        raise ValueError("frozen evidence, split and audit IDs differ")
     expected = {i: audit[i]["transcript_candidate_urls"] for i in key
                 if split[i] == "development" and audit[i]["transcript_candidate_urls"]}
     candidates = rows(media / "development-candidates.jsonl")
@@ -166,7 +180,10 @@ def validate_inventory(root=ROOT, media=MEDIA):
 
 
 def verify_historical(directory, root=ROOT):
-    directory = Path(directory).resolve(strict=True)
+    try:
+        directory = Path(directory).resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("expected authorized media directory") from exc
     if not directory.is_dir():
         raise ValueError("expected authorized media directory")
     result = []
@@ -191,6 +208,14 @@ def positive_int(x):
 
 
 def duration_ms(path):
+    try:
+        return _duration_ms(path)
+    except (OSError, RuntimeError, subprocess.SubprocessError, KeyError, TypeError,
+            InvalidOperation, wave.Error, EOFError) as exc:
+        raise ValueError("cannot determine duration of local media file") from exc
+
+
+def _duration_ms(path):
     path = Path(path).resolve(strict=True)
     if not path.is_file():
         raise ValueError("expected local media file")
