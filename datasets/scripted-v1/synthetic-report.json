@@ -1,0 +1,33 @@
+{
+  "actors": 3,
+  "cases": 3,
+  "domain": "scripted",
+  "episodes": 3,
+  "input_sha256": {
+    "annotations": "d1f0a0e77e051e8792059a5bb5b2912b818a158c861456ad72cca451c0d2daaa",
+    "catalog": "3d99f4f5bd8b6b478a78cad8105487731cb05626dda35a908c0b9769c418a160"
+  },
+  "limitations": "Declared scripted context only; validation does not certify reviewers or source rights.",
+  "observable_export_sha256": "fb3311c2ce2e3aa2457bc538990c017f2448e4962a8f582be11d8015fee750dc",
+  "observation_counts": {
+    "disputed:absent": 0,
+    "disputed:present": 0,
+    "disputed:unknown": 1,
+    "reviewed:absent": 2,
+    "reviewed:present": 2,
+    "reviewed:unknown": 0,
+    "unreviewed:absent": 0,
+    "unreviewed:present": 0,
+    "unreviewed:unknown": 1
+  },
+  "observations": 6,
+  "partitions": {
+    "calibration": 1,
+    "evaluation": 1,
+    "fit": 1
+  },
+  "real_factuality_eligible": 0,
+  "reviewed_decisive_observations": 4,
+  "schema_version": 1,
+  "source_kind": "synthetic"
+}
