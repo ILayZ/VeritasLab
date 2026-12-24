@@ -98,13 +98,15 @@ Values are complete / planned, with one and both missing partners in parentheses
 | restricted_voice | 0.548 | 0.614 | 0.578 | 0.381 | 0.530 [0.453, 0.601] | 0.273 [0.244, 0.304] | 0 |
 | shuffled_fusion | 0.500 | 0.500 | 0.500 | 0.500 | 0.500 [0.462, 0.538] | 0.262 [0.248, 0.276] | 150 |
 
-**Interpretation.** Neither restricted modality, fusion, length-only, nor the shuffle control has a 95% macro accuracy interval excluding 0.5. All substantive arms have worse Brier loss than neutral 0.25. Restricted voice improves Q4 from the matched #54 logistic rank 0.190 to 0.381, yet remains below 0.5; its paired macro delta confidence interval includes zero. For text and fusion, the paired macro delta against the corresponding #54 logistic ranking also includes zero. Length/duration-only is especially unstable (Q4 0.048); the previous directional reversal remains a plausible confound. The #54 forest restricted voice rank (0.563 macro) is not reliably above chance either. No classifier, feature selection, or promotion was chosen after these scores.
+**Interpretation.** Neither restricted modality, fusion, length-only, nor the shuffle control has a 95% macro accuracy interval excluding 0.5. All substantive arms have worse **macro** Brier loss than neutral 0.25. Individual question/arm cells can beat 0.25; 39 non-neutral fold-level Brier values do. Restricted voice improves Q4 from the matched #54 logistic rank 0.190 to 0.381, yet remains below 0.5; its paired macro delta confidence interval includes zero. For text and fusion, the paired macro delta against the corresponding #54 logistic ranking also includes zero. Length/duration-only is especially unstable (Q4 0.048); the previous directional reversal remains a plausible confound. The #54 forest restricted voice rank (0.563 macro) is not reliably above chance either. No classifier, feature selection, or promotion was chosen after these scores.
 
-Full per-question accuracy/Brier CIs, paired macro deltas, support and diagnostics are in `metrics.aggregate.csv` and `report.aggregate.json`. A separate implementation audited all 92 fold/arm accuracy and Brier values, all 92 per-question and 23 macro speaker-block intervals to 1e-12 against the original #53 key and frozen pair manifest.
+Full per-question accuracy/Brier CIs, paired macro deltas, support and diagnostics are in `metrics.aggregate.csv` and `report.aggregate.json`. A separate implementation audited all 92 fold/arm accuracy and Brier values, all 92 per-question and 23 macro speaker-block intervals to 1e-12 against the original #53 key and frozen pair manifest. The independently implemented `audit.py` reproduces these checks with the private inputs and emits only aggregate verification counts.
 
 ## Reproduce privately
 
-Python 3.12.16 / NumPy 2.3.5 / scikit-learn 1.8.0 / SciPy 1.17.0. Use the existing private #53 feature-pilot/evidence archives and #54 diagnostic forecast. From the repository root, with fresh writable output paths:
+Python 3.12.16 / NumPy 2.3.5 / scikit-learn 1.8.0 / SciPy 1.17.0. Use the existing private #53 feature-pilot/evidence archives and #54 diagnostic forecast. The original inputs are pinned to #53 commit [`0165d30c`](https://github.com/ILayZ/VeritasLab/commit/0165d30c0e0d776ed21680f95677572be798658e) and #54 commit [`4f350043`](https://github.com/ILayZ/VeritasLab/commit/4f350043f98813d21c434cc8e8c8611245730eec) in the immutable protocol, not to the evolving branch heads or develop. These commits originally lived on open PRs; neither codebase is an import dependency. Inspect those exact Git objects when auditing public provenance, rather than assuming a later merge preserves their bytes. The original source tables, split hashes, case-key hash and #54 forecast hash in `protocol.json` are enforced by preparation/inference, so source data can be verified without merging those PRs.
+
+From the repository root, with fresh writable output paths:
 
 ```bash
 export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
@@ -114,4 +116,36 @@ python experiments/i3d/pair-01/run.py score /private/pairs /private/pairs/test-p
 python -m unittest discover -s tests -v
 ```
 
-Private preparation, inference and scoring were repeated byte-identically. The hardened scorer also reproduced the exact earlier report after rejecting missing arms/support. Prediction SHA-256 `5e218a12a9960d9a4d64ab9a058f2a8a1bd849fc58967fb032a9e3c498f0cfd3`; full aggregate report SHA-256 `5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9`. CI tests operate on synthetic fixtures, no private inputs. The numerical fit and shuffle test runs locally and is skipped in stdlib-only hosted CI. Case-level predictions, pair IDs, private row data and scoring key are not in GitHub.
+Private preparation, inference and scoring were repeated byte-identically. The hardened scorer also reproduced the exact earlier report after rejecting missing arms/support. Prediction SHA-256 `5e218a12a9960d9a4d64ab9a058f2a8a1bd849fc58967fb032a9e3c498f0cfd3`.
+
+There are **two distinct byte-level aggregate receipts** for the same parsed report, preserved unchanged because downstream archives pin both:
+
+| File/serialization | Bytes | SHA-256 |
+|---|---:|---|
+| Committed `report.aggregate.json`, minified | 51,977 | `a9c644983be2a40c39a174750b7aabc45851b619f80d3eaec9f00897852b109c` |
+| Private scorer output `report.json`, sorted keys, indent=2 and trailing newline | 86,092 | `5574aace1b4fabd25e56e62cb22e5b1651abfb33437728a5bdb3fc25cc931bb9` |
+
+`run.py score` reproduces the second serialization, not the committed file's bytes. To verify both receipts from the public repo and independently check the private forecasts without refitting:
+
+```bash
+python experiments/i3d/pair-01/audit.py
+# Unpack the original private I3D-v2 evidence-key archive and PAIR-01
+# diagnostic archive locally, verifying their SHA256SUMS first.
+python experiments/i3d/pair-01/audit.py \
+  --original-key /private/key/test-key.json \
+  --manifest /private/pair-diagnostic/paired/manifest.json \
+  --predictions /private/pair-diagnostic/predictions.json
+sha256sum /private/report.json
+```
+
+The audit reconstructs A/B ordering and labels by joining the frozen pair
+manifest to the **original #53 528-case test key**, not the separate derived
+pair scoring key. It checks support, coverage of 65/66 speakers, all 92
+question/arm and 23 macro point estimates and bootstrap intervals (including
+paired macro deltas) to absolute tolerance 1e-12. Neither command exports
+case-level evidence. Reproducing numerical intervals or the independent audit
+requires these authorized private inputs and the pinned NumPy version;
+the public-only command verifies serialization/provenance, not the underlying
+speaker-level computation.
+
+CI tests exercise public and synthetic fixtures, no private inputs. The numerical fit and shuffle test runs locally and is skipped in stdlib-only hosted CI. Case-level predictions, pair IDs, private row data and scoring key are not in GitHub.
