@@ -1,0 +1,112 @@
+{
+  "baselines": {
+    "all": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 200
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 100,
+        "coverage": 1.0,
+        "n": 200
+      },
+      "legacy_negation": {
+        "brier": 0.485,
+        "correct": 103,
+        "coverage": 1.0,
+        "n": 200
+      }
+    },
+    "development": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 120
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 60,
+        "coverage": 1.0,
+        "n": 120
+      },
+      "legacy_negation": {
+        "brier": 0.48333333333333334,
+        "correct": 62,
+        "coverage": 1.0,
+        "n": 120
+      }
+    },
+    "test": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 40
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      },
+      "legacy_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      }
+    },
+    "validation": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 40
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      },
+      "legacy_negation": {
+        "brier": 0.475,
+        "correct": 21,
+        "coverage": 1.0,
+        "n": 40
+      }
+    }
+  },
+  "cases": 200,
+  "cells": {
+    "false_affirmative": 50,
+    "false_negative": 50,
+    "true_affirmative": 50,
+    "true_negative": 50
+  },
+  "files_sha256": {
+    "blind/en.jsonl": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5",
+    "key/evidence.jsonl": "78961973178f94cd037099307395aa929de3dcea6d8a5451c40bf753fde1e29f",
+    "split.jsonl": "eaa688c459cac9bde1421036bf91fadb6c034eaec5e744f14d5980bb7b1ee6dc"
+  },
+  "groups": 170,
+  "media_ready": 0,
+  "source_medium_per_cell": {
+    "news": 31,
+    "radio": 4,
+    "speech": 9,
+    "television": 5,
+    "testimony": 1
+  },
+  "source_sha256": "0017ff31633ff2d5c03749f284ba68224b417c92446d7954a35badde6155ad44",
+  "speakers": 188,
+  "splits": {
+    "development": 120,
+    "test": 40,
+    "validation": 40
+  }
+}

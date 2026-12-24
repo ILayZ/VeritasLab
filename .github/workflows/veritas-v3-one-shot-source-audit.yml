@@ -1,0 +1,34 @@
+name: Veritas v3 one-shot source audit
+on:
+  push:
+    branches: ['dot/veritas-data-v3']
+    paths:
+      - 'datasets/v3/selection.json'
+      - 'veritaslab/source_audit_v3.py'
+      - '.github/workflows/veritas-v3-one-shot-source-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: veritas-v3-source-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'ILayZ/VeritasLab' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - run: python -m veritaslab.dataset_v3 validate
+      - run: python -m veritaslab.source_audit_v3 --data datasets/v3 --output source-audit --max-cases 200 --execute
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: veritas-v3-source-metadata
+          path: source-audit/
+          if-no-files-found: warn
+          retention-days: 7
