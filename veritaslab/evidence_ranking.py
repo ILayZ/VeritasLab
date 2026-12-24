@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import Enum
 import json
@@ -265,7 +265,7 @@ def select_packet(claim, sources, protocol):
     """BM25 over fixed windows; keep the best window per source, then the best sources."""
     windows = [(s, w, Counter(terms(w))) for s in sources for w in _windows(s.text, protocol)]
     query = set(terms(claim.text))
-    needed = max(protocol.min_shared_terms, protocol.min_claim_coverage * len(query))
+    needed = shared_terms_needed(claim, protocol)
     frequency = Counter(t for _, _, counts in windows for t in query & counts.keys())
     average = sum(sum(c.values()) for _, _, c in windows) / len(windows) if windows else 0
     best = {}
@@ -279,6 +279,17 @@ def select_packet(claim, sources, protocol):
             best[source.id] = rank, Passage(source.id, source.key, source.available_on, text)
     chosen = sorted(best.items(), key=lambda item: (item[1][0][0], item[0]))[:protocol.max_passages]
     return Packet(claim.id, tuple(passage for _, (_, passage) in chosen))
+
+
+def shared_terms_needed(claim, protocol):
+    return max(protocol.min_shared_terms, protocol.min_claim_coverage * len(set(terms(claim.text))))
+
+
+def closest_window(claim, source, protocol):
+    """The window sharing most content words with the claim, and how many it shares."""
+    query = set(terms(claim.text))
+    shared, _, text = max((len(query & set(terms(w))), -n, w) for n, w in enumerate(_windows(source.text, protocol)))
+    return shared, text
 
 
 def _claim_coverage(claim, packet):
@@ -320,6 +331,7 @@ class Cohort:
     cases: tuple[Case, ...]
     source_exclusions: dict[str, Exclusion]
     case_exclusions: dict[str, Exclusion]
+    max_length_ratio: float
 
     @classmethod
     def build(cls, claims, sources, protocol):
@@ -341,7 +353,7 @@ class Cohort:
                     for i in sorted(claims) if i not in donors}
         cases = tuple(Case(claims[i], packets[i], packets[d], claims[d].group)
                       for i, d in sorted(donors.items()))
-        return cls(cases, dropped, excluded)
+        return cls(cases, dropped, excluded, protocol.max_length_ratio)
 
     def matching(self):
         """How comparable the two evidence arms are; safe to publish."""
@@ -353,6 +365,20 @@ class Cohort:
                 "mean_words_irrelevant": sum(c.irrelevant.words for c in self.cases) / len(ratios),
                 "largest_length_ratio": max(ratios),
                 "most_uses_of_one_donor": max(Counter(c.irrelevant.claim_id for c in self.cases).values())}
+
+    def token_matching(self, trials, tokens):
+        """Actual prompt tokens per arm; word counts only approximate these."""
+        count = {(t.claim_id, t.arm): tokens[t.id] for t in trials}
+        # Subtracting the claim-only prompt leaves the tokens of the passages themselves.
+        pairs = [[count[c.claim.id, arm] - count[c.claim.id, Arm.CLAIM_ONLY] for arm in (Arm.RELEVANT, Arm.IRRELEVANT)]
+                 for c in self.cases]
+        ratios = [max(p) / min(p) for p in pairs if min(p) > 0]
+        return {"mean_prompt_tokens": {arm.value: sum(count[c.claim.id, arm] for c in self.cases) / len(pairs)
+                                       for arm in Arm},
+                "mean_passage_tokens_relevant_minus_irrelevant": sum(a - b for a, b in pairs) / len(pairs),
+                "mean_passage_token_ratio": sum(ratios) / len(ratios) if ratios else None,
+                "largest_passage_token_ratio": max(ratios, default=None),
+                "cases_over_word_ratio_limit": sum(r > self.max_length_ratio for r in ratios)}
 
     def trials(self, instructions, protocol):
         """Every arm uses the same instructions; only the passages list changes."""
@@ -518,7 +544,8 @@ def build_plan(sources_folder):
         "private/crosswalk.jsonl": _dump({"id": t.id, "claim_id": t.claim_id, "arm": t.arm.value} for t in trials)}
     files["manifest.json"] = canonical({
         "protocol_sha256": sha256((EXPERIMENT / "protocol.json").read_bytes()),
-        "code_sha256": {name: sha256((ROOT / "veritaslab" / name).read_bytes()) for name in ANALYSIS_CODE}, "sources_sha256": sha256(raw),
+        "code_sha256": {name: sha256((ROOT / "veritaslab" / name).read_bytes()) for name in ANALYSIS_CODE},
+        "sources_sha256": sha256(raw),
         "files_sha256": {name: sha256(content) for name, content in files.items()},
         "cases": len(cohort.cases), "trials": len(trials),
         "enough_cases": len(cohort.cases) >= 2 * protocol.min_cases_per_class,
@@ -526,6 +553,57 @@ def build_plan(sources_folder):
         "source_exclusions": dict(sorted(Counter(r.value for r in cohort.source_exclusions.values()).items())),
         "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items()))})
     return protocol, cohort, trials, files
+
+
+# --- Match-threshold audit, before freezing (no labels) ------------------------
+
+def _reviewable(sources_folder, protocol):
+    """Every source that passes the leakage, date and duplicate rules, in a hashed order."""
+    raw, sources = load_sources(sources_folder)
+    pairs = [(claim, s) for claim in load_claims()
+             for s in admit_sources(claim, [s for s in sources if s.claim_id == claim.id], protocol)[0]]
+    return raw, sources, sorted(pairs, key=lambda p: sha256(f"{protocol.order_seed}:audit:{p[1].id}".encode()))
+
+
+def write_audit(sources_folder, output):
+    """Sheet for a person to mark real relevance. It hides the match scores and thresholds.
+
+    The order is random, so the first N rows are a fair sample if not all are reviewed.
+    """
+    protocol = Protocol.load()
+    raw, _, pairs = _reviewable(sources_folder, protocol)
+    write_private(output, _dump(
+        {"source_id": s.id, "claim": c.text, "closest_passage": closest_window(c, s, protocol)[1],
+         "document_sha256": s.document_sha256, "relevant": None} for c, s in pairs))
+    return {"rows": len(pairs), "sources_sha256": sha256(raw)}
+
+
+def audit_thresholds(sources_folder, review):
+    """Coverage and attrition at each candidate threshold. Never uses verdicts or model output."""
+    protocol = Protocol.load()
+    raw, sources, pairs = _reviewable(sources_folder, protocol)
+    rows = read_rows(Path(review).read_bytes())
+    marks = {r["source_id"]: r["relevant"] for r in rows}
+    require(len(rows) == len(marks) and set(marks) == {s.id for _, s in pairs}, "Review does not match these sources")
+    require(all(m is None or type(m) is bool for m in marks.values()), "`relevant` must be true, false or null")
+    claims, shared = load_claims(), {s.id: closest_window(c, s, protocol)[0] for c, s in pairs}
+    result = []
+    for threshold in _protocol_document()["threshold_audit"]["min_claim_coverage"]:
+        option = replace(protocol, min_claim_coverage=threshold)
+        kept = {s.id for c, s in pairs if shared[s.id] >= shared_terms_needed(c, option)}
+        cohort = Cohort.build(claims, sources, option)
+        relevant, other = ({i for i, m in marks.items() if m is value} for value in (True, False))
+        result.append({
+            "min_claim_coverage": threshold, "sources_kept": len(kept), "sources_rejected": len(pairs) - len(kept),
+            "relevant_sources_rejected": len(relevant - kept), "irrelevant_sources_kept": len(other & kept),
+            "claims_with_passages": sum(r is not Exclusion.NO_MATCHING_PASSAGE and r is not Exclusion.NO_SOURCE
+                                        for r in cohort.case_exclusions.values()) + len(cohort.cases),
+            "cases": len(cohort.cases),
+            "case_exclusions": dict(sorted(Counter(r.value for r in cohort.case_exclusions.values()).items())),
+            # Fewer cases than this cannot give both classes the minimum, whatever the labels are.
+            "class_minimum_impossible": len(cohort.cases) < 2 * protocol.min_cases_per_class})
+    return {"sources_sha256": sha256(raw), "reviewed": sum(m is not None for m in marks.values()),
+            "reviewed_relevant": sum(m is True for m in marks.values()), "sources": len(pairs), "thresholds": result}
 
 
 def write_plan(sources_folder, output):
@@ -571,9 +649,9 @@ def score_run(sources_folder, plan, run, plan_sha256, stage_sha256):
     staged = stage_files(plan, code, settings, sha256((EXPERIMENT / "protocol.json").read_bytes()))
     require(sha256(staged["stage.json"]) == stage_sha256, "Stage is not the registered one")
     requests = load_requests(files["blind/requests.jsonl"], strict_json(files["manifest.json"].decode()), settings)
-    replies = verify_run(run, requests, stage_sha256, settings)
+    replies, tokens = verify_run(run, requests, stage_sha256, settings)
     return {**evaluate(cohort, trials, replies, _load_labels(), protocol, settings),
-            "matching": cohort.matching(),
+            "matching": cohort.matching(), "token_matching": cohort.token_matching(trials, tokens),
             **{name: strict_json(files["manifest.json"].decode())[name]
                for name in ("source_exclusions", "case_exclusions")},
             "plan_sha256": plan_sha256, "stage_sha256": stage_sha256,
@@ -584,12 +662,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worklist", help="list cited URLs to collect")
+    sheet = commands.add_parser("audit-sheet", help="list passages for a person to mark as relevant or not")
+    audit = commands.add_parser("audit", help="compare match thresholds without labels")
     planning = commands.add_parser("plan", help="freeze requests from collected sources")
     support = commands.add_parser("attest", help="curator: confirm both classes are large enough")
     scoring = commands.add_parser("score", help="score a completed run once")
-    for command in (planning, support, scoring):
+    for command in (sheet, audit, planning, support, scoring):
         command.add_argument("--sources", type=Path, required=True, help="folder with sources.jsonl and documents/")
-    planning.add_argument("--output", type=Path, required=True)
+    for command in (sheet, planning):
+        command.add_argument("--output", type=Path, required=True)
+    audit.add_argument("--review", type=Path, required=True, help="the completed audit sheet")
     for command in (support, scoring):
         command.add_argument("--plan", type=Path, required=True)
         command.add_argument("--plan-sha256", required=True, help="the hash registered after planning")
@@ -599,7 +681,11 @@ def main():
     if args.command == "worklist":
         print(_dump(collection_worklist()).decode(), end="")
         return
-    if args.command == "plan":
+    if args.command == "audit-sheet":
+        result = write_audit(args.sources, args.output)
+    elif args.command == "audit":
+        result = audit_thresholds(args.sources, args.review)
+    elif args.command == "plan":
         result = write_plan(args.sources, args.output)
     elif args.command == "attest":
         result = attest_support(args.sources, args.plan, args.plan_sha256)

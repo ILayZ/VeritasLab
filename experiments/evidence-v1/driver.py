@@ -1,11 +1,12 @@
 """Run the frozen E1 requests once against the pinned local Qwen3-4B model.
 
-`stage` copies only blind inputs into a new folder. `run` works only from that
-folder, so arms, claim IDs and labels are absent while the model is answering.
+`stage` copies only blind inputs into a new folder. `preflight` checks real token
+counts and memory. `preflight` and `run` work only from that folder, so arms, claim IDs and labels are absent while the model is answering.
 No provider credentials, no remote inference, no retries.
 """
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ STAGED = (HERE / "veritaslab").is_dir()
 ROOT = HERE if STAGED else HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from veritaslab.evidence_run import (INPUTS, RECEIPT, completion_text, digest, load_requests, private_directory,
-                                     private_file, provenance, require, server_flags, stage_files, write_private)
+                                     private_file, prompt_limit, provenance, require, server_flags, stage_files, write_private)
 from veritaslab.runner import HttpTransport, NoRedirect, Reply, canonical, sha256, strict_json, utc_now
 
 SETTINGS = strict_json((HERE / "protocol.json").read_text())["model"]
@@ -56,7 +57,7 @@ def verify_stage(folder, stage_sha256):
                          strict_json((folder / INPUTS[1]).read_text()), SETTINGS)
 
 
-def collect(requests, output, transport, origin):
+def collect(requests, output, transport, origin, tokens):
     """Send each request once and journal every outcome before the next call."""
     output = private_directory(output)
     manifest = canonical({**origin, "planned": len(requests), "started_utc": utc_now()})
@@ -70,7 +71,8 @@ def collect(requests, output, transport, origin):
             status, text = completion_text(reply, SETTINGS)
             journal.write(canonical({
                 "id": request_id, "status": status, "request_sha256": sha256(canonical(body)),
-                "http_status": reply.http_status, "error": reply.error, "raw_body": reply.raw_body,
+                "http_status": reply.http_status, "error": reply.error, "prompt_tokens": tokens[request_id],
+                "raw_body": reply.raw_body,
                 "elapsed_ms": round((time.monotonic() - before) * 1000)}))
             replies.write(canonical({"id": request_id, "response": text}))
             for file in (journal, replies):
@@ -111,16 +113,12 @@ def verify_download(path, pinned):
             f"{path.name} does not match the pinned size and SHA-256")
 
 
-def run(output, weights, archive, max_calls, stage_sha256):
+@contextmanager
+def local_server(weights, archive, log_path):
+    """Start the pinned server from verified files; always stop it."""
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # still stops the server below
-    require(STAGED, "Run the driver from its staged folder")
-    output = output.resolve()
-    require(not output.exists() and not output.is_relative_to(HERE), "Output must be new and outside the stage")
-    requests = verify_stage(HERE, stage_sha256)
-    require(max_calls == len(requests), f"--max-calls must equal the {len(requests)} planned calls")
     verify_download(weights, SETTINGS["weights"])
     verify_download(archive, SETTINGS["runtime"])
-    logs = private_directory(output.with_name(output.name + "-server"))
     with tempfile.TemporaryDirectory(prefix="e1-llama-") as folder:
         with tarfile.open(archive, "r:gz") as bundle:
             bundle.extractall(folder, filter="data")
@@ -128,15 +126,13 @@ def run(output, weights, archive, max_calls, stage_sha256):
         require(digest(server) == SETTINGS["runtime"]["server_sha256"], "Unexpected server executable")
         env = {"PATH": "/usr/bin:/bin", "LD_LIBRARY_PATH": str(server.parent), "LANG": "C.UTF-8"}
         port = free_port()
-        with private_file(logs / "server.log") as log:
+        with private_file(log_path) as log:
             process = subprocess.Popen(
                 [str(server), "--model", str(weights.resolve()), *server_flags(port, SETTINGS)],
                 env=env, stdout=log, stderr=subprocess.STDOUT)
             try:
                 wait_until_ready(process, port)
-                return collect(requests, output,
-                               HttpTransport("local", port, None, SETTINGS["request_timeout_seconds"]),
-                               provenance(stage_sha256, port, SETTINGS))
+                yield process, port
             finally:
                 process.terminate()
                 try:
@@ -146,21 +142,99 @@ def run(output, weights, archive, max_calls, stage_sha256):
                     process.wait()
 
 
+def post_json(port, path, body):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", canonical(body),
+                                     {"Content-Type": "application/json"})
+    with opener.open(request, timeout=60) as response:
+        return json.load(response)
+
+
+def count_tokens(requests, port, post=post_json):
+    """Real prompt tokens per request, chat template included. Generates nothing."""
+    counts = {}
+    for request_id, body in requests:
+        text = post(port, "/apply-template", body)["prompt"]
+        counts[request_id] = len(post(port, "/tokenize", {
+            "content": text, "add_special": True, "parse_special": True})["tokens"])
+        require(0 < counts[request_id] <= prompt_limit(SETTINGS),
+                f"Prompt {request_id} has {counts[request_id]} tokens; the limit is {prompt_limit(SETTINGS)}")
+    return counts
+
+
+def kilobytes(path, field):
+    """Read one `Name:  123 kB` line from a /proc file, in bytes."""
+    (line,) = [x for x in Path(path).read_text().splitlines() if x.startswith(field + ":")]
+    return int(line.split()[1]) * 1024
+
+
+def check_target(output):
+    require(STAGED, "Run the driver from its staged folder")
+    output = output.resolve()
+    require(not output.exists() and not output.is_relative_to(HERE), "Output must be new and outside the stage")
+    return output
+
+
+def preflight(output, weights, archive, stage_sha256):
+    """Count real tokens and measure memory and speed. No planned claim is sent for an answer."""
+    output = check_target(output)
+    requests = verify_stage(HERE, stage_sha256)
+    available = kilobytes("/proc/meminfo", "MemAvailable")
+    private_directory(output)
+    with local_server(weights, archive, output / "server.log") as (process, port):
+        counts = count_tokens(requests, port)
+        # One invented prompt at least as long as the longest planned one.
+        longest = max(counts.values())
+        body = {**requests[0][1], "response_format": {"type": "text"}, "ignore_eos": True,
+                "messages": [{"role": "user", "content": "word " * min(longest, prompt_limit(SETTINGS) - 64)}]}
+        started = time.monotonic()
+        reply = HttpTransport("local", port, None, SETTINGS["request_timeout_seconds"])(body)
+        elapsed = time.monotonic() - started
+        require(reply.status == "http_ok", f"Longest-prompt check failed: {reply.status}")
+        usage = strict_json(reply.raw_body)["usage"]
+        peak, swapped = (kilobytes(f"/proc/{process.pid}/status", name) for name in ("VmHWM", "VmSwap"))
+    result = {"stage_sha256": stage_sha256, "requests": len(counts), "prompt_token_limit": prompt_limit(SETTINGS),
+              "longest_prompt_tokens": longest, "mean_prompt_tokens": sum(counts.values()) / len(counts),
+              "memory_check": {"prompt_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
+                               "seconds": round(elapsed, 1), "peak_memory_bytes": peak, "swapped_bytes": swapped,
+                               "available_before_bytes": available,
+                               "fits": peak <= available and swapped == 0}}
+    write_private(output / "preflight.json", canonical(result))
+    return result
+
+
+def run(output, weights, archive, max_calls, stage_sha256):
+    output = check_target(output)
+    requests = verify_stage(HERE, stage_sha256)
+    require(max_calls == len(requests), f"--max-calls must equal the {len(requests)} planned calls")
+    logs = output.with_name(output.name + "-server")
+    require(not logs.exists(), "Server log folder already exists")
+    private_directory(logs)
+    with local_server(weights, archive, logs / "server.log") as (_, port):
+        tokens = count_tokens(requests, port)       # refuses before the first call if one is too long
+        return collect(requests, output, HttpTransport("local", port, None, SETTINGS["request_timeout_seconds"]),
+                       provenance(stage_sha256, port, SETTINGS), tokens)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     staging = commands.add_parser("stage", help="copy blind inputs to a new folder")
     staging.add_argument("--plan", type=Path, required=True)
     staging.add_argument("--output", type=Path, required=True)
+    checking = commands.add_parser("preflight", help="check token counts and memory (from the staged folder)")
     running = commands.add_parser("run", help="run every request once (from the staged folder)")
-    running.add_argument("--weights", type=Path, required=True)
-    running.add_argument("--server-archive", type=Path, required=True)
-    running.add_argument("--output", type=Path, required=True)
+    for command in (checking, running):
+        command.add_argument("--weights", type=Path, required=True)
+        command.add_argument("--server-archive", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--stage-sha256", required=True, help="the hash registered after staging")
     running.add_argument("--max-calls", type=int, required=True, help="must equal planned_calls from stage")
-    running.add_argument("--stage-sha256", required=True, help="the hash registered after staging")
     args = parser.parse_args()
     if args.command == "stage":
         result = stage(args.plan, args.output)
+    elif args.command == "preflight":
+        result = preflight(args.output, args.weights, args.server_archive, args.stage_sha256)
     else:
         result = run(args.output, args.weights, args.server_archive, args.max_calls, args.stage_sha256)
     print(json.dumps(result, indent=2, sort_keys=True))

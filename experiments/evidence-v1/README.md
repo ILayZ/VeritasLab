@@ -58,7 +58,7 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
    A passage must share at least 2 content words and 30% of them with the claim, so an
    error page cannot count as evidence. This threshold was set without labels: it blocked
    three sample error pages for all 120 claims, and about 96% of unrelated political text.
-   A passage is also capped at 1,200 bytes, and `plan` refuses any prompt that might not
+   **The 30% is provisional** until the audit below. A passage is also capped at 1,200 bytes, and `plan` refuses any prompt that might not
    fit in the model context.
 4. A repeated URL, document or text counts once per claim.
 5. An irrelevant packet comes from another group, predates the claim, has the same
@@ -69,6 +69,23 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
    reads the original files containing verdicts and held-out claims.
 7. Labels are opened twice: to attest that both classes are large enough, recording only
    yes or no, and to score, after every plan, stage and run receipt has been checked.
+
+## Threshold audit, before freezing
+
+Paraphrases and numerical tables can be relevant while sharing few words with a claim.
+Once sources are collected, compare thresholds of 20%, 30% and 40%:
+
+1. `audit-sheet` lists each admissible source with its closest passage, in random order.
+   It hides match scores and thresholds.
+2. Someone who has not looked up the verdicts marks `relevant` true or false, opening the
+   stored document when the passage alone is unclear. Rows left null count as unreviewed;
+   the first N rows are a fair sample.
+3. `audit` reports, per threshold, the relevant sources rejected, irrelevant ones kept,
+   claims with passages, final cases and exclusions. It never opens labels or model output.
+
+Keep 30% unless it rejects too many relevant sources or leaves too few cases. Fewer than
+80 cases makes 40 per class impossible (`class_minimum_impossible`); with 80 or more,
+`attest` still has to confirm it. Record any change in `protocol.json` before `plan`.
 
 ## Decision rule
 
@@ -91,7 +108,8 @@ If irrelevant evidence beats claim-only, the report says so
 (`presentation_effect_observed`). That does not show that the whole gain comes from
 presentation, so it does not decide the outcome.
 
-Also reported, but not deciding: exclusions, number of independent groups, matching,
+Also reported, but not deciding: exclusions, number of independent groups, matching in
+words and in actual prompt tokens (the 1.25 limit applies to words only),
 false-claim recall when only the top 20% are reviewed, Brier score, citation counts and
 the comparison with `date_only`. Later development claims are more often true
 (exploratory AUC 0.63). All model arms see the same date, but this does not remove
@@ -143,6 +161,11 @@ URLs in `protocol.json`. It needs Linux x64 and Python 3.11.4 or later.
   in the GitHub issue. The scorer accepts only a complete run whose requests, order,
   settings and recorded responses all match. The receipts are unsigned: they catch
   mistakes and altered files, not someone fabricating a whole run.
+- **Context and memory:** `preflight` counts real tokens for every request, chat template
+  included, and refuses more than 7,936 (8,192 minus the 256-token reply). It then sends
+  one invented prompt as long as the longest planned one and records peak memory, swap and
+  time. It asks nothing about a planned claim. `run` repeats the token check before its
+  first call. Run `preflight` on the machine that will do the run.
 - **Pinned files:** weights, llama.cpp and its server program must match their SHA-256.
 - **Privacy:** outputs are readable only by you, and are refused inside a Git repository
   or a folder other users can change.
@@ -164,22 +187,29 @@ python -m veritaslab.evidence_ranking worklist > /private/worklist.jsonl
 #    sources.jsonl has one object per document with these fields:
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, collector, reviewer (null for archive captures)
-# 3. Freeze the requests. Register the printed plan_sha256.
+# 3. Audit the match threshold: fill in `relevant`, compare, then settle protocol.json
+python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources --output /private/audit.jsonl
+python -m veritaslab.evidence_ranking audit --sources /private/sources --review /private/audit.jsonl
+# 4. Freeze the requests. Register the printed plan_sha256.
 python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan
-# 4. Curator: confirm both classes are large enough
+# 5. Curator: confirm both classes are large enough
 python -m veritaslab.evidence_ranking attest --sources /private/sources --plan /private/plan \
   --plan-sha256 <plan_sha256>
-# 5. Copy the blind inputs. Register the printed stage_sha256.
+# 6. Copy the blind inputs. Register the printed stage_sha256.
 python experiments/evidence-v1/driver.py stage --plan /private/plan --output /private/stage
-# 6. Run every request once, from the staged copy
+# 7. Check token counts and memory, from the staged copy
+python /private/stage/driver.py preflight --weights /private/Qwen3-4B-Q4_K_M.gguf \
+  --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
+  --output /private/preflight --stage-sha256 <stage_sha256>
+# 8. Run every request once, from the staged copy
 python /private/stage/driver.py run --weights /private/Qwen3-4B-Q4_K_M.gguf \
   --server-archive /private/llama-b13678-bin-ubuntu-x64.tar.gz \
   --output /private/run --max-calls <planned_calls> --stage-sha256 <stage_sha256>
-# 7. Score once, from the same commit
+# 9. Score once, from the same commit
 python -m veritaslab.evidence_ranking score --sources /private/sources --plan /private/plan \
   --run /private/run --plan-sha256 <plan_sha256> --stage-sha256 <stage_sha256>
 ```
 
 Source text may be copyrighted: keep it, the crosswalk and the replies out of
 Git, and publish only the plan manifest and the aggregate report. Any change to
-`protocol.json`, the prompt or the code after step 3 is a new version of the experiment.
+`protocol.json`, the prompt or the code after step 4 is a new version of the experiment.

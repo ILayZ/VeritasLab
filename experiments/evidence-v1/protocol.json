@@ -53,6 +53,15 @@
     "seed": 20261224,
     "confidence": 0.95
   },
+  "threshold_audit": {
+    "min_claim_coverage": [
+      0.2,
+      0.3,
+      0.4
+    ],
+    "status": "0.3 is provisional until audited on collected sources, before any request is frozen",
+    "basis": "human relevance marks, coverage and attrition; never verdicts or model accuracy"
+  },
   "model": {
     "name": "Qwen3-4B-Q4_K_M",
     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",

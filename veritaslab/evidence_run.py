@@ -109,13 +109,19 @@ def parse_forecast(raw, request_id, labels, settings):
         return None
 
 
+def prompt_limit(settings):
+    """Most prompt tokens, chat template included, that leave room for a full reply."""
+    return settings["context_tokens"] - settings["max_output_tokens"]
+
+
 def request_body(row, settings):
     require(set(row) == {"id", "prompt"}, "Unexpected request fields")
     data = strict_json(row["prompt"].rsplit("\n", 1)[1])
     require(set(data) == {"id", "claim", "as_of", "passages"} and data["id"] == row["id"],
             "Prompt does not match its blind schema")
     # A byte-level tokenizer never makes more tokens than bytes, so this always fits.
-    available = settings["context_tokens"] - settings["max_output_tokens"] - TEMPLATE_TOKENS
+    # The driver also checks the real count before the first call.
+    available = prompt_limit(settings) - TEMPLATE_TOKENS
     require(len(row["prompt"].encode()) <= available, f"Prompt {row['id']} may not fit in the model context")
     labels = [p["label"] for p in data["passages"]]
     return {"model": settings["name"], "messages": [{"role": "user", "content": row["prompt"]}],
@@ -183,7 +189,7 @@ def provenance(stage_sha256, port, settings):
 
 
 def verify_run(folder, requests, stage_sha256, settings):
-    """Return replies by ID only if the folder is one complete run of these requests."""
+    """Return replies and prompt token counts by ID, only for one complete run of these requests."""
     folder = Path(folder)
     require({p.name for p in folder.iterdir()} == set(RUN_FILES), "Run folder is incomplete or has extra files")
     raw = {name: (folder / name).read_bytes() for name in RUN_FILES}
@@ -197,12 +203,16 @@ def verify_run(folder, requests, stage_sha256, settings):
         for (request_id, body), entry, reply in zip(requests, journal, replies):
             require(entry["id"] == request_id and entry["request_sha256"] == sha256(canonical(body)),
                     "Journal does not match the frozen requests and order")
+            tokens = entry["prompt_tokens"]
+            require(type(tokens) is int and 0 < tokens <= prompt_limit(settings), "Invalid prompt token count")
             answered = entry["http_status"] == 200 and entry["raw_body"] is not None
             status, text = completion_text(Reply("http_ok", entry["raw_body"], 200), settings) if answered \
                 else (entry["status"], None)
             require(entry["status"] == status and (answered or status in (
                 "http_error", "transport_error", "response_too_large", "not_attempted_deadline")),
                 "Journal status does not match its recorded response")
+            if status == "completed" and (usage := strict_json(entry["raw_body"]).get("usage")):
+                require(usage["prompt_tokens"] == tokens, "Prompt token count differs from the model's own")
             require(reply == {"id": request_id, "response": text}, "Reply differs from the journal")
         require(summary == {
             "planned": len(requests), "recorded": len(requests),
@@ -212,4 +222,4 @@ def verify_run(folder, requests, stage_sha256, settings):
             "Run summary does not match its files")
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("Malformed run record") from error
-    return {r["id"]: r["response"] for r in replies}
+    return {r["id"]: r["response"] for r in replies}, {r["id"]: r["prompt_tokens"] for r in journal}

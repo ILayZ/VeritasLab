@@ -90,7 +90,9 @@ class Workflow(unittest.TestCase):
 
     def make_run(self, transport=lambda body: envelope(answer(body))):
         requests = d.verify_stage(self.stage, self.stage_sha)
-        return d.collect(requests, self.out, transport, contract.provenance(self.stage_sha, 1234, d.SETTINGS))
+        return d.collect(requests, self.out, transport, contract.provenance(self.stage_sha, 1234, d.SETTINGS),
+                         {i: 200 if len(b["response_format"]["schema"]["properties"]["cited_passages"]["enum"]) == 1
+                          else 260 for i, b in requests})
 
     def score(self, **change):
         return e.score_run(**{**dict(sources_folder=self.sources, plan=self.plan, run=self.out,
@@ -188,6 +190,18 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "context"):
             contract.request_body(row, settings)
 
+    def test_real_token_count_over_the_limit_stops_before_the_first_call(self):
+        limit = contract.prompt_limit(d.SETTINGS)
+        self.assertEqual(limit, 8192 - 256)
+        for size in (limit, limit + 1):
+            def post(port, path, body):
+                return {"prompt": "x"} if path == "/apply-template" else {"tokens": [0] * size}
+            if size == limit:
+                self.assertEqual(d.count_tokens([("a", {})], 1, post), {"a": limit})
+            else:
+                with self.assertRaisesRegex(ValueError, "limit is"):
+                    d.count_tokens([("a", {})], 1, post)
+
     def test_changed_analysis_code_invalidates_the_plan(self):
         real = Path.read_bytes
         with mock.patch.object(Path, "read_bytes",
@@ -266,6 +280,38 @@ class Workflow(unittest.TestCase):
         self.assertEqual(report["decision"], "advance_to_new_confirmatory_set")
         self.assertEqual(report["stage_sha256"], self.stage_sha)
         self.assertEqual(self.label_reads, [1])
+        tokens = report["token_matching"]
+        self.assertEqual(tokens["mean_prompt_tokens"],
+                         {"claim_only": 200, "irrelevant_evidence": 260, "relevant_evidence": 260})
+        self.assertEqual((tokens["largest_passage_token_ratio"], tokens["cases_over_word_ratio_limit"]), (1, 0))
+
+    def test_token_imbalance_is_measured_on_the_passages(self):
+        _, cohort, trials, _ = e.build_plan(self.sources)
+        size = {e.Arm.CLAIM_ONLY: 200, e.Arm.RELEVANT: 300, e.Arm.IRRELEVANT: 250}
+        report = cohort.token_matching(trials, {t.id: size[t.arm] for t in trials})
+        self.assertEqual(report["largest_passage_token_ratio"], 2)
+        self.assertEqual(report["mean_passage_tokens_relevant_minus_irrelevant"], 50)
+        self.assertEqual(report["cases_over_word_ratio_limit"], CASES)
+
+    # Threshold audit
+
+    def test_audit_counts_rejected_relevant_sources_without_labels(self):
+        sheet = self.tmp / "sheet.jsonl"
+        e.write_audit(self.sources, sheet)
+        rows = contract.read_rows(sheet.read_bytes())
+        self.assertEqual(set(rows[0]), {"source_id", "claim", "closest_passage", "document_sha256", "relevant"})
+        # Make one source share two of a longer claim's eight content words: 25%.
+        long = replace(CLAIMS[0], text="Invented topic0 alpha beta gamma delta epsilon zeta")
+        with mock.patch.object(e, "load_claims", lambda: [long, *CLAIMS[1:]]):
+            sheet.write_bytes(e._dump({**r, "relevant": r["source_id"] == "S0" or None} for r in rows))
+            report = e.audit_thresholds(self.sources, sheet)
+        self.assertEqual((report["reviewed"], report["reviewed_relevant"], report["sources"]), (1, 1, CASES))
+        self.assertEqual([t["relevant_sources_rejected"] for t in report["thresholds"]], [0, 1, 1])
+        self.assertEqual([t["claims_with_passages"] for t in report["thresholds"]], [CASES, CASES - 1, CASES - 1])
+        self.assertEqual(self.label_reads, [])
+        sheet.write_bytes(e._dump(rows[1:]))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            e.audit_thresholds(self.sources, sheet)
 
     def reseal(self):
         summary = json.loads((self.out / "summary.json").read_text())
@@ -289,6 +335,7 @@ class Workflow(unittest.TestCase):
             "reordered": {"journal.jsonl": e._dump(journal[::-1]), "replies.jsonl": e._dump(replies[::-1])},
             "other request": {"journal.jsonl": e._dump([{**journal[0], "request_sha256": "0" * 64}, *journal[1:]])},
             "other status": {"journal.jsonl": e._dump([{**journal[0], "status": "http_error"}, *journal[1:]])},
+            "other token count": {"journal.jsonl": e._dump([{**journal[0], "prompt_tokens": 9000}, *journal[1:]])},
             "other weights": {"manifest.json": canonical({**manifest, "weights_sha256": "0" * 64})},
             "other flags": {"manifest.json": canonical({**manifest, "server_flags": []})},
             "other stage": {"manifest.json": canonical({**manifest, "stage_sha256": "0" * 64})}}
