@@ -131,6 +131,13 @@ def check_splits(rows):
             else: need(bool(r["exclusions"]),"missing reason")
     need(len({r['speaker'] for r in rows["test"]})>=50,"insufficient unseen speaker IDs")
 
+def guarded_calibration(slope, eligible_count, predict):
+    """Do not allow a negative Platt slope to reverse the learned ranking."""
+    need(math.isfinite(slope), "nonfinite calibration slope")
+    if slope < 0:
+        return [.5] * eligible_count
+    return predict()
+
 def infer(out:Path,dest:Path):
     import numpy as np
     from sklearn.linear_model import LogisticRegression
@@ -138,7 +145,9 @@ def infer(out:Path,dest:Path):
     rows={s:load(out/(s+".json")) for s in ("fit","cal","test")}; check_splits(rows)
     audit=load(out/"audit.json")
     for s in rows: need(sha(out/(s+".json"))==audit["blind_sha256"][s],"modified frozen input")
-    forecasts={}
+    diagnostics_path=dest.with_name(dest.name+".calibration.json")
+    need(not dest.exists() and not diagnostics_path.exists(),"forecast or calibration receipt already exists")
+    forecasts={}; diagnostics={}
     for mode in ("all_questions","heldout_q4"):
         fit=[r for r in rows["fit"] if r["features"] is not None and (mode=="all_questions" or r["question"]!=4)]
         cal=[r for r in rows["cal"] if r["features"] is not None and (mode=="all_questions" or r["question"]!=4)]
@@ -146,17 +155,24 @@ def infer(out:Path,dest:Path):
         eligible=[r for r in planned if r["features"] is not None]
         need(len({r["speaker"] for r in eligible})>=50,"insufficient eligible test speakers")
         result={"neutral":{r["id"]:(.5 if r["features"] is not None else None) for r in planned}}
+        diagnostics[mode]={}
         for name,cols in ARMS.items():
             arrays=lambda rs:np.asarray([[r["features"][c] for c in cols] for r in rs],dtype=np.float64)
             xf,xc,xt=map(arrays,(fit,cal,eligible)); scaler=StandardScaler().fit(xf)
             learn=lambda: LogisticRegression(C=1,solver="lbfgs",max_iter=5000,random_state=52)
             model=learn().fit(scaler.transform(xf),[r["label"] for r in fit])
             calibrator=learn().fit(model.decision_function(scaler.transform(xc)).reshape(-1,1),[r["label"] for r in cal])
-            p=calibrator.predict_proba(model.decision_function(scaler.transform(xt)).reshape(-1,1))[:,1]
+            slope=float(calibrator.coef_[0,0])
+            p=guarded_calibration(slope,len(eligible),lambda:calibrator.predict_proba(model.decision_function(scaler.transform(xt)).reshape(-1,1))[:,1])
+            diagnostics[mode][name]={"slope":slope,"negative_slope_abstained":slope < 0}
             result[name]={r["id"]:None for r in planned}
             result[name].update({r["id"]:float(x) for r,x in zip(eligible,p)})
         forecasts[mode]=result
-    dump(dest,forecasts);print("Frozen predictions",sha(dest))
+    dump(dest,forecasts)
+    digest=sha(dest)
+    dump(diagnostics_path,{"schema_version":1,"predictions_sha256":digest,"blind_sha256":audit["blind_sha256"],"modes":diagnostics})
+    print("Frozen predictions",digest)
+    print("Calibration diagnostics",json.dumps(diagnostics,sort_keys=True,allow_nan=False))
 
 def score(out:Path,keydir:Path,preds:Path,dest:Path):
     audit=load(out/"audit.json");need(sha(keydir/"test-key.json")==audit["test_key_sha256"],"key changed")

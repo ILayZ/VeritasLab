@@ -39,6 +39,25 @@ cmp experiments/i3d/pilot-v1/report.metadata.json /private/report.metadata.json
 
 The public tests pin the historical artifact bytes, protocol constants and aggregate receipt, verify exclusive key creation, reject split leakage and modified prepared inputs, and exercise the planned-label denominator convention. The owner-local numerical replay requires the private artifacts and is not a public CI claim.
 
+## Follow-up calibration-sign audit
+
+A post-review owner-local replay of the exact archived blind partitions under the original pinned Python/numerical dependencies reproduced the historical prediction SHA-256 `7ba0a876f39cea7350533ff1fcf0fc6edab4da5f428db0dcae4bdd73e7506da0` byte-for-byte, both with the original runner and with instrumentation that records only the fitted one-column calibration coefficients. All eight fitted slopes were positive:
+
+| Mode | Text | Voice | Text + voice | Nuisance only |
+|---|---:|---:|---:|---:|
+| All questions | .639872 | .044266 | .129731 | .430670 |
+| Held Q4 | .729173 | .223623 | .239130 | .709563 |
+
+Thus negative calibration slopes cannot explain the original held-Q4 rank reversal; the historical predictions and scores are unchanged. `report.calibration-audit.json` binds the full-precision aggregate coefficients to the original archive, original runner, frozen input and prediction digests and original dependency versions. The audit never receives the test evidence key, and does not change model selection or score the test set. Owners can reproduce it without disclosing any private rows:
+
+```sh
+export PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python experiments/i3d/pilot-v1/calibration_audit.py /private/original-blind > /private/report.calibration-audit.json
+cmp experiments/i3d/pilot-v1/report.calibration-audit.json /private/report.calibration-audit.json
+```
+
+As a prospective safety guard only, the current `run.py` rejects nonfinite calibration coefficients, and if a future fitted slope is negative, emits the protocol's existing neutral probability 0.5 for all otherwise-eligible cases in that arm (abstention, not recalibration to prevalence and not score inversion). Ineligible cases still yield null. A positive or zero slope retains its original Platt probabilities, which cannot reverse ranking. Future inference writes a separate `<predictions filename>.calibration.json` with slope/guard diagnostics and the corresponding blind-input and prediction digests. The guarded runner was also replayed on the exact archived inputs: because there were no negative slopes, it reproduced the original predictions byte-for-byte. This is a retrospective implementation check, not a new experiment or a change to the original preregistration.
+
 ## Reproduction
 Exact runtime Python 3.12.16, NumPy 2.3.5, pandas 2.2.3, scikit-learn 1.8.0, SciPy 1.17.0; offline CPU; no paid services. Obtain only permitted v2 tables from the DOI and keep outside Git. Run from repository root with these dependencies installed:
 

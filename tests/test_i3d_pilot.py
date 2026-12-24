@@ -97,6 +97,30 @@ class I3DPilotTests(unittest.TestCase):
         self.assertEqual(m["false_positive_rate"], 1 / 3)
         self.assertEqual(m["precision"], .5)
 
+    def test_negative_calibration_slope_abstains_without_prediction(self):
+        def forbidden():
+            self.fail("negative calibration slope invoked the inversion path")
+        self.assertEqual(pilot.guarded_calibration(-.2, 3, forbidden), [.5, .5, .5])
+        self.assertEqual(pilot.guarded_calibration(.2, 2, lambda: [.3, .7]), [.3, .7])
+        self.assertEqual(pilot.guarded_calibration(0., 2, lambda: [.4, .4]), [.4, .4])
+        for bad in (float("nan"), float("inf"), -float("inf")):
+            with self.assertRaisesRegex(ValueError, "nonfinite calibration slope"):
+                pilot.guarded_calibration(bad, 2, forbidden)
+
+    def test_calibration_audit_bound_to_historical_bytes(self):
+        archive = (ROOT / "report.aggregate.json").read_bytes()
+        audit = json.loads((ROOT / "report.calibration-audit.json").read_text())
+        self.assertEqual(audit["archive_report_sha256"], hashlib.sha256(archive).hexdigest())
+        self.assertEqual(audit["historical_runner_sha256"], hashlib.sha256((ROOT / "run_frozen.py").read_bytes()).hexdigest())
+        report = json.loads(archive)
+        self.assertEqual(audit["reproduced_predictions_sha256"], report["predictions_sha256"])
+        self.assertEqual(audit["blind_sha256"], report["audit"]["blind_sha256"])
+        self.assertEqual(set(audit["calibration_slopes"]), {"all_questions", "heldout_q4"})
+        for slopes in audit["calibration_slopes"].values():
+            self.assertEqual(set(slopes), set(pilot.ARMS))
+            self.assertTrue(all(isinstance(v, float) and v > 0 for v in slopes.values()))
+        self.assertEqual(audit["negative_slopes"], 0)
+
     def test_frozen_archive_pins_and_receipt(self):
         old_hash = "76c2dd64ba7c3313e2c5cf6d6ea03400f86996feea57870b2b1d175ce120b957"
         report_hash = "3c4d7572ddc2acc3ca85a4a5febac2f766c61a8cc531c391aa266612f195ec65"
