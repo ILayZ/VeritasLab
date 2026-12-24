@@ -70,6 +70,30 @@ class Eval03Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):e.validate_cases(rows,self.labels)
         with self.assertRaises(ValueError):e.validate_cases(self.rows,{})
 
+    def test_opaque_ids_aliases_and_large_integers_fail_closed(self):
+        for field in ('id','corpus','speaker','event','source'):
+            for suffix in (' ', '\t', '\n', '\x00', '\u200b'):
+                rows=copy.deepcopy(self.rows); old=rows[0][field]; rows[0][field]=old+suffix
+                labels=dict(self.labels)
+                if field=='id': labels[old+suffix]=labels.pop(old)
+                with self.subTest(field=field,suffix=repr(suffix)),self.assertRaises(ValueError):
+                    e.validate_cases(rows,labels)
+            rows=copy.deepcopy(self.rows); old=rows[0][field]; alias='SYNTHETIC_'+old.removeprefix('SYNTHETIC_').upper()
+            previous=rows[24][field]; rows[24][field]=alias
+            labels=dict(self.labels)
+            if field=='id': labels[alias]=labels.pop(previous)
+            with self.subTest(field=field, alias=alias),self.assertRaises(ValueError):
+                e.validate_cases(rows,labels)
+        rows=copy.deepcopy(self.rows);rows[0]['features']['f0_iqr_hz']=10**500
+        with self.assertRaises(ValueError):e.validate_cases(rows,self.labels)
+        with self.assertRaises(ValueError):e.cue_adapter(supported_events=10**500,valid_exposure_seconds=1,event_status='valid',alignment_status='missing')
+        with self.assertRaises(ValueError):e.endpoint_score({'a':1},{'a':10**500},'evasion')
+        fit=[{'id':f'SYNTHETIC_fit_{i}','features':{'shared':i},'label':i%2} for i in range(4)]
+        cal=[dict(r,id=r['id'].replace('fit','FIT')) for r in fit]
+        with self.assertRaises(ValueError):e.fit_model(fit,cal,('shared',))
+        for suffix in (' ','\n','\x00'):
+            with self.assertRaises(ValueError):e.fit_model(fit,[dict(r,id=r['id']+suffix) for r in cal],('shared',))
+
     def test_adapter_counts_zero_vs_unavailable(self):
         f,s=e.cue_adapter(supported_events=0,valid_exposure_seconds=3,event_status='valid',alignment_status='unreviewed')
         self.assertEqual(f,{'supported_short_event_rate_per_s':0});self.assertEqual(s['speech_gesture'],'unreviewed')
@@ -85,6 +109,16 @@ class Eval03Tests(unittest.TestCase):
         r=e.endpoint_score(y,p,'instructed_deception')
         self.assertEqual(r['recall'],.5);self.assertEqual(r['precision'],1);self.assertEqual(r['coverage'],.5);self.assertEqual(r['positive_label'],'instructed_false_statement');self.assertEqual(r['accuracy_decided'],1)
         with self.assertRaises(ValueError):e.endpoint_score(y,{'bad':.5},'evasion')
+
+    def test_native_tiny_scores_do_not_collapse_to_auc_ties(self):
+        labels={'a':1,'b':0,'c':1,'d':0}
+        p={'a':1e-20,'b':1e-30,'c':1e-21,'d':1e-31}
+        baseline={'a':1e-30,'b':1e-20,'c':1e-31,'d':1e-21}
+        self.assertEqual(e.endpoint_score(labels,p,'evasion')['roc_auc'],1)
+        self.assertEqual(e.endpoint_score(labels,baseline,'evasion')['roc_auc'],0)
+        intervals=e.endpoint_paired_intervals(labels,p,baseline,{'a':'one','b':'one','c':'two','d':'two'})
+        self.assertEqual(intervals['point_estimates']['roc_auc'],1)
+        self.assertEqual(intervals['metrics']['roc_auc']['interval'],[1,1])
 
     def test_helper_preserves_transfer_api_and_separate_ids(self):
         fit=[{'id':f'SYNTHETIC_fit_{i}','features':{'shared':i},'label':i%2} for i in range(4)]

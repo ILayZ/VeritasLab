@@ -8,8 +8,9 @@ import json
 import math
 from pathlib import Path
 import random
+import re
 
-from veritaslab.metrics import score, paired_intervals
+from veritaslab.metrics import score_positive, paired_positive_intervals
 from veritaslab.modality_fusion import logistic_fit, linear, scaler, transform, stable_sigmoid, ITERATIONS, LR, RIDGE, Z_CLIP, MIN_SCALE, reliability
 
 CHANNEL_FEATURES = {
@@ -57,16 +58,22 @@ def protocol():
 
 
 def _finite(x):
-    return type(x) in (float,int) and math.isfinite(x)
+    if type(x) not in (float,int):
+        return False
+    try:
+        return math.isfinite(x)
+    except (OverflowError, ValueError):
+        return False
 
 
 def _fixture(id):
-    return isinstance(id,str) and id.startswith('SYNTHETIC_') and len(id)>10
+    """Strict ASCII opaque token; reject whitespace/control/unicode aliases."""
+    return isinstance(id,str) and re.fullmatch(r'SYNTHETIC_[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*',id) is not None
 
 
 def _names(names):
     names = tuple(names)
-    if len(set(names)) != len(names) or any(not isinstance(n,str) or not n for n in names):
+    if any(not isinstance(n,str) or not n for n in names) or len(set(names)) != len(names):
         raise ValueError('feature names must be distinct nonempty strings')
     return names
 
@@ -96,7 +103,7 @@ def fit_model(fit_rows, calibration_rows, features):
     """
     names = _names(features)
     ids = [r.get('id') for r in fit_rows + calibration_rows]
-    if any(not _fixture(i) for i in ids) or len(set(ids)) != len(ids):
+    if any(not _fixture(i) for i in ids) or len({i.casefold() for i in ids}) != len(ids):
         raise ValueError('duplicate, overlapping, or non-synthetic fit/cal IDs')
     yf = _fit_labels(fit_rows); yc = _fit_labels(calibration_rows)
     xf = [_vector(r,names) for r in fit_rows]; xc = [_vector(r,names) for r in calibration_rows]
@@ -122,41 +129,17 @@ def predict_model(model,row, *, calibrated=True):
     return stable_sigmoid(linear(model['calibration'],[z]) if calibrated else z)
 
 
-def _metric_inputs(labels,predictions):
-    if not labels or any(type(y) is not int or y not in (0,1) for y in labels.values()):
-        raise ValueError('invalid endpoint labels')
-    if set(predictions)-set(labels):
-        raise ValueError('unknown forecast ID')
-    probs = {}
-    for i,p in predictions.items():
-        if p is None:
-            continue
-        if not _finite(p) or not 0<=p<=1:
-            raise ValueError('invalid p_positive')
-        q=1-p
-        if q==.5 and p!=.5:  # Preserve decision on one-ULP asymmetry.
-            q=math.nextafter(.5,0 if p>.5 else 1)
-        probs[i] = {'p_true':q}
-    return {i:1-y for i,y in labels.items()}, probs
-
-
 def endpoint_score(labels,predictions,endpoint):
     if endpoint not in ENDPOINTS:
         raise ValueError('unknown endpoint')
-    y,p = _metric_inputs(labels,predictions)
-    result=score(y,p,allow_incomplete=True)
-    support=result.pop('support')
-    result['support']={'positive':support['false_claim'],'negative':support['true_claim']}
+    result=score_positive(labels,predictions)
     result['positive_label']=ENDPOINTS[endpoint]
-    result.pop('threshold_p_true');result['threshold_p_positive']=.5
-    result['calibration']=reliability(labels,{i:{'p_true':predictions[i]} for i in p})
+    result['calibration']=reliability(labels,{i:{'p_true':p} for i,p in predictions.items() if p is not None})
     return result
 
 
 def endpoint_paired_intervals(labels,predictions,baseline,speakers):
-    y,p = _metric_inputs(labels,predictions)
-    _,b = _metric_inputs(labels,baseline)
-    return paired_intervals(y,p,b,speakers,resamples=RESAMPLES,seed=SEED,confidence=.95)
+    return paired_positive_intervals(labels,predictions,baseline,speakers,resamples=RESAMPLES,seed=SEED,confidence=.95)
 
 
 def cue_adapter(*, supported_events=None, valid_exposure_seconds=None, event_status,
@@ -172,7 +155,7 @@ def cue_adapter(*, supported_events=None, valid_exposure_seconds=None, event_sta
         if not isinstance(status,str) or status not in REASONS | {'valid'}:
             raise ValueError('unknown detector status')
     if event_status=='valid':
-        if (type(supported_events) is not int or supported_events<0 or
+        if (type(supported_events) is not int or not _finite(supported_events) or supported_events<0 or
             not _finite(valid_exposure_seconds) or valid_exposure_seconds<=0):
             raise ValueError('valid event detector status requires count and exposure')
         rate=supported_events/valid_exposure_seconds
@@ -182,7 +165,7 @@ def cue_adapter(*, supported_events=None, valid_exposure_seconds=None, event_sta
         raise ValueError('unavailable event channel cannot supply measurements')
     if alignment_status=='valid':
         if (type(detector_mismatches) is not int or type(detector_decisive) is not int or
-            not 0<=detector_mismatches<=detector_decisive or detector_decisive<=0):
+            not _finite(detector_mismatches) or not _finite(detector_decisive) or not 0<=detector_mismatches<=detector_decisive or detector_decisive<=0):
             raise ValueError('valid alignment requires positive decisive count')
         features['aligned_detector_disagreement_fraction']=detector_mismatches/detector_decisive
     elif detector_mismatches is not None or detector_decisive is not None:
@@ -194,10 +177,14 @@ def validate_cases(rows,labels):
     if not isinstance(rows,list) or not rows or not isinstance(labels,dict):
         raise ValueError('missing cases or label sidecar')
     index={}; groups={k:{} for k in ('speaker','event','source')}
+    spellings={k:{} for k in ('id','corpus','speaker','event','source')}
     fields={'id','fixture','corpus','endpoint','speaker','event','source','split','features','channel_status'}
     for r in rows:
         if not isinstance(r,dict) or set(r)!=fields or r['fixture']!='synthetic' or not all(_fixture(r[k]) for k in ('id','corpus','speaker','event','source')):
             raise ValueError('only declared synthetic fixture schema permitted')
+        for k, seen in spellings.items():
+            if seen.setdefault(r[k].casefold(),r[k]) != r[k]:
+                raise ValueError(f'noncanonical case alias for {k}')
         if r['id'] in index or not isinstance(r['endpoint'],str) or r['endpoint'] not in ENDPOINTS or r['split'] not in SPLITS:
             raise ValueError('duplicate case or invalid endpoint/split')
         f=r['features'];s=r['channel_status']
@@ -213,7 +200,7 @@ def validate_cases(rows,labels):
             elif not isinstance(status,str) or status not in REASONS or any(name in f for name in names):
                 raise ValueError('invalid unavailable channel or leaked features')
         for k,mapping in groups.items():
-            if mapping.setdefault(r[k],r['split']) != r['split']:
+            if mapping.setdefault(r[k].casefold(),r['split']) != r['split']:
                 raise ValueError(f'cross-split {k} leakage')
         index[r['id']]=r
     if set(index)!=set(labels) or any(type(y) is not int or y not in (0,1) for y in labels.values()):
