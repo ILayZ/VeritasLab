@@ -1,0 +1,2497 @@
+{
+  "audit": {
+    "blind_sha256": {
+      "cal": "bb5419cbf821b0fcd033c56d4d27d7f099e8e07cf1289263bdda8a2d3b8b2c86",
+      "fit": "248936b195d9106f8f82213204a569facad72bb3ff487ada266e63d776b2fac7",
+      "test": "62bce484e7309be58b4b342a6e629f6be1981ad60624e80d8d5266d8fd89e41c"
+    },
+    "counts": {
+      "cal": {
+        "eligible": 217,
+        "eligible_speakers": 30,
+        "planned": 240,
+        "speakers": 30
+      },
+      "fit": {
+        "eligible": 715,
+        "eligible_speakers": 99,
+        "planned": 800,
+        "speakers": 100
+      },
+      "test": {
+        "eligible": 453,
+        "eligible_speakers": 66,
+        "planned": 528,
+        "speakers": 66
+      }
+    },
+    "cross_speaker_transcript_duplicates": 169,
+    "exclusions": {
+      "cross_speaker_exact_transcript": 169,
+      "identical_feature_vector": 14
+    },
+    "independent_raw_media_eligible": 0,
+    "protocol_sha256": "87e84a86f29803edc8754e62f87fceab233c46685891858096af01d7c1bc5140",
+    "raw_recordings": 0,
+    "source_identity_aliases": 0,
+    "source_sha256": {
+      "AudioDataset_Features.csv": "e563d5a9c1a45a2dd2dfa09cc0dbb6d7b3bad80f8fe476c2dd51e6638719a84c",
+      "MultimodalDataset_Full.csv": "8fd26c9b478b8a56e1b0478d26331b3a29e51cd9480492c778a1ca3f5deca529",
+      "NumberFeatures.csv": "7b8a5bbefdf49856b0c06f4f74ba72b8c0a5f269ff5fd1055a17c7e03c570a95",
+      "PauseFeatures.csv": "288da82dc29127819327994ca411577e69c9a20d9018518d6da44418d56f68ec",
+      "PublicationDataset.csv": "1c860fd5889584b3a0de4c0162319a2beed961240f3a64fddef6a4187cbd5d57",
+      "TextDataset_English.csv": "3e0830a837682b4d943a947f01694b72467ab6f017d84952ce838cc523e7dec0",
+      "TextDataset_Indonesian.csv": "bf9794abd003edeb7827daf0f4337d576ac416f0070bb2ee3fd7b85deeafb033"
+    },
+    "test_key_sha256": "ed06df8dd267e3762995ae25ce93adc45c3989af25a73913b7cd07b140aed960"
+  },
+  "modes": {
+    "all_questions": {
+      "fusion_minus": {
+        "nuisance_only": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.022261968000857675,
+                0.12307855626326965
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.003278163768319385,
+                0.006222794187749736
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.07575757575757576,
+                0.04554924242424235
+              ]
+            },
+            "precision": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.06266387734129666,
+                0.37611839231612787
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.03787878787878787,
+                0.18181818181818182
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.060681366635045544,
+                0.04777045805580657
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 528,
+          "n_common_valid": 453,
+          "point_estimates": {
+            "accuracy_decided": 0.07284768211920523,
+            "brier": 0.0013271248147735115,
+            "coverage": 0.0,
+            "false_positive_rate": -0.015151515151515138,
+            "precision": 0.21746384872080093,
+            "recall": 0.10984848484848486,
+            "roc_auc": -0.006474006474006533,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        },
+        "text": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.1049277477637885,
+                -0.011160092865097055
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0023966653676476654,
+                0.013595696458370924
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.26136363636363635,
+                -0.13248106060606066
+              ]
+            },
+            "precision": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.08735832662770736,
+                0.11440426458393327
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.3522727272727273,
+                -0.23484848484848486
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.055876165086530045,
+                0.03030250974741683
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 528,
+          "n_common_valid": 453,
+          "point_estimates": {
+            "accuracy_decided": -0.05739514348785879,
+            "brier": 0.005238867044108336,
+            "coverage": 0.0,
+            "false_positive_rate": -0.19318181818181818,
+            "precision": 0.011387329591018513,
+            "recall": -0.29166666666666663,
+            "roc_auc": -0.013942513942514001,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        },
+        "voice": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.012941355519480512,
+                0.08929070789389583
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0073784096682877115,
+                0.000440316901039872
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.06818181818181818,
+                0.159185606060606
+              ]
+            },
+            "precision": {
+              "defined_resamples": 994,
+              "interval": [
+                -0.302796052631579,
+                0.6546585648148148
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.13636363636363638,
+                0.25757575757575757
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.04172249926585129,
+                0.028505583550398297
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 528,
+          "n_common_valid": 453,
+          "point_estimates": {
+            "accuracy_decided": 0.04856512141280345,
+            "brier": -0.0035514489385477244,
+            "coverage": 0.0,
+            "false_positive_rate": 0.11363636363636363,
+            "precision": 0.2206896551724138,
+            "recall": 0.196969696969697,
+            "roc_auc": -0.007293007293007303,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        }
+      },
+      "metrics": {
+        "neutral": {
+          "abstain": 453,
+          "accuracy_decided": null,
+          "brier": 0.25,
+          "brier_bounds_all_cases": [
+            0.21448863636363635,
+            0.3565340909090909
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 351,
+              "accuracy_decided": null,
+              "brier": 0.25,
+              "brier_bounds_all_cases": [
+                0.21507352941176472,
+                0.3547794117647059
+              ],
+              "confusion_decided": {
+                "fn": 0,
+                "fp": 0,
+                "tn": 0,
+                "tp": 0
+              },
+              "correct": 0,
+              "coverage": 0.0,
+              "decided": 0,
+              "false_positive_rate": 0.0,
+              "invalid": 0,
+              "missing": 57,
+              "n": 408,
+              "positive_label": "positive",
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.5,
+              "support": {
+                "negative": 204,
+                "positive": 204
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 351,
+              "valid_coverage": 0.8602941176470589
+            },
+            "B": {
+              "abstain": 102,
+              "accuracy_decided": null,
+              "brier": 0.25,
+              "brier_bounds_all_cases": [
+                0.2125,
+                0.3625
+              ],
+              "confusion_decided": {
+                "fn": 0,
+                "fp": 0,
+                "tn": 0,
+                "tp": 0
+              },
+              "correct": 0,
+              "coverage": 0.0,
+              "decided": 0,
+              "false_positive_rate": 0.0,
+              "invalid": 0,
+              "missing": 18,
+              "n": 120,
+              "positive_label": "positive",
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.5,
+              "support": {
+                "negative": 60,
+                "positive": 60
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 102,
+              "valid_coverage": 0.85
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 2,
+              "mean_probability": 0.5,
+              "n": 453,
+              "observed_rate": 0.4900662251655629
+            }
+          ],
+          "confusion_decided": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 0,
+            "tp": 0
+          },
+          "correct": 0,
+          "coverage": 0.0,
+          "decided": 0,
+          "ece_5_bins": 0.009933774834437081,
+          "false_positive_rate": 0.0,
+          "invalid": 0,
+          "missing": 75,
+          "n": 528,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 528,
+            "n_common_valid": 453,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.0,
+              "coverage": 0.0,
+              "false_positive_rate": 0.0,
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.0,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": null,
+          "recall": 0.0,
+          "roc_auc": 0.5,
+          "support": {
+            "negative": 264,
+            "positive": 264
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 453,
+          "valid_coverage": 0.8579545454545454
+        },
+        "nuisance_only": {
+          "abstain": 0,
+          "accuracy_decided": 0.48344370860927155,
+          "brier": 0.24363326694476647,
+          "brier_bounds_all_cases": [
+            0.20902626879920305,
+            0.3510717233446576
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.4672364672364672,
+              "brier": 0.2450549715080173,
+              "brier_bounds_all_cases": [
+                0.21081935048851488,
+                0.3505252328414561
+              ],
+              "confusion_decided": {
+                "fn": 157,
+                "fp": 30,
+                "tn": 148,
+                "tp": 16
+              },
+              "correct": 164,
+              "coverage": 0.8602941176470589,
+              "decided": 351,
+              "false_positive_rate": 0.14705882352941177,
+              "invalid": 0,
+              "missing": 57,
+              "n": 408,
+              "positive_label": "positive",
+              "precision": 0.34782608695652173,
+              "recall": 0.0784313725490196,
+              "roc_auc": 0.6121322335519906,
+              "support": {
+                "negative": 204,
+                "positive": 204
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 351,
+              "valid_coverage": 0.8602941176470589
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.5392156862745098,
+              "brier": 0.2387409306535797,
+              "brier_bounds_all_cases": [
+                0.20292979105554274,
+                0.35292979105554273
+              ],
+              "confusion_decided": {
+                "fn": 40,
+                "fp": 7,
+                "tn": 46,
+                "tp": 9
+              },
+              "correct": 55,
+              "coverage": 0.85,
+              "decided": 102,
+              "false_positive_rate": 0.11666666666666667,
+              "invalid": 0,
+              "missing": 18,
+              "n": 120,
+              "positive_label": "positive",
+              "precision": 0.5625,
+              "recall": 0.15,
+              "roc_auc": 0.6626877165960724,
+              "support": {
+                "negative": 60,
+                "positive": 60
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 102,
+              "valid_coverage": 0.85
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 1,
+              "mean_probability": 0.37025104318780133,
+              "n": 41,
+              "observed_rate": 0.12195121951219512
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.46838770948404,
+              "n": 412,
+              "observed_rate": 0.5266990291262136
+            }
+          ],
+          "confusion_decided": {
+            "fn": 197,
+            "fp": 37,
+            "tn": 194,
+            "tp": 25
+          },
+          "correct": 219,
+          "coverage": 0.8579545454545454,
+          "decided": 453,
+          "ece_5_bins": 0.07550674715954828,
+          "false_positive_rate": 0.14015151515151514,
+          "invalid": 0,
+          "missing": 75,
+          "n": 528,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.008953412767172386,
+                  -0.003979921567002804
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.821969696969697,
+                  0.8920454545454546
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.10975378787878796,
+                  0.17424242424242425
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.06060606060606061,
+                  0.13267045454545445
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0920481245247021,
+                  0.16074486771896662
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 528,
+            "n_common_valid": 453,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": -0.0063667330552335255,
+              "coverage": 0.8579545454545454,
+              "false_positive_rate": 0.14015151515151514,
+              "precision": null,
+              "recall": 0.0946969696969697,
+              "roc_auc": 0.12419562419562424,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.4032258064516129,
+          "recall": 0.0946969696969697,
+          "roc_auc": 0.6241956241956242,
+          "support": {
+            "negative": 264,
+            "positive": 264
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 453,
+          "valid_coverage": 0.8579545454545454
+        },
+        "text": {
+          "abstain": 0,
+          "accuracy_decided": 0.6136865342163356,
+          "brier": 0.23972152471543165,
+          "brier_bounds_all_cases": [
+            0.20567017177289876,
+            0.34771562631835334
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.6011396011396012,
+              "brier": 0.24161939719497855,
+              "brier_bounds_all_cases": [
+                0.20786374611626832,
+                0.34756962846920947
+              ],
+              "confusion_decided": {
+                "fn": 73,
+                "fp": 67,
+                "tn": 111,
+                "tp": 100
+              },
+              "correct": 211,
+              "coverage": 0.8602941176470589,
+              "decided": 351,
+              "false_positive_rate": 0.3284313725490196,
+              "invalid": 0,
+              "missing": 57,
+              "n": 408,
+              "positive_label": "positive",
+              "precision": 0.5988023952095808,
+              "recall": 0.49019607843137253,
+              "roc_auc": 0.6182697928167825,
+              "support": {
+                "negative": 204,
+                "positive": 204
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 351,
+              "valid_coverage": 0.8602941176470589
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.6568627450980392,
+              "brier": 0.23319061059463791,
+              "brier_bounds_all_cases": [
+                0.19821201900544225,
+                0.34821201900544224
+              ],
+              "confusion_decided": {
+                "fn": 18,
+                "fp": 17,
+                "tn": 36,
+                "tp": 31
+              },
+              "correct": 67,
+              "coverage": 0.85,
+              "decided": 102,
+              "false_positive_rate": 0.2833333333333333,
+              "invalid": 0,
+              "missing": 18,
+              "n": 120,
+              "positive_label": "positive",
+              "precision": 0.6458333333333334,
+              "recall": 0.5166666666666667,
+              "roc_auc": 0.673084328070851,
+              "support": {
+                "negative": 60,
+                "positive": 60
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 102,
+              "valid_coverage": 0.85
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 0,
+              "mean_probability": 0.12823012963521624,
+              "n": 5,
+              "observed_rate": 0.4
+            },
+            {
+              "bin": 1,
+              "mean_probability": 0.3336704297862061,
+              "n": 108,
+              "observed_rate": 0.37037037037037035
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.5046524712418855,
+              "n": 283,
+              "observed_rate": 0.5123674911660777
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.6450983778882754,
+              "n": 55,
+              "observed_rate": 0.6363636363636364
+            },
+            {
+              "bin": 4,
+              "mean_probability": 0.9834365264936622,
+              "n": 2,
+              "observed_rate": 0.0
+            }
+          ],
+          "confusion_decided": {
+            "fn": 91,
+            "fp": 84,
+            "tn": 147,
+            "tp": 131
+          },
+          "correct": 278,
+          "coverage": 0.8579545454545454,
+          "decided": 453,
+          "ece_5_bins": 0.021971473311926108,
+          "false_positive_rate": 0.3181818181818182,
+          "invalid": 0,
+          "missing": 75,
+          "n": 528,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.019917224002642377,
+                  -0.0008118029721723801
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.821969696969697,
+                  0.8920454545454546
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.26505681818181825,
+                  0.36742424242424243
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.4431818181818182,
+                  0.5568181818181818
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.08525697396182537,
+                  0.17882643463095993
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 528,
+            "n_common_valid": 453,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": -0.01027847528456835,
+              "coverage": 0.8579545454545454,
+              "false_positive_rate": 0.3181818181818182,
+              "precision": null,
+              "recall": 0.4962121212121212,
+              "roc_auc": 0.1316641316641317,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.6093023255813953,
+          "recall": 0.4962121212121212,
+          "roc_auc": 0.6316641316641317,
+          "support": {
+            "negative": 264,
+            "positive": 264
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 453,
+          "valid_coverage": 0.8579545454545454
+        },
+        "text_voice": {
+          "abstain": 0,
+          "accuracy_decided": 0.5562913907284768,
+          "brier": 0.24496039175953999,
+          "brier_bounds_all_cases": [
+            0.21016488156642352,
+            0.3522103361118781
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.5384615384615384,
+              "brier": 0.24607798982432794,
+              "brier_bounds_all_cases": [
+                0.21169944712828212,
+                0.35140532948122327
+              ],
+              "confusion_decided": {
+                "fn": 135,
+                "fp": 27,
+                "tn": 151,
+                "tp": 38
+              },
+              "correct": 189,
+              "coverage": 0.8602941176470589,
+              "decided": 351,
+              "false_positive_rate": 0.1323529411764706,
+              "invalid": 0,
+              "missing": 57,
+              "n": 408,
+              "positive_label": "positive",
+              "precision": 0.5846153846153846,
+              "recall": 0.18627450980392157,
+              "roc_auc": 0.6103136974735338,
+              "support": {
+                "negative": 204,
+                "positive": 204
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 351,
+              "valid_coverage": 0.8602941176470589
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.6176470588235294,
+              "brier": 0.24111453959541662,
+              "brier_bounds_all_cases": [
+                0.20494735865610414,
+                0.3549473586561041
+              ],
+              "confusion_decided": {
+                "fn": 33,
+                "fp": 6,
+                "tn": 47,
+                "tp": 16
+              },
+              "correct": 63,
+              "coverage": 0.85,
+              "decided": 102,
+              "false_positive_rate": 0.1,
+              "invalid": 0,
+              "missing": 18,
+              "n": 120,
+              "positive_label": "positive",
+              "precision": 0.7272727272727273,
+              "recall": 0.26666666666666666,
+              "roc_auc": 0.6469002695417789,
+              "support": {
+                "negative": 60,
+                "positive": 60
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 102,
+              "valid_coverage": 0.85
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 1,
+              "mean_probability": 0.3814744051217838,
+              "n": 34,
+              "observed_rate": 0.23529411764705882
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.4702213197974489,
+              "n": 413,
+              "observed_rate": 0.513317191283293
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.6798312030084895,
+              "n": 6,
+              "observed_rate": 0.3333333333333333
+            }
+          ],
+          "confusion_decided": {
+            "fn": 168,
+            "fp": 33,
+            "tn": 198,
+            "tp": 54
+          },
+          "correct": 252,
+          "coverage": 0.8579545454545454,
+          "decided": 453,
+          "ece_5_bins": 0.054851461182881235,
+          "false_positive_rate": 0.125,
+          "invalid": 0,
+          "missing": 75,
+          "n": 528,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.009472688841890592,
+                  -0.0003389304704562444
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.821969696969697,
+                  0.8920454545454546
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.07954545454545454,
+                  0.17433712121212114
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.14393939393939395,
+                  0.265246212121212
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.06844280533662979,
+                  0.17385708662126012
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 528,
+            "n_common_valid": 453,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": -0.005039608240460014,
+              "coverage": 0.8579545454545454,
+              "false_positive_rate": 0.125,
+              "precision": null,
+              "recall": 0.20454545454545456,
+              "roc_auc": 0.11772161772161771,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.6206896551724138,
+          "recall": 0.20454545454545456,
+          "roc_auc": 0.6177216177216177,
+          "support": {
+            "negative": 264,
+            "positive": 264
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 453,
+          "valid_coverage": 0.8579545454545454
+        },
+        "voice": {
+          "abstain": 0,
+          "accuracy_decided": 0.5077262693156733,
+          "brier": 0.2485118406980877,
+          "brier_bounds_all_cases": [
+            0.21321186332620026,
+            0.3552573178716548
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.5014245014245015,
+              "brier": 0.24909536061005558,
+              "brier_bounds_all_cases": [
+                0.2142952734660037,
+                0.3540011558189449
+              ],
+              "confusion_decided": {
+                "fn": 172,
+                "fp": 3,
+                "tn": 175,
+                "tp": 1
+              },
+              "correct": 176,
+              "coverage": 0.8602941176470589,
+              "decided": 351,
+              "false_positive_rate": 0.014705882352941176,
+              "invalid": 0,
+              "missing": 57,
+              "n": 408,
+              "positive_label": "positive",
+              "precision": 0.25,
+              "recall": 0.004901960784313725,
+              "roc_auc": 0.62093264921738,
+              "support": {
+                "negative": 204,
+                "positive": 204
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 351,
+              "valid_coverage": 0.8602941176470589
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.5294117647058824,
+              "brier": 0.24650384570690423,
+              "brier_bounds_all_cases": [
+                0.2095282688508686,
+                0.3595282688508686
+              ],
+              "confusion_decided": {
+                "fn": 48,
+                "fp": 0,
+                "tn": 53,
+                "tp": 1
+              },
+              "correct": 54,
+              "coverage": 0.85,
+              "decided": 102,
+              "false_positive_rate": 0.0,
+              "invalid": 0,
+              "missing": 18,
+              "n": 120,
+              "positive_label": "positive",
+              "precision": 1.0,
+              "recall": 0.016666666666666666,
+              "roc_auc": 0.6511359260685406,
+              "support": {
+                "negative": 60,
+                "positive": 60
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 102,
+              "valid_coverage": 0.85
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 2,
+              "mean_probability": 0.46338045554783547,
+              "n": 453,
+              "observed_rate": 0.4900662251655629
+            }
+          ],
+          "confusion_decided": {
+            "fn": 220,
+            "fp": 3,
+            "tn": 228,
+            "tp": 2
+          },
+          "correct": 230,
+          "coverage": 0.8579545454545454,
+          "decided": 453,
+          "ece_5_bins": 0.02668576961772745,
+          "false_positive_rate": 0.011363636363636364,
+          "invalid": 0,
+          "missing": 75,
+          "n": 528,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.0028438525651560587,
+                  -0.0001324005865016694
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.821969696969697,
+                  0.8920454545454546
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.026515151515151516
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.01893939393939394
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.07346048580097404,
+                  0.17744840112621785
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 528,
+            "n_common_valid": 453,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": -0.0014881593019122896,
+              "coverage": 0.8579545454545454,
+              "false_positive_rate": 0.011363636363636364,
+              "precision": null,
+              "recall": 0.007575757575757576,
+              "roc_auc": 0.125014625014625,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.4,
+          "recall": 0.007575757575757576,
+          "roc_auc": 0.625014625014625,
+          "support": {
+            "negative": 264,
+            "positive": 264
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 453,
+          "valid_coverage": 0.8579545454545454
+        }
+      },
+      "n": 528,
+      "speakers": 66
+    },
+    "heldout_q4": {
+      "fusion_minus": {
+        "nuisance_only": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.020157894736841965,
+                0.11764705882352941
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.11020380079422633,
+                -0.06333208868054782
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.10606060606060608,
+                0.0757575757575758
+              ]
+            },
+            "precision": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.02477675043464518,
+                0.23417036124794743
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.015151515151515152,
+                0.13636363636363635
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.025922547846889948,
+                0.09869308874990693
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 132,
+          "n_common_valid": 108,
+          "point_estimates": {
+            "accuracy_decided": 0.04629629629629628,
+            "brier": -0.08669479112210182,
+            "coverage": 0.0,
+            "false_positive_rate": -0.015151515151515138,
+            "precision": 0.11195445920303607,
+            "recall": 0.06060606060606061,
+            "roc_auc": 0.03463203463203464,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        },
+        "text": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0666826923076923,
+                0.10282798448245456
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.10551618871762855,
+                -0.05993311873881143
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.13636363636363635,
+                0.07575757575757575
+              ]
+            },
+            "precision": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.14137931941247991,
+                0.14684488898198572
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0909090909090909,
+                0.0761363636363633
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.05790470494417861,
+                0.06936026936026936
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 132,
+          "n_common_valid": 108,
+          "point_estimates": {
+            "accuracy_decided": 0.018518518518518517,
+            "brier": -0.08311469493423401,
+            "coverage": 0.0,
+            "false_positive_rate": -0.030303030303030276,
+            "precision": 0.009803921568627472,
+            "recall": 0.0,
+            "roc_auc": 0.006493506493506496,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        },
+        "voice": {
+          "clusters": 66,
+          "confidence": 0.95,
+          "delta": "model_minus_baseline",
+          "method": "speaker_cluster_percentile",
+          "metrics": {
+            "accuracy_decided": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0381043956043956,
+                0.057142857142857134
+              ]
+            },
+            "brier": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.018231036068904208,
+                0.045043547127910366
+              ]
+            },
+            "coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            },
+            "false_positive_rate": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.030303030303030276,
+                0.09090909090909094
+              ]
+            },
+            "precision": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.006428571428571403,
+                0.17857574189095932
+              ]
+            },
+            "recall": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.10606060606060605
+              ]
+            },
+            "roc_auc": {
+              "defined_resamples": 1000,
+              "interval": [
+                -0.0463051568314726,
+                0.01246382746382746
+              ]
+            },
+            "valid_coverage": {
+              "defined_resamples": 1000,
+              "interval": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "n": 132,
+          "n_common_valid": 108,
+          "point_estimates": {
+            "accuracy_decided": 0.009259259259259245,
+            "brier": 0.03164214545292088,
+            "coverage": 0.0,
+            "false_positive_rate": 0.03030303030303033,
+            "precision": 0.07302231237322516,
+            "recall": 0.045454545454545456,
+            "roc_auc": -0.017316017316017313,
+            "valid_coverage": 0.0
+          },
+          "probability_clusters": 66,
+          "resamples": 1000,
+          "seed": 52
+        }
+      },
+      "metrics": {
+        "neutral": {
+          "abstain": 108,
+          "accuracy_decided": null,
+          "brier": 0.25,
+          "brier_bounds_all_cases": [
+            0.20454545454545456,
+            0.38636363636363635
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 83,
+              "accuracy_decided": null,
+              "brier": 0.25,
+              "brier_bounds_all_cases": [
+                0.2034313725490196,
+                0.3897058823529412
+              ],
+              "confusion_decided": {
+                "fn": 0,
+                "fp": 0,
+                "tn": 0,
+                "tp": 0
+              },
+              "correct": 0,
+              "coverage": 0.0,
+              "decided": 0,
+              "false_positive_rate": 0.0,
+              "invalid": 0,
+              "missing": 19,
+              "n": 102,
+              "positive_label": "positive",
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.5,
+              "support": {
+                "negative": 51,
+                "positive": 51
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 83,
+              "valid_coverage": 0.8137254901960784
+            },
+            "B": {
+              "abstain": 25,
+              "accuracy_decided": null,
+              "brier": 0.25,
+              "brier_bounds_all_cases": [
+                0.20833333333333334,
+                0.375
+              ],
+              "confusion_decided": {
+                "fn": 0,
+                "fp": 0,
+                "tn": 0,
+                "tp": 0
+              },
+              "correct": 0,
+              "coverage": 0.0,
+              "decided": 0,
+              "false_positive_rate": 0.0,
+              "invalid": 0,
+              "missing": 5,
+              "n": 30,
+              "positive_label": "positive",
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.5,
+              "support": {
+                "negative": 15,
+                "positive": 15
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 25,
+              "valid_coverage": 0.8333333333333334
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 2,
+              "mean_probability": 0.5,
+              "n": 108,
+              "observed_rate": 0.6111111111111112
+            }
+          ],
+          "confusion_decided": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 0,
+            "tp": 0
+          },
+          "correct": 0,
+          "coverage": 0.0,
+          "decided": 0,
+          "ece_5_bins": 0.11111111111111116,
+          "false_positive_rate": 0.0,
+          "invalid": 0,
+          "missing": 24,
+          "n": 132,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 132,
+            "n_common_valid": 108,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.0,
+              "coverage": 0.0,
+              "false_positive_rate": 0.0,
+              "precision": null,
+              "recall": 0.0,
+              "roc_auc": 0.0,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": null,
+          "recall": 0.0,
+          "roc_auc": 0.5,
+          "support": {
+            "negative": 66,
+            "positive": 66
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 108,
+          "valid_coverage": 0.8181818181818182
+        },
+        "nuisance_only": {
+          "abstain": 0,
+          "accuracy_decided": 0.1388888888888889,
+          "brier": 0.5044919884333973,
+          "brier_bounds_all_cases": [
+            0.4127661723545977,
+            0.5945843541727796
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.10843373493975904,
+              "brier": 0.5052036294430969,
+              "brier_bounds_all_cases": [
+                0.41109707101742204,
+                0.5973715808213436
+              ],
+              "confusion_decided": {
+                "fn": 50,
+                "fp": 24,
+                "tn": 8,
+                "tp": 1
+              },
+              "correct": 9,
+              "coverage": 0.8137254901960784,
+              "decided": 83,
+              "false_positive_rate": 0.47058823529411764,
+              "invalid": 0,
+              "missing": 19,
+              "n": 102,
+              "positive_label": "positive",
+              "precision": 0.04,
+              "recall": 0.0196078431372549,
+              "roc_auc": 0.05943627450980392,
+              "support": {
+                "negative": 51,
+                "positive": 51
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 83,
+              "valid_coverage": 0.8137254901960784
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.24,
+              "brier": 0.5021293402811942,
+              "brier_bounds_all_cases": [
+                0.4184411169009951,
+                0.5851077835676617
+              ],
+              "confusion_decided": {
+                "fn": 14,
+                "fp": 5,
+                "tn": 5,
+                "tp": 1
+              },
+              "correct": 6,
+              "coverage": 0.8333333333333334,
+              "decided": 25,
+              "false_positive_rate": 0.3333333333333333,
+              "invalid": 0,
+              "missing": 5,
+              "n": 30,
+              "positive_label": "positive",
+              "precision": 0.16666666666666666,
+              "recall": 0.06666666666666667,
+              "roc_auc": 0.13333333333333333,
+              "support": {
+                "negative": 15,
+                "positive": 15
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 25,
+              "valid_coverage": 0.8333333333333334
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 0,
+              "mean_probability": 0.08095474825992448,
+              "n": 29,
+              "observed_rate": 0.9655172413793104
+            },
+            {
+              "bin": 1,
+              "mean_probability": 0.2844873398092584,
+              "n": 31,
+              "observed_rate": 0.9032258064516129
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.4782873769637972,
+              "n": 27,
+              "observed_rate": 0.3333333333333333
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.6779369226918994,
+              "n": 21,
+              "observed_rate": 0.047619047619047616
+            }
+          ],
+          "confusion_decided": {
+            "fn": 64,
+            "fp": 29,
+            "tn": 13,
+            "tp": 2
+          },
+          "correct": 15,
+          "coverage": 0.8181818181818182,
+          "decided": 108,
+          "ece_5_bins": 0.5739225863048851,
+          "false_positive_rate": 0.4393939393939394,
+          "invalid": 0,
+          "missing": 24,
+          "n": 132,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.22174076258266973,
+                  0.2891893650337805
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.7575757575757576,
+                  0.8712121212121212
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.3181818181818182,
+                  0.5606060606060606
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.07575757575757576
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.4742235417235417,
+                  -0.34552218614718616
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 132,
+            "n_common_valid": 108,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.25449198843339726,
+              "coverage": 0.8181818181818182,
+              "false_positive_rate": 0.4393939393939394,
+              "precision": null,
+              "recall": 0.030303030303030304,
+              "roc_auc": -0.4148629148629149,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.06451612903225806,
+          "recall": 0.030303030303030304,
+          "roc_auc": 0.08513708513708514,
+          "support": {
+            "negative": 66,
+            "positive": 66
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 108,
+          "valid_coverage": 0.8181818181818182
+        },
+        "text": {
+          "abstain": 0,
+          "accuracy_decided": 0.16666666666666666,
+          "brier": 0.5009118922455295,
+          "brier_bounds_all_cases": [
+            0.40983700274634227,
+            0.5916551845645242
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.13253012048192772,
+              "brier": 0.5185128983903003,
+              "brier_bounds_all_cases": [
+                0.42192716241563655,
+                0.6082016722195581
+              ],
+              "confusion_decided": {
+                "fn": 47,
+                "fp": 25,
+                "tn": 7,
+                "tp": 4
+              },
+              "correct": 11,
+              "coverage": 0.8137254901960784,
+              "decided": 83,
+              "false_positive_rate": 0.49019607843137253,
+              "invalid": 0,
+              "missing": 19,
+              "n": 102,
+              "positive_label": "positive",
+              "precision": 0.13793103448275862,
+              "recall": 0.0784313725490196,
+              "roc_auc": 0.0784313725490196,
+              "support": {
+                "negative": 51,
+                "positive": 51
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 83,
+              "valid_coverage": 0.8137254901960784
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.28,
+              "brier": 0.44247655184489004,
+              "brier_bounds_all_cases": [
+                0.3687304598707417,
+                0.5353971265374083
+              ],
+              "confusion_decided": {
+                "fn": 13,
+                "fp": 5,
+                "tn": 5,
+                "tp": 2
+              },
+              "correct": 7,
+              "coverage": 0.8333333333333334,
+              "decided": 25,
+              "false_positive_rate": 0.3333333333333333,
+              "invalid": 0,
+              "missing": 5,
+              "n": 30,
+              "positive_label": "positive",
+              "precision": 0.2857142857142857,
+              "recall": 0.13333333333333333,
+              "roc_auc": 0.21333333333333335,
+              "support": {
+                "negative": 15,
+                "positive": 15
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 25,
+              "valid_coverage": 0.8333333333333334
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 0,
+              "mean_probability": 0.07672021402418808,
+              "n": 27,
+              "observed_rate": 0.8888888888888888
+            },
+            {
+              "bin": 1,
+              "mean_probability": 0.29419562430111856,
+              "n": 34,
+              "observed_rate": 0.9117647058823529
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.5070304011176003,
+              "n": 23,
+              "observed_rate": 0.391304347826087
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.70367461418,
+              "n": 23,
+              "observed_rate": 0.08695652173913043
+            },
+            {
+              "bin": 4,
+              "mean_probability": 0.8484116003709776,
+              "n": 1,
+              "observed_rate": 0.0
+            }
+          ],
+          "confusion_decided": {
+            "fn": 60,
+            "fp": 30,
+            "tn": 12,
+            "tp": 6
+          },
+          "correct": 18,
+          "coverage": 0.8181818181818182,
+          "decided": 108,
+          "ece_5_bins": 0.5613012032159692,
+          "false_positive_rate": 0.45454545454545453,
+          "invalid": 0,
+          "missing": 24,
+          "n": 132,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.20664632006710706,
+                  0.291768238721298
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.7575757575757576,
+                  0.8712121212121212
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.3333333333333333,
+                  0.5757575757575758
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.030303030303030304,
+                  0.16666666666666666
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.4541576479076479,
+                  -0.30221184102763055
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 132,
+            "n_common_valid": 108,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.25091189224552946,
+              "coverage": 0.8181818181818182,
+              "false_positive_rate": 0.45454545454545453,
+              "precision": null,
+              "recall": 0.09090909090909091,
+              "roc_auc": -0.3867243867243867,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.16666666666666666,
+          "recall": 0.09090909090909091,
+          "roc_auc": 0.11327561327561328,
+          "support": {
+            "negative": 66,
+            "positive": 66
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 108,
+          "valid_coverage": 0.8181818181818182
+        },
+        "text_voice": {
+          "abstain": 0,
+          "accuracy_decided": 0.18518518518518517,
+          "brier": 0.41779719731129544,
+          "brier_bounds_all_cases": [
+            0.34183407052742354,
+            0.5236522523456053
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.1566265060240964,
+              "brier": 0.425377530114958,
+              "brier_bounds_all_cases": [
+                0.3461405392111913,
+                0.5324150490151128
+              ],
+              "confusion_decided": {
+                "fn": 48,
+                "fp": 22,
+                "tn": 10,
+                "tp": 3
+              },
+              "correct": 13,
+              "coverage": 0.8137254901960784,
+              "decided": 83,
+              "false_positive_rate": 0.43137254901960786,
+              "invalid": 0,
+              "missing": 19,
+              "n": 102,
+              "positive_label": "positive",
+              "precision": 0.12,
+              "recall": 0.058823529411764705,
+              "roc_auc": 0.08884803921568628,
+              "support": {
+                "negative": 51,
+                "positive": 51
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 83,
+              "valid_coverage": 0.8137254901960784
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.28,
+              "brier": 0.3926304924031359,
+              "brier_bounds_all_cases": [
+                0.32719207700261327,
+                0.49385874366927995
+              ],
+              "confusion_decided": {
+                "fn": 12,
+                "fp": 6,
+                "tn": 4,
+                "tp": 3
+              },
+              "correct": 7,
+              "coverage": 0.8333333333333334,
+              "decided": 25,
+              "false_positive_rate": 0.4,
+              "invalid": 0,
+              "missing": 5,
+              "n": 30,
+              "positive_label": "positive",
+              "precision": 0.3333333333333333,
+              "recall": 0.2,
+              "roc_auc": 0.2,
+              "support": {
+                "negative": 15,
+                "positive": 15
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 25,
+              "valid_coverage": 0.8333333333333334
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 0,
+              "mean_probability": 0.09492329518478092,
+              "n": 11,
+              "observed_rate": 1.0
+            },
+            {
+              "bin": 1,
+              "mean_probability": 0.3096375282308765,
+              "n": 38,
+              "observed_rate": 0.8157894736842105
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.48879635007780986,
+              "n": 41,
+              "observed_rate": 0.5609756097560976
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.6835164011291505,
+              "n": 16,
+              "observed_rate": 0.0625
+            },
+            {
+              "bin": 4,
+              "mean_probability": 0.8308913447870411,
+              "n": 2,
+              "observed_rate": 0.0
+            }
+          ],
+          "confusion_decided": {
+            "fn": 60,
+            "fp": 28,
+            "tn": 14,
+            "tp": 6
+          },
+          "correct": 20,
+          "coverage": 0.8181818181818182,
+          "decided": 108,
+          "ece_5_bins": 0.4050649299504111,
+          "false_positive_rate": 0.42424242424242425,
+          "invalid": 0,
+          "missing": 24,
+          "n": 132,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.13897276737408298,
+                  0.19825923446288846
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.7575757575757576,
+                  0.8712121212121212
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.30303030303030304,
+                  0.5454545454545454
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.030303030303030304,
+                  0.16666666666666666
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.4431146996278575,
+                  -0.3061208677685951
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 132,
+            "n_common_valid": 108,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.16779719731129544,
+              "coverage": 0.8181818181818182,
+              "false_positive_rate": 0.42424242424242425,
+              "precision": null,
+              "recall": 0.09090909090909091,
+              "roc_auc": -0.38023088023088025,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.17647058823529413,
+          "recall": 0.09090909090909091,
+          "roc_auc": 0.11976911976911978,
+          "support": {
+            "negative": 66,
+            "positive": 66
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 108,
+          "valid_coverage": 0.8181818181818182
+        },
+        "voice": {
+          "abstain": 0,
+          "accuracy_decided": 0.17592592592592593,
+          "brier": 0.38615505185837457,
+          "brier_bounds_all_cases": [
+            0.3159450424295792,
+            0.49776322424776104
+          ],
+          "by_side": {
+            "A": {
+              "abstain": 0,
+              "accuracy_decided": 0.1566265060240964,
+              "brier": 0.3905847741258836,
+              "brier_bounds_all_cases": [
+                0.31782878678870924,
+                0.5041032965926308
+              ],
+              "confusion_decided": {
+                "fn": 49,
+                "fp": 21,
+                "tn": 11,
+                "tp": 2
+              },
+              "correct": 13,
+              "coverage": 0.8137254901960784,
+              "decided": 83,
+              "false_positive_rate": 0.4117647058823529,
+              "invalid": 0,
+              "missing": 19,
+              "n": 102,
+              "positive_label": "positive",
+              "precision": 0.08695652173913043,
+              "recall": 0.0392156862745098,
+              "roc_auc": 0.1096813725490196,
+              "support": {
+                "negative": 51,
+                "positive": 51
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 83,
+              "valid_coverage": 0.8137254901960784
+            },
+            "B": {
+              "abstain": 0,
+              "accuracy_decided": 0.24,
+              "brier": 0.37144837393024455,
+              "brier_bounds_all_cases": [
+                0.3095403116085371,
+                0.47620697827520375
+              ],
+              "confusion_decided": {
+                "fn": 14,
+                "fp": 5,
+                "tn": 5,
+                "tp": 1
+              },
+              "correct": 6,
+              "coverage": 0.8333333333333334,
+              "decided": 25,
+              "false_positive_rate": 0.3333333333333333,
+              "invalid": 0,
+              "missing": 5,
+              "n": 30,
+              "positive_label": "positive",
+              "precision": 0.16666666666666666,
+              "recall": 0.06666666666666667,
+              "roc_auc": 0.20666666666666667,
+              "support": {
+                "negative": 15,
+                "positive": 15
+              },
+              "threshold_p_positive": 0.5,
+              "valid": 25,
+              "valid_coverage": 0.8333333333333334
+            }
+          },
+          "calibration_bins": [
+            {
+              "bin": 0,
+              "mean_probability": 0.16030150239585075,
+              "n": 8,
+              "observed_rate": 1.0
+            },
+            {
+              "bin": 1,
+              "mean_probability": 0.32883879178347036,
+              "n": 48,
+              "observed_rate": 0.8125
+            },
+            {
+              "bin": 2,
+              "mean_probability": 0.4823681091673155,
+              "n": 37,
+              "observed_rate": 0.4864864864864865
+            },
+            {
+              "bin": 3,
+              "mean_probability": 0.6789596680656538,
+              "n": 15,
+              "observed_rate": 0.06666666666666667
+            }
+          ],
+          "confusion_decided": {
+            "fn": 63,
+            "fp": 26,
+            "tn": 16,
+            "tp": 3
+          },
+          "correct": 19,
+          "coverage": 0.8181818181818182,
+          "decided": 108,
+          "ece_5_bins": 0.3636120458983403,
+          "false_positive_rate": 0.3939393939393939,
+          "invalid": 0,
+          "missing": 24,
+          "n": 132,
+          "paired_vs_neutral": {
+            "clusters": 66,
+            "confidence": 0.95,
+            "delta": "model_minus_baseline",
+            "method": "speaker_cluster_percentile",
+            "metrics": {
+              "accuracy_decided": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "brier": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.11482827189321541,
+                  0.15812670606144402
+                ]
+              },
+              "coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.7575757575757576,
+                  0.8712121212121212
+                ]
+              },
+              "false_positive_rate": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.25757575757575757,
+                  0.5151515151515151
+                ]
+              },
+              "precision": {
+                "defined_resamples": 0,
+                "interval": null
+              },
+              "recall": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.10606060606060606
+                ]
+              },
+              "roc_auc": {
+                "defined_resamples": 1000,
+                "interval": [
+                  -0.4286924119241193,
+                  -0.28199746049290125
+                ]
+              },
+              "valid_coverage": {
+                "defined_resamples": 1000,
+                "interval": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            "n": 132,
+            "n_common_valid": 108,
+            "point_estimates": {
+              "accuracy_decided": null,
+              "brier": 0.13615505185837457,
+              "coverage": 0.8181818181818182,
+              "false_positive_rate": 0.3939393939393939,
+              "precision": null,
+              "recall": 0.045454545454545456,
+              "roc_auc": -0.3629148629148629,
+              "valid_coverage": 0.0
+            },
+            "probability_clusters": 66,
+            "resamples": 1000,
+            "seed": 52
+          },
+          "positive_label": "positive",
+          "precision": 0.10344827586206896,
+          "recall": 0.045454545454545456,
+          "roc_auc": 0.1370851370851371,
+          "support": {
+            "negative": 66,
+            "positive": 66
+          },
+          "threshold_p_positive": 0.5,
+          "valid": 108,
+          "valid_coverage": 0.8181818181818182
+        }
+      },
+      "n": 132,
+      "speakers": 66
+    }
+  },
+  "predictions_sha256": "7ba0a876f39cea7350533ff1fcf0fc6edab4da5f428db0dcae4bdd73e7506da0"
+}
