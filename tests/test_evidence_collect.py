@@ -396,7 +396,7 @@ class Folder(unittest.TestCase):
         (self.out / "collection/paused_until").write_text((until - timedelta(hours=2)).isoformat())
         self.assertEqual(self.collect()["outcomes"]["collected"], 3)
 
-    def test_refusals_across_sites_stop_the_run_and_stay_open(self):
+    def test_refusals_across_sites_stop_the_run_and_stay_final(self):
         for hosts, stops in ((["a", "b", "c", "d", "e", "f"], True), (["a"] * 6, False)):
             self.items = [wanted(n, f"http://{host}.org/{n}") for n, host in enumerate(hosts)]
             self.pages = {i.page: c.Response(403, {}, b"") for i in self.items}
@@ -406,7 +406,9 @@ class Folder(unittest.TestCase):
                     self.collect()
                 self.assertEqual(len(self.archive.requests), 5)
                 self.pages = {i.page: {"20140101000000": page("text")} for i in self.items}
-                self.assertEqual(self.collect()["outcomes"], {"collected": 6})
+                self.assertEqual(self.collect()["outcomes"], {"blocked_by_archive": 5, "collected": 1})
+                self.assertEqual(len(self.archive.requests), 2)     # only the sixth page
+                self.assertIn(self.items[5].page, self.archive.requests[1])
             else:
                 self.assertEqual(self.collect()["outcomes"], {"blocked_by_archive": 6})
 

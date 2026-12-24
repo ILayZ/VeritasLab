@@ -471,7 +471,7 @@ def collect(output, collector, archive, limit=None):
         # Untried URLs first, then the one tried longest ago, so lasting failures cannot block the rest.
         todo = [i for i in items if i.id not in done]
         todo += [by_id[key] for key, row in done.items() if row["outcome"] == Outcome.UNREACHABLE.value]
-        failures, refused = 0, []
+        failures, refused = 0, set()
         for number, wanted in enumerate(todo[:limit], 1):
             try:
                 known_good = next((r["source"]["retrieved_url"] for r in reversed(done.values()) if r["source"]), None)
@@ -485,11 +485,10 @@ def collect(output, collector, archive, limit=None):
             print(f"{number}/{len(todo[:limit])} {attempt.outcome.value}", file=sys.stderr, flush=True)
             failures = 0 if attempt.archive_works else failures + 1
             require(failures < STOP_AFTER_UNREACHABLE, "The archive cannot be reached; run the same command later")
-            refused = [*refused, (wanted, attempt)] if attempt.outcome is Outcome.BLOCKED else []
-            if len({urlsplit(i.page).hostname for i, _ in refused}) >= STOP_AFTER_REFUSED_SITES:
-                for item, earlier in refused:       # says nothing about these pages, so try them again later
-                    record(journal, done, item, earlier._replace(outcome=Outcome.UNREACHABLE))
-                raise ValueError("The archive is refusing requests; find out why before running collect again")
+            # Each refusal stays final. Stopping here keeps an archive-wide block from ending more URLs.
+            refused = refused | {urlsplit(wanted.page).hostname} if attempt.outcome is Outcome.BLOCKED else set()
+            require(len(refused) < STOP_AFTER_REFUSED_SITES,
+                    "The archive is refusing requests; find out why before running collect again")
         return progress(items, done)
 
 

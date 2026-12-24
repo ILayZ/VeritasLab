@@ -103,7 +103,9 @@ the result, including whether the replies carry a `memento-datetime` header. It 
   checks that the folder is still private, outside Git and not in use.
 - **When the archive objects:** a requested wait of up to 10 minutes is respected in full. A
   longer one stops the run, and `collect` sends nothing until it is over. The run also stops
-  when five different sites in a row are refused, and tries those pages again next time.
+  when five different sites in a row are refused. Those refusals stay final, and running
+  `collect` again goes on with other pages, so find out first why requests were refused. The
+  only way to reconsider a refusal is a new collection in a new folder.
 - **Speed:** one request every 4 seconds, about 1.5 to 2 hours if few retries are needed.
 
 A PDF without an early capture can still be added by hand to the finished `sources.jsonl` as
