@@ -81,7 +81,21 @@ when present, otherwise the original `run.py`; a mismatch fails closed even
 if the alternate file matches. No runtime network or Git lookup is needed.
 These replay guards do not change the original frozen protocol bytes.
 Observed Python 3.12.16, NumPy 2.5.5, scikit-learn 1.8.0, CatBoost 1.2.8,
-SciPy 1.17.0, pandas 2.2.3. Use a private environment with these dependencies.
+SciPy 1.17.0, pandas 2.2.3. These exact direct numerical dependencies
+are pinned in `requirements.txt`. This is a separate historical profile:
+the root `experiments` extra uses NumPy 2.3.5 for the other I3D
+experiments and is **not** a byte-identical #54 replay environment.
+Resolve the historical profile into its own private environment, e.g.:
+
+```bash
+uv venv --python 3.12.16 /private/i3d-question-venv
+uv pip install --python /private/i3d-question-venv/bin/python -r experiments/i3d/question-shift/requirements.txt
+source /private/i3d-question-venv/bin/activate
+```
+
+The direct pins resolve separately from the common lock. Matching them
+alone does not assert identical transitive versions, platform, or BLAS
+implementation.
 
 ```bash
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
