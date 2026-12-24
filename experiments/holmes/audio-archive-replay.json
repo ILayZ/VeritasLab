@@ -1,0 +1,62 @@
+{
+  "algorithm": "historical-derived-frame-replay-v1",
+  "clips": [
+    {
+      "aggregate_values": {
+        "F0": 158.059,
+        "F0cc": 157.76612,
+        "dBFS": -29.63596,
+        "quiet": 34.53888,
+        "spread": 66.85515,
+        "voiced": 49.72875
+      },
+      "archive_boundary_residual_ms": 8.437,
+      "archive_media_file": "wsj.mkv",
+      "clip": "WSJ",
+      "derived_audio_csv_sha256": "9062a94bdd7eeb8f5ea24fade66ff0b7cd23b2be701a547ba930ca07a0856a62",
+      "first_frame_s": 197.700063,
+      "frames": 553,
+      "grid_step_s": 0.01,
+      "last_frame_s": 203.220063,
+      "max_absolute_aggregate_error": 4.925e-06,
+      "original_media_reverified": false,
+      "original_media_sha256_from_archive": "312fd6cf0b4b4ac93e2d5f05f81221702a2cd4339c43aa3197513ce8c22707c2",
+      "reference_window_csv_sha256": "6007ac0c301e1e147edded81decb39241dfa04d611603f2dc96a212cf7b4205b",
+      "source_alignment_verified": false,
+      "speaker_baseline_validated": false,
+      "target_duration_s": 5.533,
+      "target_start_s": 197.6955,
+      "timed_word_rate_on_this_window": null,
+      "timeline": "local WSJ MKV time"
+    },
+    {
+      "aggregate_values": {
+        "F0": 161.76469,
+        "F0cc": 161.73044,
+        "dBFS": -26.13635,
+        "quiet": 19.18367,
+        "spread": 82.97406,
+        "voiced": 67.7551
+      },
+      "archive_boundary_residual_ms": 8.156,
+      "archive_media_file": "c.mkv",
+      "clip": "CNBC",
+      "derived_audio_csv_sha256": "52f90a813b32685d56d58981170cee722326605a3a1c3fd561776023b6c6e706",
+      "first_frame_s": 467.700719,
+      "frames": 490,
+      "grid_step_s": 0.01,
+      "last_frame_s": 472.590719,
+      "max_absolute_aggregate_error": 3.469e-06,
+      "original_media_reverified": false,
+      "original_media_sha256_from_archive": "ef6a9810a738f11273f4973efa5fa77b969ed466e3f30f5f1559c830c2e21573",
+      "reference_window_csv_sha256": "ca4fdaa48aeb14d3901767bd0d372e55fefbba70e6a9e966d506cea669d1e9ee",
+      "source_alignment_verified": false,
+      "speaker_baseline_validated": false,
+      "target_duration_s": 4.9,
+      "target_start_s": 467.698875,
+      "timed_word_rate_on_this_window": null,
+      "timeline": "assembled CNBC audio time; approx broadcast +1560 s and uncertain joins"
+    }
+  ],
+  "scope": "Archived numerical records only; original media, speaker alignment and valid prior reference not independently verified."
+}
