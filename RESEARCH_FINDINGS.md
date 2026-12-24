@@ -332,7 +332,7 @@ from all seven MD5-matched public source tables, twice with fresh pseudonym
 keys, produced the current coarse report byte-identically (Python 3.12.3,
 pinned direct numerical dependencies, ID-dependent pins replaced at runtime).
 This corroborates the public coarse projection, not the exact owner-private
-archive bytes or raw media, and does not change the privacy hold.
+archive bytes or raw media, and does not erase historical exposure. The owner has authorized squash integration only; the privacy and publication restrictions remain in force.
 
 ### #70/PR #71: familiar-question, participant-disjoint diagnostic
 

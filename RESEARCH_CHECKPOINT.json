@@ -102,7 +102,7 @@
         "experiments/i3d/q4-audit/protocol.json": "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8",
         "tests/test_i3d_q4_audit.py": "896f2cd0b395d4216f9b32e964aaa91dd59a6c5274d258ed8abd71b17b5704a1"
       },
-      "publication_scope": "Sanitized coarse aggregate only; historical detail and prior receipts owner-private. Normal corrective commits do not erase historical exposure; affected drafts remain unmerged pending owner decision on history remediation. Both #72 and #73 require an authorized clean replacement or squash, not a normal historical merge; old GitHub PR refs may remain accessible."
+      "publication_scope": "Sanitized coarse aggregate only; historical detail and prior receipts owner-private. Normal corrective commits do not erase historical exposure. Owner authorizes squash integration of #72 and #73 after review and passing CI, not a normal historical merge or history rewrite/purge; old GitHub PR refs may remain accessible."
     },
     "within_question_exploratory": {
       "base_commit": "b46238218b9ad854f6c63ab1f16c6ce8b28a9896",

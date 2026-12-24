@@ -1,10 +1,40 @@
 # VeritasLab — next steps after the research checkpoint
 
-Pause new scoring and infrastructure at this checkpoint. The current I3D
+Keep new scoring and infrastructure paused at this checkpoint, with only
+the owner-authorized E1 development oracle exception below. The current I3D
 test participants are now exposed. Do not discover a feature, threshold,
 question, inversion or best model from those outcomes and retest it as
 confirmatory evidence. Reuse the archived benchmark only for explicitly
 labeled diagnostics, provenance checks and regression tests.
+
+## Narrow resumption: E1 evidence oracle (#74)
+
+The owner has authorized lifting the scoring pause solely for the
+[E1 evidence-conditioned claim pilot](https://github.com/ILayZ/VeritasLab/pull/74)
+on frozen v3.1 **development** cases. This is a retrospective, oracle-evidence
+diagnostic, not independent retrieval performance or a confirmatory unseen
+benchmark. Do not score validation/test cases, the exposed I3D speakers again,
+or any other new experiments under this exception.
+
+Before model requests are frozen or issued, require independent review of
+the exact #74 implementation, disposition of remaining review findings
+(in particular the decision rule and fact-checker-selected source provenance),
+green CI on the exact reviewed revision, and a documented preflight showing:
+
+- authorized, pinned evidence sources and snapshots; separate frozen factual key
+  and request input, provenance and source-selection/label-leakage audit;
+- prespecified attrition and exclusions, sufficient eligible development support
+  under the frozen protocol, and identical matched support for every arm;
+- runtime and free-only model access verified without scored calls; no paid
+  services, source agreements, or collection beyond the authorized scope;
+- exact registered protocol, source, arm, request, model/version and
+  decision-rule receipts; retain receipt identities and all failures and
+  missingness, without post-outcome selection or retries outside the protocol.
+
+If any gate cannot be verified, report BLOCKED rather than weaken it. Publish
+only aggregate diagnostics with uncertainty and attrition; keep per-case
+predictions, keys and private inputs private. The result cannot justify a
+person-level conclusion or promotion. All other scoring stays paused.
 
 ## Prioritized resumption
 
@@ -13,7 +43,7 @@ labeled diagnostics, provenance checks and regression tests.
 | P0, acquisition (#46–#52, #58) | Obtain authorized recordings and original label/evidence, clocks, complete questions and rights from pending sources; continue independent panel validation | A new source contributes only after actual access, rights and evidence verification. Preserve privately. No agreement or paid service without separate owner approval. Do not count annotation or feature files as recordings. |
 | P0, independently reviewed cohort (#52) | Build 50+ new eligible speakers with comparable context | Independent factual-support adjudication of atomic claims by two reviewers, fully aligned complete Q&A, separate AV review, exact claim windows/visible speaker; no linked mixed-answer pseudo-pairs. Reserve a new unseen split and evidence key before inference. Current count 0/50. |
 | P0, question semantics (#56) | Obtain exact I3D four question texts, order/assignment and context metadata from authorized author material | Verify mappings and semantics independently of exposed scores. Freeze all context descriptors and comparison hypotheses before a real run. Do not invent missing descriptions or use label-/outcome-bearing proxies. Treat the current fixture as synthetic only. |
-| P1, evidence-conditioned claim pilot | Test independently sourced supportive/contradictory evidence versus claim alone and irrelevant-evidence control on newly frozen development cases | A fixed matched support, no source-identity or answer-key leaks; score properly calibrated probabilities and recall plus evidence-grounding. Use the existing v3.1 corpus only under a clearly labeled development diagnostic, not as fresh confirmatory holdout. No paid providers without owner approval. |
+| P1, evidence-conditioned claim pilot (#74, narrow exception above) | Test independently sourced supportive/contradictory evidence versus claim alone and irrelevant-evidence control on newly frozen development cases | A fixed matched support, no source-identity or answer-key leaks; score properly calibrated probabilities and recall plus evidence-grounding. Use the existing v3.1 corpus only under a clearly labeled development diagnostic, not as fresh confirmatory holdout. No paid providers without owner approval. |
 | P1, face incremental test (#57) | Verify authorized I3D landmark bytes and exact feature/clock/speaker schema or acquire new high-quality aligned data | Validate a shared feature contract with native frame cadence, geometry, target visibility, single track, review of cuts and missingness. Compare text, voice, face, combinations on same supported cases; robust independent gain needed. Do not infer emotional state from coefficients. |
 | P1, cross-dataset transfer (#59) | Two compatible authorized datasets with same endpoint and frozen source/target cohorts | No proven compatible direction today. Check cross-source speaker, event, recording, question, claim-family and feature contract; frozen source-only fitting/calibration, untouched independently reserved target key. No tuning on target. Report separately by cohort and question. |
 | P2, operational engineering | Only after credible generalizable scientific gains and safety/privacy review | This project supplies research triage, not lie detection or trust scores. No person-level conclusions or consequential decisions. Future deployment would require separately approved validation, scope and risk review. |
@@ -58,7 +88,7 @@ inquiries have no substantive reply or bounce in the original sent threads as
 of 2026-12-24 18:24 UTC. Existing daily monitoring through 13 January (unless
 resolved earlier) may detect an access response; do not send duplicates,
 new emails, pay for access or sign agreements. Report meaningful authorized
-access or a blocker requiring owner action; otherwise pause.
+access or a blocker requiring owner action; otherwise pause acquisition follow-up. The E1 exception above does not change this acquisition policy.
 
 ## Scientific choice for the next new dataset
 
@@ -85,11 +115,11 @@ The Q4 audit (#69) shows measured reversal before exclusions on both observed
 presentation sides, but explicitly condition-dependent missing partners and
 changes under the complete-case gate. The corrected public audit includes
 only coarse results; historical granular outputs are held privately. A normal
-commit does not erase historical exposure, and the affected drafts must remain
-unmerged pending the owner’s decision on history remediation. If authorized,
-use a clean replacement or squash for both #72 and #73, not a normal merge of
-the superseded histories. Old GitHub PR refs may remain accessible. Before any
-new scoring, predefine
+commit does not erase historical exposure. The owner has authorized squash
+integration of #72 and #73 only, once reviewed and green; do not merge their
+superseded histories normally. This is not authorization to rewrite or purge
+history. Old GitHub PR refs may remain accessible. Before any new scoring
+under a separately authorized scope, predefine
 exclusions, missingness diagnostics by condition/question, duplicate policy,
 coverage and all-source sensitivity with source-review limitations. Do not
 restore duplicate-contaminated observations to the test set. Study exact

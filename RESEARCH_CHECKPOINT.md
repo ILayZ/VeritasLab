@@ -230,10 +230,10 @@ fits no model. Detailed historical replay artifacts and original receipts are
 archived privately, and only a sanitized coarse aggregate publication is
 pinned here. A normal corrective commit cleans the current tree, not prior
 commit objects, PR diff caches, mirrors or downloads. Historical exposure
-is not erased; no merge until the owner selects a history-remediation strategy.
-Both #72 and #73 need an authorized clean replacement or squash, not a
-normal merge that preserves superseded histories in develop. Old GitHub PR
-refs may remain accessible even after that operation.
+is not erased. The owner has authorized squash integration of #72 and #73
+after review and passing CI, not a normal merge that preserves superseded
+histories in develop. This does not authorize history rewrite or purge.
+Old GitHub PR refs may remain accessible even after squash integration.
 The exact public projection may be verified separately; do not restore
 withdrawn detailed outputs to GitHub. The [within-question study](https://github.com/ILayZ/VeritasLab/blob/2c90cf77f3a5eef1e81b73799c00525bb201f915/experiments/i3d/within-question/README.md)
 uses the same original exposed partitions, exact matched held forecasts and
