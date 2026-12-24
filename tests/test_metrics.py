@@ -102,13 +102,66 @@ class Metrics(unittest.TestCase):
         with self.assertRaises(ValueError):
             clustered_intervals(key, predictions(a=0,b=0,c=1), {"a":"S1"}, resamples=10)
 
+
+    def test_numeric_real_subclasses(self):
+        class FloatSubclass(float):
+            pass
+
+        class IntSubclass(int):
+            pass
+
+        key = {"a": 0, "b": 1}
+        for allow_incomplete in (False, True):
+            with self.subTest(allow_incomplete=allow_incomplete):
+                actual = score(key, predictions(a=FloatSubclass(.1), b=IntSubclass(1)),
+                               allow_incomplete=allow_incomplete)
+                self.assertEqual(actual, score(key, predictions(a=.1, b=1)))
+                json.dumps(actual, allow_nan=False)
+        self.assertEqual(score({"a": 0}, predictions(a=True), allow_incomplete=True)["invalid"], 1)
+        self.assertEqual(score({"a": 0}, predictions(a=10**1000), allow_incomplete=True)["invalid"], 1)
+
+    def test_jsonl_blank_and_malformed_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "predictions.jsonl"
+            path.write_text('{"id":"K09","p_true":0.2}\n \t\n')
+            self.assertEqual(lab.read_rows(path), {"K09": {"id": "K09", "p_true": .2}})
+            cmd = [sys.executable, "-m", "veritaslab", "score", str(path), "--resamples", "5"]
+            proc = subprocess.run(cmd, cwd=lab.ROOT, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0)
+            self.assertEqual(json.loads(proc.stdout)["missing"], 9)
+            for malformed in ("null", "[]", "123", "{}", '{"id":""}', "{"):
+                path.write_text('{"id":"K09","p_true":0.2}\n' + malformed)
+                with self.subTest(malformed=malformed), self.assertRaisesRegex(ValueError, r":2:"):
+                    lab.read_rows(path)
+                proc = subprocess.run(cmd, cwd=lab.ROOT, capture_output=True, text=True)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(":2:", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+
+    def test_degenerate_support_warnings(self):
+        key = {"a": 0, "b": 1}
+        with self.assertWarnsRegex(RuntimeWarning, "Fewer than two speaker clusters:"):
+            result = clustered_intervals(key, predictions(a=0, b=1),
+                                         {"a": "S1", "b": "S1"}, resamples=5)
+        self.assertTrue(all(v["interval"] is None for v in result["metrics"].values()))
+        with self.assertWarnsRegex(RuntimeWarning, "Fewer than two speaker clusters with eligible forecasts"):
+            result = clustered_intervals(key, predictions(a=0),
+                                         {"a": "S1", "b": "S2"}, resamples=5)
+        self.assertIsNone(result["metrics"]["brier"]["interval"])
+        with self.assertWarnsRegex(RuntimeWarning, "No common valid forecasts"):
+            result = paired_intervals(key, predictions(a=0), {}, {"a": "S1", "b": "S2"}, resamples=5)
+        self.assertEqual(result["n_common_valid"], 0)
+        self.assertIsNone(result["point_estimates"]["brier"])
+
     def test_cli_partial_and_baseline_comparison(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "predictions.jsonl"
             path.write_text('{"id":"K09","p_true":null,"status":"error"}\n')
             cmd = [sys.executable,"-m","veritaslab","score",str(path),"--compare",
                    str(lab.ROOT / "reports/constant.jsonl"),"--resamples","20"]
-            r = json.loads(subprocess.check_output(cmd,cwd=lab.ROOT,text=True))
+            proc = subprocess.run(cmd, cwd=lab.ROOT, capture_output=True, text=True, check=True)
+            self.assertIn("No common valid forecasts", proc.stderr)
+            r = json.loads(proc.stdout)
             self.assertEqual((r["n"],r["invalid"],r["missing"]),(10,1,9))
             self.assertEqual(r["bootstrap"]["clusters"],5)
             self.assertEqual(r["comparisons"][0]["n_common_valid"],0)

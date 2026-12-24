@@ -2,6 +2,8 @@
 
 import math
 import random
+import warnings
+from numbers import Real
 from collections import defaultdict
 
 _METRICS = ("brier", "coverage", "valid_coverage", "roc_auc", "precision", "recall",
@@ -22,9 +24,12 @@ def _probability(row):
         return None
     p = row.get("p_true")
     # Reject bools, strings, NaN and infinity. A returned error status is not a forecast.
-    if ("status" in row and row["status"] != "valid") or type(p) not in (int, float) or not 0 <= p <= 1:
+    if (("status" in row and row["status"] != "valid") or
+            not isinstance(p, Real) or isinstance(p, bool) or not 0 <= p <= 1):
         return None
-    return p
+    # Normalize accepted real scalars to a native float so NumPy-like scalars do
+    # not propagate non-JSON-serializable comparison results into the reports.
+    return float(p)
 
 
 def _rows(key, predictions, allow_incomplete=True):
@@ -117,6 +122,13 @@ def _bootstrap(groups, statistic, *, resamples, seed, confidence, probability_cl
         raise ValueError("resamples must be an integer in [2, 100000]")
     if type(seed) is not int or not 0 < confidence < 1:
         raise ValueError("Invalid seed or confidence level")
+    if len(groups) < 2:
+        warnings.warn("Fewer than two speaker clusters: bootstrap intervals are undefined.",
+                      RuntimeWarning, stacklevel=3)
+    elif probability_clusters < 2:
+        warnings.warn("Fewer than two speaker clusters with eligible forecasts: "
+                      "probability-metric bootstrap intervals are undefined.",
+                      RuntimeWarning, stacklevel=3)
     rng = random.Random(seed)
     values = {m: [] for m in _METRICS}
     if len(groups) >= 2:
@@ -170,7 +182,12 @@ def paired_intervals(key, predictions, baseline, speakers, *, resamples=2000, se
     probability_clusters = sum(any(all(r[2] == "valid" for r in row) for row in group) for group in groups)
     result = _bootstrap(groups, _paired_statistic, resamples=resamples, seed=seed, confidence=confidence,
                         probability_clusters=probability_clusters)
+    n_common_valid = sum(all(r[2] == "valid" for r in row) for row in sample)
+    if not n_common_valid:
+        warnings.warn("No common valid forecasts between model and baseline: "
+                      "paired Brier and ROC-AUC deltas are undefined.",
+                      RuntimeWarning, stacklevel=2)
     result.update(delta="model_minus_baseline", n=len(sample),
-                  n_common_valid=sum(all(r[2] == "valid" for r in row) for row in sample),
+                  n_common_valid=n_common_valid,
                   point_estimates=_paired_statistic(sample))
     return result

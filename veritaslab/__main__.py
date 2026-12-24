@@ -14,11 +14,18 @@ DATA = ROOT / "datasets/v2"
 
 def read_rows(path, *, allow_empty=False):
     rows = {}
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        row = json.loads(line)
-        key = row["id"]
-        if not isinstance(key, str) or not key or key in rows:
-            raise ValueError(f"Invalid or duplicate ID {key}")
+    for lineno, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{lineno}: invalid JSON: {exc.msg}") from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}:{lineno}: expected a JSON object")
+        key = row.get("id")
+        if not isinstance(key, str) or not key.strip() or key in rows:
+            raise ValueError(f"{path}:{lineno}: invalid, missing or duplicate ID {key!r}")
         rows[key] = row
     if not rows and not allow_empty:
         raise ValueError("Empty file")
@@ -84,14 +91,17 @@ def main():
     args = parser.parse_args()
     if args.command == "score":
         key, speakers = evidence_with_speakers()
-        predictions = read_rows(args.predictions, allow_empty=True)
+        try:
+            predictions = read_rows(args.predictions, allow_empty=True)
+            baselines = [(path, read_rows(path, allow_empty=True)) for path in args.compare]
+        except ValueError as exc:
+            parser.error(str(exc))
         opts = dict(resamples=args.resamples, seed=args.seed, confidence=args.confidence)
         result = score(key, predictions, allow_incomplete=True)
         result["bootstrap"] = clustered_intervals(key, predictions, speakers, **opts)
         if args.compare:
             result["comparisons"] = []
-            for path in args.compare:
-                baseline = read_rows(path, allow_empty=True)
+            for path, baseline in baselines:
                 comparison = paired_intervals(key, predictions, baseline, speakers, **opts)
                 comparison["baseline_sha256"] = digest(path)
                 comparison["baseline_score"] = score(key, baseline, allow_incomplete=True)
