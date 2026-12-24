@@ -12,6 +12,10 @@ The protocol was frozen before fitting (issue #70 comment
 SHA-256 `41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7`).
 The executable was frozen at SHA-256 `97d575cda6ac004d8589f41b1b350cb70aa4cfd21706aa15bd022300cdddb0c1`
 before inference ([receipt](https://github.com/ILayZ/VeritasLab/issues/70#issuecomment-8042568041)).
+Those exact historical executable bytes are retained as `run_frozen.py` for
+receipt verification only; the supported reproduction command below is the
+output-hardened `run.py`. Its numerical logic and frozen inputs are unchanged.
+No new scientific inference or scoring was performed for this safety fix.
 Exact parent develop was `b46238218b9ad854f6c63ab1f16c6ce8b28a9896`.
 
 ## Design
@@ -228,6 +232,19 @@ Use the original authorized #53 feature-pilot/evidence and #62 paired
 diagnostic/key archives, plus the exact #54 question-shift forecast.
 Unpack with checksum verification outside Git; do not copy private labels,
 case IDs, rows, forecasts or keys into this repository.
+Create an owner-controlled private output directory before running either
+command. The supported runner rejects existing destinations, symlinks at the
+output leaf, paths resolving inside this repository or another Git worktree
+(with empty sandbox markers excepted), and nonempty Git configuration/worktree
+environment overrides, before fitting or opening the scoring key; the write
+boundary rechecks the guard and creates the file exclusively with mode 0600.
+Non-POSIX runtimes are refused rather than silently weakening permissions.
+This is a path/permissions safeguard, not an operating-system sandbox
+or protection against later movement of private outputs. The historical
+`run_frozen.py` has no such safeguards: do not execute it for private output.
+The aggregate projection preflights every shard and metadata filename before
+writing and rolls back its own newly created files if a later exclusive write
+fails; existing files are never replaced. It is not crash-atomic.
 Python 3.12.16; NumPy 2.3.5, SciPy 1.17.0, scikit-learn 1.8.0
 (install the pinned experiment extra). Run with single-thread numerical libraries.
 

@@ -1,11 +1,15 @@
 """Public aggregate receipt and synthetic within-question policy checks."""
+import ast
 import hashlib
 import importlib.util
 from pathlib import Path
+import os
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1]/"experiments/i3d/within-question"
 
@@ -30,6 +34,78 @@ class WithinQuestionTests(unittest.TestCase):
         self.assertFalse(set(R.RTEXT+R.RVOICE)&set(R.LENGTH))
         self.assertEqual(hashlib.sha256((ROOT/"protocol.json").read_bytes()).hexdigest(),
                          "41a2478d35ead8b07680d7e1b70e5cfee5b02346b610a7940e3814e6da506dd7")
+
+    def test_original_frozen_runner_and_numerical_logic_unchanged(self):
+        frozen=ROOT/"run_frozen.py"
+        self.assertEqual(hashlib.sha256(frozen.read_bytes()).hexdigest(),
+                         "97d575cda6ac004d8589f41b1b350cb70aa4cfd21706aa15bd022300cdddb0c1")
+        def functions(path):
+            return {node.name:node for node in ast.parse(path.read_text()).body if isinstance(node,ast.FunctionDef)}
+        before,after=functions(frozen),functions(ROOT/"run.py")
+        for name,old in before.items():
+            if name=="dump":continue  # exclusive private write replaced intentionally
+            current=after[name]
+            if name in ("infer","score"):
+                self.assertEqual(ast.unparse(current.body.pop(0)),"dest = private_destination(dest)")
+            self.assertEqual(ast.dump(current),ast.dump(old))
+
+    def test_private_output_preflight_never_loads_inputs_or_keys(self):
+        invalid=ROOT/"should-not-write.json"
+        with mock.patch.object(R,"versions",side_effect=AssertionError("read inputs")):
+            with self.assertRaisesRegex(ValueError,"outside any Git working tree"):
+                R.infer(None,None,invalid)
+            with self.assertRaisesRegex(ValueError,"outside any Git working tree"):
+                R.score(None,None,None,None,None,None,None,invalid)
+        with tempfile.TemporaryDirectory() as d:
+            missing=str(Path(d)/"nonexistent")
+            commands=(("infer",missing,missing,str(invalid)),
+                      ("score",*(missing for _ in range(7)),str(invalid)))
+            for args in commands:
+                result=subprocess.run([sys.executable,str(ROOT/"run.py"),*args],capture_output=True,text=True)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn("outside any Git working tree",result.stderr)
+                self.assertNotIn("FileNotFoundError",result.stderr)
+        self.assertFalse(invalid.exists())
+
+    def test_private_output_owner_only_and_exclusive(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest=Path(d)/"synthetic-private.json"
+            obj={"test":"only invented data"}
+            old_mask=os.umask(0o022)
+            try:
+                R.dump(dest,obj)
+            finally:os.umask(old_mask)
+            if os.name=="posix":self.assertEqual(stat.S_IMODE(dest.stat().st_mode),0o600)
+            self.assertEqual(dest.read_bytes(),b'{\n  "test": "only invented data"\n}\n')
+            with self.assertRaises(FileExistsError):R.dump(dest,{"changed":True})
+            self.assertEqual(dest.read_bytes(),b'{\n  "test": "only invented data"\n}\n')
+
+    def test_private_output_git_and_symlink_boundaries(self):
+        with tempfile.TemporaryDirectory() as d:
+            here=Path(d)
+            tree=here/"tree"
+            tree.mkdir(); marker=tree/".git"
+            marker.mkdir()
+            self.assertEqual(R.private_destination(tree/"out.json"),tree.resolve()/"out.json")
+            (marker/"HEAD").write_text("ref: refs/heads/main\n")
+            with self.assertRaisesRegex(ValueError,"outside any Git working tree"):
+                R.dump(tree/"out.json",{})
+            (here/"linked").symlink_to(tree,target_is_directory=True)
+            with self.assertRaisesRegex(ValueError,"outside any Git working tree"):
+                R.dump(here/"linked"/"out.json",{})
+            (here/"dangling.json").symlink_to(here/"absent.json")
+            with self.assertRaisesRegex(ValueError,"must not be a symlink"):
+                R.dump(here/"dangling.json",{})
+            self.assertFalse((here/"absent.json").exists())
+            linked_worktree=here/"other-worktree"; linked_worktree.mkdir()
+            (linked_worktree/".git").write_text("gitdir: ../tree/.git\n")
+            with self.assertRaisesRegex(ValueError,"outside any Git working tree"):
+                R.dump(linked_worktree/"out.json",{})
+            with mock.patch.dict(os.environ,{"GIT_DIR":str(marker),"GIT_WORK_TREE":str(here)}):
+                with self.assertRaisesRegex(ValueError,"Git environment overrides"):
+                    R.dump(here/"out.json",{})
+            self.assertFalse((here/"out.json").exists())
+            self.assertFalse((tree/"out.json").exists())
 
     def test_single_gate_never_reads_own_question_or_other_person(self):
         rows=[{"id":i,"speaker":s,"question":q,"features":x}
@@ -107,6 +183,41 @@ class WithinQuestionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Unexpected report bytes"):
                 P.project(raw,dest)
             self.assertFalse(dest.parent.exists())
+
+    def test_projection_collision_after_first_shard_leaves_destination_untouched(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d); raw=folder/"report.json"
+            raw.write_bytes(P.reassemble(ROOT))
+            dest=folder/"existing"; dest.mkdir()
+            sentinel=dest/"report.single.aggregate.json"; sentinel.write_bytes(b"sentinel")
+            with self.assertRaises(FileExistsError):P.project(raw,dest)
+            self.assertEqual(list(dest.iterdir()),[sentinel])
+            self.assertEqual(sentinel.read_bytes(),b"sentinel")
+            sentinel.unlink()
+            sentinel.symlink_to(folder/"not-created")
+            with self.assertRaises(FileExistsError):P.project(raw,dest)
+            self.assertEqual(list(dest.iterdir()),[sentinel])
+            self.assertTrue(sentinel.is_symlink())
+            self.assertFalse((folder/"not-created").exists())
+            sentinel.unlink()
+            P.project(raw,dest)
+            self.assertEqual(P.reassemble(dest),raw.read_bytes())
+
+    def test_projection_rolls_back_first_shard_if_second_collides_during_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d); raw=folder/"report.json"
+            raw.write_bytes(P.reassemble(ROOT))
+            dest=folder/"racing"; dest.mkdir()
+            sentinel=dest/"report.single.aggregate.json"
+            open_path=Path.open
+            def race(path,*args,**kwargs):
+                if path==sentinel and args==("xb",):
+                    with open_path(path,"xb") as f:f.write(b"sentinel")
+                return open_path(path,*args,**kwargs)
+            with mock.patch.object(Path,"open",race):
+                with self.assertRaises(FileExistsError):P.project(raw,dest)
+            self.assertEqual(list(dest.iterdir()),[sentinel])
+            self.assertEqual(sentinel.read_bytes(),b"sentinel")
 
     @unittest.skipUnless(NUMERIC,"Optional numerical dependencies")
     def test_numeric_pair_antisymmetry_and_negative_calibration(self):

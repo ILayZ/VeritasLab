@@ -6,8 +6,10 @@ from collections import defaultdict
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import platform
+import stat
 
 ROOT = Path(__file__).resolve().parent
 PROTO = json.loads((ROOT / "protocol.json").read_text())
@@ -48,10 +50,51 @@ def read(path, expected):
     return json.loads(path.read_text())
 
 
+def git_worktree_marker(directory):
+    """Reject Git metadata, except an empty regular execution-sandbox marker."""
+    marker=directory/".git"
+    try:
+        mode=marker.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    if stat.S_ISDIR(mode):
+        return next(marker.iterdir(),None) is not None
+    if stat.S_ISREG(mode):
+        return marker.stat().st_size != 0
+    return True  # including linked, broken or ambiguous metadata
+
+
+def private_destination(path):
+    """Resolve and preflight a new owner-only output before any scientific work."""
+    check(os.name=="posix" and hasattr(os,"fchmod"),"Private output requires POSIX owner-only permissions")
+    overrides=("GIT_DIR","GIT_WORK_TREE","GIT_COMMON_DIR","GIT_CONFIG",
+               "GIT_CONFIG_GLOBAL","GIT_CONFIG_SYSTEM","GIT_CONFIG_COUNT","GIT_CONFIG_PARAMETERS")
+    check(not any(os.environ.get(k) for k in overrides),"Private output refuses Git environment overrides")
+    path=Path(path)
+    if path.is_symlink():raise ValueError("Private output must not be a symlink")
+    dest=path.resolve()
+    repo=ROOT.parents[2].resolve()
+    check(not dest.is_relative_to(repo) and not any(git_worktree_marker(p) for p in (dest.parent,*dest.parent.parents)),
+          "Private output must be outside any Git working tree")
+    if dest.exists():raise FileExistsError(dest)
+    if not dest.parent.is_dir():raise ValueError("Private output parent directory must already exist")
+    return dest
+
+
 def dump(path, obj):
-    with path.open("x") as f:
-        json.dump(obj,f,sort_keys=True,allow_nan=False,indent=2)
-        f.write("\n")
+    # Repeat the guard at the write boundary; exclusive creation cannot replace
+    # an earlier run or a link created after the preflight.
+    dest=private_destination(path)
+    flags=os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,"O_NOFOLLOW",0)
+    fd=os.open(dest,flags,0o600)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8",newline="\n") as f:
+            fd=None
+            os.fchmod(f.fileno(),0o600)
+            json.dump(obj,f,sort_keys=True,allow_nan=False,indent=2)
+            f.write("\n")
+    finally:
+        if fd is not None:os.close(fd)
 
 
 def versions():
@@ -176,6 +219,7 @@ def fold_inputs(rows, q, endpoint):
 
 
 def infer(blind,pairs,dest):
+    dest=private_destination(dest)
     import numpy as np
     version=versions()
     data,_=load_inputs(blind,pairs)
@@ -264,6 +308,7 @@ def compare(points,boots,name,base):
 
 
 def score(blind,pairs,case_key,pair_key,new_forecast,held_single,held_pair,dest):
+    dest=private_destination(dest)
     import numpy as np
     version=versions()
     data,manifest=load_inputs(blind,pairs)

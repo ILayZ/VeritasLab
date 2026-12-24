@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
@@ -29,12 +30,31 @@ def project(raw,dest):
     result={k:report[k] for k in META}
     result["full_report_sha256"]=FULL_SHA
     result["shard_sha256"]={}
-    dest.mkdir(parents=True,exist_ok=True)
+    files={}
     for endpoint in sorted(report["endpoints"]):
         shard=compact(report["endpoints"][endpoint])
         result["shard_sha256"][endpoint]=hashlib.sha256(shard).hexdigest()
-        with (dest/("report."+endpoint+".aggregate.json")).open("xb") as f:f.write(shard)
-    with (dest/"report.metadata.json").open("xb") as f:f.write(canonical(result))
+        files[dest/("report."+endpoint+".aggregate.json")]=shard
+    files[dest/"report.metadata.json"]=canonical(result)
+    # Preflight *all* names, including dangling links, before creating anything.
+    for path in files:
+        if os.path.lexists(path):raise FileExistsError(path)
+    dest.mkdir(parents=True,exist_ok=True)
+    created=[]
+    try:
+        for path,contents in files.items():
+            with path.open("xb") as f:
+                info=os.fstat(f.fileno())
+                created.append((path,info.st_dev,info.st_ino))
+                f.write(contents)
+    except BaseException:
+        # Preserve any existing/racing files, roll back files this call created.
+        for path,device,inode in reversed(created):
+            try:
+                info=path.lstat()
+                if (info.st_dev,info.st_ino)==(device,inode):path.unlink()
+            except FileNotFoundError:pass
+        raise
 
 def reassemble(folder):
     meta=json.loads((folder/"report.metadata.json").read_bytes())
