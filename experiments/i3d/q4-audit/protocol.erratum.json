@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "scope": "Output privacy erratum only; the original frozen statistical plan, inputs, conditions, cohort support, calculations and scientific results are unchanged.",
+  "original_protocol_sha256": "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8",
+  "reason": "Local suppression of small aggregate cells is not compositional: overlapping strata, partitions, support sets and output files can permit subtraction and reconstruction.",
+  "public_release_v2": "A single explicitly allowlisted coarse JSON summary. No per-feature paired effects, intervals, moments, direction counts, participant subgroups, complementary support cells, condition-specific exclusions or other additive numerical breakdowns are public in this corrected projection. Only corpus-level verification totals, counts of feature-level findings for the primary fit cohort, and nonnumeric verification/qualitative conclusions.",
+  "owner_private": "The original report and exact replay, plus full detailed recalculated aggregate results including previously suppressed strata, are retained privately. Any reproduction of the full audit must write outside a Git working tree. No source rows, identifiers, private keys or individual predictions are emitted.",
+  "history": "A normal corrective commit changes the current tree, not historical commits, cached PR diffs, mirrors or downloads. Prior visibility cannot be undone by this projection; do not treat it as erasure. No history rewrite or deletion is authorized by this erratum."
+}

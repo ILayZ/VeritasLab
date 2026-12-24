@@ -1,0 +1,36 @@
+{
+  "conclusions": {
+    "actual_recording_order_and_prompt_wording_unresolved": true,
+    "condition_question_related_selection_observed": true,
+    "exposed_test_descriptive_not_model_selection": true,
+    "historical_length_arm_replay_verified": true,
+    "negative_calibration_not_explanation": true,
+    "source_length_reversal_present_before_exclusion_in_both_observed_sides": true
+  },
+  "detailed_results": "Owner-private aggregate archive only; not included in the public projection",
+  "integrity": {
+    "distinct_table_feature_checks_verified": 127,
+    "frozen_exclusion_masks_verified": true,
+    "pair_manifest_joins_verified": 784,
+    "prior_direction_and_sign_p_cells_verified": 508,
+    "prior_direction_and_significance_flags_verified": 127,
+    "source_case_joins_verified": 1568,
+    "source_participants_verified": 196,
+    "source_tables_verified": 7
+  },
+  "new_model_fits": 0,
+  "primary_fit_feature_family": {
+    "all_questions_same_sign": 13,
+    "q4_sign_reversal": 69,
+    "same_sign_and_all_significant": 0,
+    "selected_features": 127,
+    "significant_friedman": 42,
+    "significant_q4_contrast": 19
+  },
+  "privacy_erratum_sha256": "5fe8f317a336a178e6d737899821e7d59a4182978a1771511de3f49d41ebb9e9",
+  "protocol_sha256": "eb161529fe149c363af60394586440d860999f60883736ced53e084678b597e8",
+  "public_release": "coarse_summary_v2",
+  "schema_version": 2,
+  "scope": "Retrospective controlled-task audit; no factuality or intent inference",
+  "strict_independent_raw_media_gate_met": false
+}
