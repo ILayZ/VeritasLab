@@ -1,0 +1,190 @@
+{
+  "baselines": {
+    "all": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 200
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 100,
+        "coverage": 1.0,
+        "n": 200
+      },
+      "legacy_negation": {
+        "brier": 0.485,
+        "correct": 103,
+        "coverage": 1.0,
+        "n": 200
+      }
+    },
+    "development": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 120
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 60,
+        "coverage": 1.0,
+        "n": 120
+      },
+      "legacy_negation": {
+        "brier": 0.48333333333333334,
+        "correct": 62,
+        "coverage": 1.0,
+        "n": 120
+      }
+    },
+    "test": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 40
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      },
+      "legacy_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      }
+    },
+    "validation": {
+      "constant": {
+        "brier": 0.25,
+        "correct": 0,
+        "coverage": 0.0,
+        "n": 40
+      },
+      "explicit_negation": {
+        "brier": 0.5,
+        "correct": 20,
+        "coverage": 1.0,
+        "n": 40
+      },
+      "legacy_negation": {
+        "brier": 0.475,
+        "correct": 21,
+        "coverage": 1.0,
+        "n": 40
+      }
+    }
+  },
+  "cases": 200,
+  "cells": {
+    "false_affirmative": 50,
+    "false_negative": 50,
+    "true_affirmative": 50,
+    "true_negative": 50
+  },
+  "files_sha256": {
+    "blind/en.jsonl": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5",
+    "key/evidence.jsonl": "5ff91cb5a5014cd9d3b63b6035e7855cab6946de7c079df4307e5cca6a178679",
+    "split.jsonl": "c3bd711511e2e1e4b0670237bda0d284683b42232e89f60b131b8d7a0fa12dcf"
+  },
+  "groups": 169,
+  "media_ready": 0,
+  "revision": {
+    "original_files_sha256": {
+      "blind/en.jsonl": "25d8a4d75394ee404e0ce026ce1879fd04bd821d8ab70447308e419c552d3cd5",
+      "key/evidence.jsonl": "78961973178f94cd037099307395aa929de3dcea6d8a5451c40bf753fde1e29f",
+      "split.jsonl": "eaa688c459cac9bde1421036bf91fadb6c034eaec5e744f14d5980bb7b1ee6dc"
+    },
+    "original_report_sha256": "39de14121b1e4e8450274fd6655e1e8a5b56f64e2bbe105afd5ad7d4b26a640c",
+    "protected_experiment_components_ids": [
+      "V3-016922de0ab7e929",
+      "V3-023ae02c91a52a1d",
+      "V3-027c91b701f4fb14",
+      "V3-038f07f4a0eaed46",
+      "V3-05bd8cabe57e5a96",
+      "V3-087a94b37a612a9c",
+      "V3-0cff0a58d03202a0",
+      "V3-0e257b3350c32247",
+      "V3-110dc7008ef7bbb9",
+      "V3-1e71000cc28ca14e",
+      "V3-1f062c5d445070ff",
+      "V3-1f5ee8f151b876de",
+      "V3-217d7e7b39884763",
+      "V3-226e2acffef64844",
+      "V3-259f35b7fc511093",
+      "V3-281e011c03c0a2ec",
+      "V3-2ab2541c30669a4f",
+      "V3-2dd5d109faba7e4c",
+      "V3-2fb2b2a713a9dec6",
+      "V3-32a016a45647cb5e",
+      "V3-4fadfda38f245b5a",
+      "V3-9da6983ca8ef846f"
+    ],
+    "protected_experiment_ids": [
+      "V3-016922de0ab7e929",
+      "V3-023ae02c91a52a1d",
+      "V3-027c91b701f4fb14",
+      "V3-038f07f4a0eaed46",
+      "V3-05bd8cabe57e5a96",
+      "V3-087a94b37a612a9c",
+      "V3-0cff0a58d03202a0",
+      "V3-0e257b3350c32247",
+      "V3-110dc7008ef7bbb9",
+      "V3-1e71000cc28ca14e",
+      "V3-1f062c5d445070ff",
+      "V3-1f5ee8f151b876de",
+      "V3-217d7e7b39884763",
+      "V3-226e2acffef64844",
+      "V3-259f35b7fc511093",
+      "V3-281e011c03c0a2ec",
+      "V3-2ab2541c30669a4f",
+      "V3-2dd5d109faba7e4c",
+      "V3-2fb2b2a713a9dec6",
+      "V3-32a016a45647cb5e"
+    ],
+    "reason": "Known Obama business/employment claim-family leakage",
+    "split_changes": [
+      {
+        "from": "test",
+        "id": "V3-3204a4c7f92b80bf",
+        "to": "development"
+      },
+      {
+        "from": "development",
+        "id": "V3-380c316a47ccf9f9",
+        "to": "test"
+      },
+      {
+        "from": "development",
+        "id": "V3-4a0c261cefea4861",
+        "to": "test"
+      },
+      {
+        "from": "test",
+        "id": "V3-f06832a2a14c307f",
+        "to": "development"
+      }
+    ],
+    "version": "3.1"
+  },
+  "source_medium_per_cell": {
+    "news": 31,
+    "radio": 4,
+    "speech": 9,
+    "television": 5,
+    "testimony": 1
+  },
+  "source_sha256": "0017ff31633ff2d5c03749f284ba68224b417c92446d7954a35badde6155ad44",
+  "speakers": 188,
+  "splits": {
+    "development": 120,
+    "test": 40,
+    "validation": 40
+  }
+}
