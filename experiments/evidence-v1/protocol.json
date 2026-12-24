@@ -1,0 +1,133 @@
+{
+  "id": "E1-evidence-ranking-v1",
+  "date": "2026-12-24",
+  "status": "protocol only; no sources collected, no model run",
+  "question": "Does relevant evidence improve the ranking of false claims for human review?",
+  "endpoint": "PolitiFact editorial verdict on a claim; not intent or deception",
+  "scope": "v3.1 development split only; validation and test stay unopened",
+  "arms": {
+    "claim_only": "empty passages list",
+    "irrelevant_evidence": "passages from an unrelated claim: same passage count, word counts within a 1.25 ratio, no shared source",
+    "relevant_evidence": "passages from archived or dated-PDF copies of sources cited for this claim",
+    "date_only": "later claims ranked as more likely true; no model"
+  },
+  "primary_metric": "ROC-AUC for ranking false claims, unusable replies counted as 0.5",
+  "gates": [
+    "relevant_minus_irrelevant AUC",
+    "relevant_minus_claim_only AUC"
+  ],
+  "secondary": [
+    "irrelevant_minus_claim_only AUC, reported as an observed presentation effect",
+    "relevant_minus_date_only AUC (underpowered, reported not gated)",
+    "false-claim recall at the review budget",
+    "Brier",
+    "citation counts"
+  ],
+  "parameters": {
+    "max_passages": 3,
+    "min_shared_terms": 2,
+    "min_claim_coverage": 0.3,
+    "window_words": 120,
+    "window_stride": 60,
+    "max_passage_bytes": 1200,
+    "bm25_k1": 1.2,
+    "bm25_b": 0.75,
+    "max_donor_uses": 2,
+    "max_length_ratio": 1.25,
+    "fact_check_hosts": [
+      "politifact.com",
+      "factcheck.org",
+      "snopes.com",
+      "fullfact.org",
+      "leadstories.com",
+      "truthorfiction.com",
+      "poynter.org"
+    ],
+    "fact_check_pattern": "politifact|poligraph|truth[-_ ]o[-_ ]meter|pants on fire|pinocchio|fact[-_ ]?check",
+    "order_seed": "E1-v1",
+    "min_cases_per_class": 40,
+    "min_valid_fraction": 0.95,
+    "useful_auc_gain": 0.1,
+    "review_budget": 0.2,
+    "resamples": 2000,
+    "seed": 20261224,
+    "confidence": 0.95
+  },
+  "flagged_pages": {
+    "blocked": "any source whose URL names a fact-check site or matches fact_check_pattern; never restored",
+    "reviewed": "pages whose text alone matches fact_check_pattern",
+    "keep": "only if every mention is a menu, link or other boilerplate and the page reports no fact-checker's finding",
+    "unclear": "drop",
+    "reviewer": "a person who has not seen the verdicts",
+    "when": "every flagged page is marked before the threshold audit starts; decisions are bound to the text hash"
+  },
+  "threshold_audit": {
+    "min_claim_coverage": [
+      0.2,
+      0.3,
+      0.4
+    ],
+    "primary": 0.3,
+    "fallback": 0.2,
+    "max_relevant_rejected": 0.1,
+    "review_rows": 200,
+    "min_relevant": 50,
+    "status": "0.3 is provisional until audited on collected sources, before any request is frozen",
+    "basis": "human relevance marks, coverage and attrition; never verdicts or model accuracy",
+    "review": "mark every one of the first review_rows rows of the random-order sheet; if fewer than min_relevant of them are relevant, mark and use the whole sheet",
+    "rule": "use the fallback if the primary threshold rejects more than max_relevant_rejected of the relevant sources in the required rows, or makes the class minimum impossible; otherwise keep the primary; 0.4 is for comparison only",
+    "after_audit": "E1 stops if no source in the required rows is relevant; plan accepts only the audited threshold; if class support is then not attested, E1 stops and the threshold is not changed"
+  },
+  "model": {
+    "name": "Qwen3-4B-Q4_K_M",
+    "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+    "weights": {
+      "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf",
+      "size": 2497280256,
+      "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+    },
+    "runtime": {
+      "release": "b13678",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13678/llama-b13678-bin-ubuntu-x64.tar.gz",
+      "size": 24821060,
+      "sha256": "8b2d4ac1c4d03bf7b31e847bc091919c155cc63f5ec5f1d0d744651b6c680316",
+      "server_sha256": "253bf151a16d1a8387eea93d7accdcaed23872002db8264ee453ba3d7494eb24"
+    },
+    "temperature": 0,
+    "seed": 42,
+    "max_output_tokens": 256,
+    "max_reason_characters": 300,
+    "context_tokens": 8192,
+    "threads": 6,
+    "thinking": false,
+    "retries": 0,
+    "request_timeout_seconds": 300,
+    "run_deadline_seconds": 28800,
+    "output": "JSON-schema constrained; p_true in steps of 0.01; citations limited to supplied labels"
+  },
+  "inputs": {
+    "claims": {
+      "path": "experiments/evidence-v1/claims.jsonl",
+      "sha256": "17cebaa8255de4f97f2e15562fa53f6f76f64ef3a981d244b4e8a51117bedb3a"
+    },
+    "citations": {
+      "path": "experiments/evidence-v1/citations.jsonl",
+      "sha256": "1df1b3cd17e48ec2914331be752cd5410732f53c110c6af372e53e306ca55884"
+    },
+    "prompt": {
+      "path": "prompts/evidence-claim-v1.txt",
+      "sha256": "9fe2d356228c3e68f31faf683f890cb6658a28f5a08fff5036cefc09223813f9"
+    },
+    "labels": {
+      "path": "experiments/evidence-v1/key/labels.jsonl",
+      "sha256": "cd8726a2a6d0ac8ce8236d9818bf2cfd3e1e0e90c5d2eb01ca723c0aafd63b6e"
+    }
+  },
+  "decision": {
+    "purpose": "exploratory screen; chosen by the project owner on 2026-12-24",
+    "advance": "both gains have intervals above 0 and estimates of at least useful_auc_gain",
+    "stop": "either gain has an upper bound below useful_auc_gain",
+    "otherwise": "inconclusive"
+  },
+  "deferred": "independent retrieval, to a separately preregistered study"
+}
