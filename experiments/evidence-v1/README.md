@@ -77,9 +77,10 @@ rule one out. An independent retrieval arm is deferred to a separate preregister
 
 ## Collecting the sources
 
-[`collect.py`](collect.py) contacts `web.archive.org` only. It has been tested with an
-invented archive, **not yet against the real one**, so start with `--limit 5` and look at
-the result, including whether the replies carry a `memento-datetime` header. It needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
+[`collect.py`](collect.py) contacts `web.archive.org` only. In a five-URL trial against the
+real archive, an earlier version collected three pages; each carried its capture time and
+matched the listed digest. Start with `--limit 5` in a new folder and look at the result. It
+needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
 
 - **Which capture:** the latest one with HTTP status 200 from before the claim's day. If it
   cannot be used, the next older one is tried, up to five. Nobody chooses captures by hand.
@@ -93,10 +94,13 @@ the result, including whether the replies carry a `memento-datetime` header. It 
   different pages. The reply must match the listed digest or carry the listed capture time;
   a conflicting time is always refused.
 - **What is kept:** the original bytes, and the whole page's text including menus. The listed
-  URL, time and digest and the reply's headers are in `collection/attempts.jsonl`.
+  URL, time and digest are in `collection/attempts.jsonl`, with four reply headers: capture
+  time, content type, encoding and archive file. Cookies are never stored.
 - **Losses:** every URL that yields nothing is listed with a reason, such as no early
-  capture, blocked by the archive or an unsupported file type. Page scripts are not run, so
-  pages that need them may have no text.
+  capture, blocked by the archive or an unsupported file type. `only_other_urls_listed` means
+  the archive listed captures, but only of URLs that differ from the cited one; the journal
+  names them under `other_urls`. Page scripts are not run, so pages that need them may have
+  no text.
 - **Resuming:** run the same command again after a stop. Untried URLs go first. Network
   faults are retried. `finish` refuses to run while URLs are
   untried or unreachable, unless you accept those losses explicitly. Every command first

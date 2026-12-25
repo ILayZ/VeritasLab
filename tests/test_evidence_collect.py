@@ -83,9 +83,38 @@ class OneSource(unittest.TestCase):
         self.assertEqual(len(self.archive.requests), 2)
 
     def test_dates_are_checked_even_if_the_archive_ignores_the_limit(self):
-        reply = [["timestamp", "original", "digest"], ["20150101000000", "http://example.org/1", "x"],
-                 ["20140101000000", "http://example.org/other", "x"]]
-        self.assertEqual(self.one(c.Response(200, {}, json.dumps(reply).encode()))[0], O.NO_CAPTURE)
+        attempt = self.listing(["20150101000000", "http://example.org/1"],
+                               ["20160101000000", "http://example.org/other"])
+        self.assertEqual((attempt.outcome, attempt.other_urls), (O.NO_CAPTURE, []))
+
+    def listing(self, *rows):
+        listed = [["timestamp", "original", "digest"], *([*row, "x"] for row in rows)]
+        return self.one(c.Response(200, {}, json.dumps(listed).encode()))
+
+    def test_captures_of_other_urls_are_a_separate_loss_and_are_named(self):
+        attempt = self.listing(["20130101000000", "http://example.org/1?a=2"],
+                               ["20140101000000", "http://example.org/1?A=2"],
+                               ["20140201000000", "http://example.org/1?A=2"])
+        self.assertEqual((attempt.outcome, attempt.row), (O.OTHER_URLS, None))
+        self.assertEqual(attempt.other_urls, ["http://example.org/1?A=2", "http://example.org/1?a=2"])
+        self.assertEqual(len(self.archive.requests), 1)
+
+    def test_other_urls_beside_a_right_one_are_named_but_not_used(self):
+        rows = [c.Capture("20140101000000", "http://example.org/1", "x"),
+                c.Capture("20140601000000", "http://example.org/1?b", "x")]
+        listed = json.dumps([["timestamp", "original", "digest"], *([r.timestamp, r.original, r.digest] for r in rows)])
+        archive = FakeArchive({})
+        archive.get = lambda url: c.Response(200, {}, listed.encode())
+        self.assertEqual(archive.captures(wanted(1)), ([rows[0]], ["http://example.org/1?b"]))
+
+    def test_cookies_and_other_reply_headers_are_not_recorded(self):
+        reply = page("text")
+        reply.headers.update({"set-cookie": "secret", "x-archive-orig-set-cookie": "secret", "server": "nginx",
+                              "x-archive-src": "a.warc.gz"})
+        attempt = self.one({"20140101000000": reply})
+        self.assertEqual(attempt.replay["headers"],
+                         {"content-type": "text/html; charset=utf-8", "x-archive-src": "a.warc.gz"})
+        self.assertNotIn("secret", json.dumps([attempt.row, attempt.replay]))
 
     def test_falls_back_to_an_older_capture_only_when_the_newer_one_is_unusable(self):
         old = {"20130101000000": page("<p>older</p>")}
@@ -321,7 +350,7 @@ class Folder(unittest.TestCase):
         reply.headers["memento-datetime"] = "Wed, 01 Jan 2014 00:00:00 GMT"
         self.pages = {self.items[0].page: {"20140101000000": reply}}
         listed = c.Capture("20140101000000", self.items[0].page, "OTHER")
-        captures = lambda archive, item: [listed] if item.claim_id == "C0" else []
+        captures = lambda archive, item: ([listed] if item.claim_id == "C0" else [], [])
         with mock.patch.object(FakeArchive, "captures", captures):
             self.collect()
         self.assertEqual(c.finish(self.out, "A")["sources_with_differing_digest"], 1)
