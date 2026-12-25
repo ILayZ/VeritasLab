@@ -53,7 +53,8 @@ class ReviewPage(unittest.TestCase):
 
     def save(self, data, mark=lambda n: True, **changes):
         path = self.root / "marks.json"
-        path.write_text(json.dumps({"kind": data["kind"], "sheet_sha256": data["sheet_sha256"], "attested": True,
+        path.write_text(json.dumps({"kind": data["kind"], "review_id": data["review_id"],
+                                    "sheet_sha256": data["sheet_sha256"], "attested": True,
                                     "statement": data["statement"],
                                     "marks": {i["id"]: mark(n) for n, i in enumerate(data["items"])}, **changes}))
         return path
@@ -103,10 +104,25 @@ class ReviewPage(unittest.TestCase):
         for change, message in (({"attested": False}, "not confirmed"), ({"statement": "I am fine"}, "not confirmed"),
                                 ({"marks": some}, "every page"), ({"marks": {**every, "x": True}}, "invalid marks"),
                                 ({"marks": dict.fromkeys(every, "true")}, "invalid marks"),
-                                ({"sheet_sha256": "0" * 64}, "another sheet"), ({"kind": "audit"}, "another sheet")):
+                                ({"sheet_sha256": "0" * 64}, "another sheet"), ({"kind": "audit"}, "another sheet"),
+                                ({"review_id": "0" * 32}, "another review")):
             with self.assertRaisesRegex(ValueError, message):
                 v.apply_marks("flags", self.flags, self.save(data, **change))
             self.assertEqual((self.flags / "flags.jsonl").read_bytes(), before)
+
+    def test_a_second_review_of_the_same_sheet_is_separate(self):
+        html, first = self.page("flags", self.flags)
+        with self.assertRaisesRegex(ValueError, "already has a page"):
+            v.write_page("flags", self.base, self.flags)
+        again = self.root / "again"
+        e.write_flags(self.base, again)
+        _, second = self.page("flags", again)
+        self.assertEqual(first["sheet_sha256"], second["sheet_sha256"])
+        self.assertNotEqual(first["review_id"], second["review_id"])
+        self.assertIn('"e1-review-" + data.review_id', html)
+        with self.assertRaisesRegex(ValueError, "another review"):
+            v.apply_marks("flags", again, self.save(first))
+        self.assertEqual(v.apply_marks("flags", again, self.save(second))["review_id"], second["review_id"])
 
     def test_marked_sheet_is_never_shown_or_overwritten(self):
         _, data = self.page("flags", self.flags)

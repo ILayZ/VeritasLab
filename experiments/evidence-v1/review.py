@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,16 +119,21 @@ def page_data(kind, sources_folder, folder):
                       "text": index[shown]})
     first, enough = rows_needed(kind, rows)
     labels = {k: KINDS[kind][k] for k in ("title", "rule", "excerpt_title", "yes", "no")}
-    return {"kind": kind, "sheet_sha256": sha256(raw), "statement": STATEMENT, **labels,
+    return {"kind": kind, "review_id": secrets.token_hex(16), "sheet_sha256": sha256(raw),
+            "statement": STATEMENT, **labels,
             "first": first, "enough": enough, "items": items, "texts": texts}
 
 
 def write_page(kind, sources_folder, folder):
     folder = existing_private_directory(folder)
     data = page_data(kind, sources_folder, folder)
+    require(not (folder / "review.html").exists(),
+            "This folder already has a page. For a new review, make a new sheet")
     # `<` is escaped so that page text can never end the data block or start a tag.
     embedded = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     before, after = (Path(__file__).parent / "review.html").read_text(encoding="utf-8").split("__DATA__")
+    (folder / "review_id").unlink(missing_ok=True)      # left by an interrupted run without a page
+    write_private(folder / "review_id", data["review_id"].encode())
     write_private(folder / "review.html", (before + embedded + after).encode("utf-8"))
     return {"page": str(folder / "review.html"), "items": len(data["items"]), "mark_first": data["first"],
             "sheet_sha256": data["sheet_sha256"]}
@@ -144,6 +150,8 @@ def _apply_marks(kind, folder, marks_file):
     raw, rows = read_sheet(kind, folder)
     saved = strict_json(Path(marks_file).read_text(encoding="utf-8"))
     require(saved.get("kind") == kind and saved.get("sheet_sha256") == sha256(raw), "These marks are for another sheet")
+    review_id = (folder / "review_id").read_text()
+    require(saved.get("review_id") == review_id, "These marks are from another review, not from this folder's page")
     require(saved.get("attested") is True and saved.get("statement") == STATEMENT,
             "The reviewer has not confirmed the statement at the top of the page")
     marks, ids = saved.get("marks"), [r[spec["id"]] for r in rows]
@@ -154,7 +162,8 @@ def _apply_marks(kind, folder, marks_file):
     else:
         required_marks([(i, marks.get(i)) for i in ids], _protocol_document()["threshold_audit"])
     marked = b"".join(canonical({**r, spec["mark"]: marks.get(r[spec["id"]])}) for r in rows)
-    receipt = {"kind": kind, "statement": STATEMENT, "attested": True, "sheet_sha256": sha256(raw),
+    receipt = {"kind": kind, "review_id": review_id, "statement": STATEMENT, "attested": True,
+               "sheet_sha256": sha256(raw),
                "marked_sheet_sha256": sha256(marked), "marked": len(marks), "true": sum(marks.values())}
     for name in ("marked.partial", "review.json"):
         (folder / name).unlink(missing_ok=True)     # left by an interrupted apply: the sheet is still unmarked

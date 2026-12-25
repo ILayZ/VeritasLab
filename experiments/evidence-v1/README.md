@@ -128,8 +128,9 @@ copyrighted source text, so keep it private.
 
 The reviewer confirms a short statement, marks each item and saves a file. `apply` checks
 that file and writes the marks into the sheet. It refuses an already marked sheet, so an
-earlier reviewer's marks are never shown or replaced; make a new sheet instead. The code
-cannot verify that the statement is true.
+earlier reviewer's marks are never shown or replaced; make a new sheet in a new folder
+instead. Every generated page has its own ID, so progress remembered by the browser and
+saved files work only for that page. The code cannot verify that the statement is true.
 
 ## Pages that mention a fact check, before the audit
 

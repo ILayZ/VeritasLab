@@ -50,7 +50,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid Highlight; outl
 "use strict";
 const data = JSON.parse(document.getElementById("data").textContent);
 const $ = id => document.getElementById(id);
-const key = "e1-review-" + data.sheet_sha256;
+const key = "e1-review-" + data.review_id;      // new for every generated page, so reviews never mix
 let marks = {}, at = 0, stored = true;
 
 function remember() {
@@ -62,7 +62,6 @@ function accept(saved) {
   for (const [id, mark] of Object.entries(saved.marks))
     if (!ids.has(id) || typeof mark !== "boolean") throw Error("marks for another sheet");
   marks = {...saved.marks};
-  $("attest").checked = saved.attested === true;
 }
 // --- which rows (tested with node) ---
 // The first rows always count. The rest are needed only if too few of the first are marked true.
@@ -107,7 +106,8 @@ function show() {
   $("no").setAttribute("aria-pressed", marks[item.id] === false);
   $("back").disabled = at === 0;
   $("next").disabled = at >= total - 1;
-  $("status").textContent = left ? `${left} left` : "All done: save the marks";
+  $("status").textContent = left ? `${left} left`
+    : $("attest").checked ? "All done: save the marks" : "All done: confirm the statement at the top";
   $("message").textContent = stored ? "" : "This browser cannot remember your progress. Save the marks before closing.";
 }
 function go(to) {
@@ -136,9 +136,9 @@ $("yes").onclick = () => mark(true);
 $("no").onclick = () => mark(false);
 $("back").onclick = () => go(at - 1);
 $("next").onclick = () => go(at + 1);
-$("attest").onchange = remember;
+$("attest").onchange = () => { remember(); show(); };
 $("save").onclick = () => {
-  const content = {kind: data.kind, sheet_sha256: data.sheet_sha256, statement: data.statement,
+  const content = {kind: data.kind, review_id: data.review_id, sheet_sha256: data.sheet_sha256, statement: data.statement,
                    attested: $("attest").checked, marks};
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(content, null, 1)], {type: "application/json"}));
@@ -150,14 +150,15 @@ $("load").onclick = () => $("file").click();
 $("file").onchange = async () => {
   try {
     const saved = JSON.parse(await $("file").files[0].text());
-    if (saved.sheet_sha256 !== data.sheet_sha256) throw Error("marks for another sheet");
+    if (saved.review_id !== data.review_id) throw Error("marks from another review");
     accept(saved);
+    $("attest").checked = false;        // whoever loads a file confirms the statement again
     remember();
     go(resume());
   } catch (error) { $("message").textContent = `Could not load that file: ${error.message}.`; }
   $("file").value = "";
 };
-try { const saved = localStorage.getItem(key); if (saved) accept(JSON.parse(saved)); } catch { marks = {}; }
+try { const saved = localStorage.getItem(key); if (saved) { accept(JSON.parse(saved)); $("attest").checked = JSON.parse(saved).attested === true; } } catch { marks = {}; }
 at = resume();
 show();
 </script>
