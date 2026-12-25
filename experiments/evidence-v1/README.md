@@ -118,6 +118,20 @@ needs `pdftotext` (poppler-utils), because 121 of the 743 URLs are PDFs.
 A PDF without an early capture can still be added by hand to the finished `sources.jsonl` as
 a `fixed_document` with a second person's date check, before the next step.
 
+## Human review pages
+
+Both sheets below need **a person**, not an AI assistant: a model may have learned
+PolitiFact verdicts in training. [`review.py`](review.py) turns a sheet into `review.html`,
+one offline page that the reviewer opens in a browser. It shows one item at a time with the
+full extracted text, and hides claim IDs, URLs, match scores and thresholds. The page holds
+copyrighted source text, so keep it private.
+
+The reviewer confirms a short statement, marks each item and saves a file. `apply` checks
+that file and writes the marks into the sheet. It refuses an already marked sheet, so an
+earlier reviewer's marks are never shown or replaced; make a new sheet in a new folder
+instead. Every generated page has its own ID, so progress remembered by the browser and
+saved files work only for that page. The code cannot verify that the statement is true.
+
 ## Pages that mention a fact check, before the audit
 
 A normal article can be flagged only because its site menu says "Fact Checker".
@@ -142,7 +156,9 @@ Once sources are collected, compare thresholds of 20%, 30% and 40%:
 2. Someone who has not looked up the verdicts marks `relevant` true or false, opening the
    stored document when the passage alone is unclear. **They must mark all of the first 200
    rows. If fewer than 50 of those are relevant, they mark the whole sheet.** Only these rows
-   count, so the reviewer cannot stop early or pick rows.
+   count, so the reviewer cannot stop early or pick rows. **Relevant** means the source gives
+   information that would help someone check whether the claim is correct, whether it
+   supports or contradicts it. Sharing a topic, a name or a few words is not enough.
 3. `audit` reports, per threshold, the relevant sources rejected, irrelevant ones kept,
    claims with passages, final cases and exclusions. It never opens labels or model output,
    and refuses a sheet whose claims, passages, sources or protocol have changed. It records
@@ -271,13 +287,17 @@ python experiments/evidence-v1/collect.py finish --output /private/sources --col
 #    id, claim_id, cited_url, kind, retrieved_url, available_on, date_evidence,
 #    document_sha256, text, text_sha256, http_status, collector,
 #    reviewer (null for archive captures)
-# 3. Judge flagged pages: fill in `keep` in /private/flags/flags.jsonl
+# 3. Judge flagged pages. The reviewer opens /private/flags/review.html and saves the marks.
 python -m veritaslab.evidence_ranking flag-sheet --sources /private/sources --output /private/flags
-# 4. Audit the match threshold. Register sheet_sha256 and flags_sha256, fill in `relevant`
-#    in sheet.jsonl, run audit, then register audit_sha256. Update protocol.json only if
-#    the audit chose 20%.
+python experiments/evidence-v1/review.py page flags --sources /private/sources --folder /private/flags
+python experiments/evidence-v1/review.py apply flags --folder /private/flags --marks e1-flags-marks.json
+# 4. Audit the match threshold. Register sheet_sha256 and flags_sha256 before the reviewer
+#    opens /private/audit/review.html, and audit_sha256 after `audit`. Update protocol.json
+#    only if the audit chose 20%.
 python -m veritaslab.evidence_ranking audit-sheet --sources /private/sources \
   --flags /private/flags --output /private/audit
+python experiments/evidence-v1/review.py page audit --sources /private/sources --folder /private/audit
+python experiments/evidence-v1/review.py apply audit --folder /private/audit --marks e1-audit-marks.json
 python -m veritaslab.evidence_ranking audit --sources /private/sources --audit /private/audit
 # 5. Freeze the requests. Register the printed plan_sha256.
 python -m veritaslab.evidence_ranking plan --sources /private/sources --output /private/plan \
