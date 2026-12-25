@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E1 review</title>
+<style>
+:root { color-scheme: light dark; --line: #8886; --hit: #ffe27a; --yes: #1a7f4b; --no: #b3402a; }
+body { font: 17px/1.55 system-ui, sans-serif; max-width: 50rem; margin: 0 auto; padding: 1rem 1rem 8rem; }
+h1 { font-size: 1.3rem; margin: 0 0 .5rem; } h2 { font-size: 1rem; margin: 1.4rem 0 .4rem; }
+#rule { border: 1px solid var(--line); border-radius: 6px; padding: .2rem 1rem; }
+#claim { font-size: 1.2rem; font-weight: 600; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--line); padding-left: .9rem; margin: .6rem 0; }
+#full { max-height: 60vh; overflow: auto; }
+mark { background: var(--hit); color: #111; }
+#bar { position: fixed; inset: auto 0 0; background: Canvas; border-top: 1px solid var(--line); padding: .7rem 1rem; }
+#bar div { max-width: 50rem; margin: 0 auto; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+button { font: inherit; padding: .45rem .9rem; border: 1px solid var(--line); border-radius: 6px; background: ButtonFace; color: ButtonText; cursor: pointer; }
+button[aria-pressed=true] { color: #fff; } #yes[aria-pressed=true] { background: var(--yes); } #no[aria-pressed=true] { background: var(--no); }
+button:focus-visible, summary:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+#where { outline: none; scroll-margin-top: .5rem; }
+#status { margin-left: auto; font-variant-numeric: tabular-nums; }
+#message { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div id="rule"></div>
+<p><label><input type="checkbox" id="attest"> <span id="statement"></span></label></p>
+<p id="message" role="status"></p>
+<main id="item">
+  <h2 id="where" tabindex="-1"></h2>
+  <p id="claim"></p>
+  <h2 id="excerpt-title"></h2>
+  <div id="excerpts"></div>
+  <details id="more"><summary>Show the full page text</summary><div id="full" class="text" tabindex="0"></div></details>
+</main>
+<div id="bar"><div>
+  <button id="back">Back</button>
+  <button id="yes"></button>
+  <button id="no"></button>
+  <button id="next">Next</button>
+  <button id="save">Save marks</button>
+  <button id="load">Load marks</button><input type="file" id="file" accept=".json" hidden>
+  <span id="status"></span>
+</div></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const key = "e1-review-" + data.sheet_sha256;
+let marks = {}, at = 0, stored = true;
+
+function remember() {
+  try { localStorage.setItem(key, JSON.stringify({marks, attested: $("attest").checked})); } catch { stored = false; }
+}
+function accept(saved) {
+  const ids = new Set(data.items.map(i => i.id));
+  if (!saved || typeof saved.marks !== "object" || !saved.marks) throw Error("not a marks file");
+  for (const [id, mark] of Object.entries(saved.marks))
+    if (!ids.has(id) || typeof mark !== "boolean") throw Error("marks for another sheet");
+  marks = {...saved.marks};
+  $("attest").checked = saved.attested === true;
+}
+// The first rows always count. The rest are needed only if too few of the first are marked true.
+function needed() {
+  const first = data.items.slice(0, data.first);
+  const open = first.some(i => !(i.id in marks));
+  if (open || first.filter(i => marks[i.id]).length >= data.enough) return first.length;
+  return data.items.length;
+}
+function fill(box, parts) {      // every second part is a highlight; text only, never markup
+  box.replaceChildren(...parts.map((part, n) => {
+    if (n % 2 === 0) return document.createTextNode(part);
+    const hit = document.createElement("mark");
+    hit.textContent = part;
+    return hit;
+  }));
+}
+function show() {
+  const item = data.items[at], total = needed();
+  const left = data.items.slice(0, total).filter(i => !(i.id in marks)).length;
+  $("where").textContent = `Item ${at + 1} of ${total}`;
+  $("claim").textContent = item.claim || "";
+  $("claim").hidden = !item.claim;
+  $("excerpts").replaceChildren(...item.excerpts.map(parts => {
+    const box = document.createElement("div");
+    box.className = "text";
+    fill(box, parts);
+    return box;
+  }));
+  if ($("more").dataset.item !== item.id) {
+    $("more").dataset.item = item.id;
+    $("more").open = false;
+    fill($("full"), data.texts[item.text]);
+  }
+  $("yes").setAttribute("aria-pressed", marks[item.id] === true);
+  $("no").setAttribute("aria-pressed", marks[item.id] === false);
+  $("back").disabled = at === 0;
+  $("next").disabled = at >= total - 1;
+  $("status").textContent = left ? `${left} left` : "All done: save the marks";
+  $("message").textContent = stored ? "" : "This browser cannot remember your progress. Save the marks before closing.";
+}
+function go(to) {
+  at = Math.max(0, Math.min(needed() - 1, to));
+  show();
+  $("where").scrollIntoView();
+  $("where").focus({preventScroll: true});
+}
+function mark(value) {
+  marks[data.items[at].id] = value;
+  at = Math.min(at, needed() - 1);
+  remember();
+  show();
+}
+$("title").textContent = data.title;
+for (const line of data.rule) {
+  const p = document.createElement("p");
+  p.textContent = line;
+  $("rule").append(p);
+}
+$("statement").textContent = data.statement;
+$("excerpt-title").textContent = data.excerpt_title;
+$("yes").textContent = data.yes;
+$("no").textContent = data.no;
+$("yes").onclick = () => mark(true);
+$("no").onclick = () => mark(false);
+$("back").onclick = () => go(at - 1);
+$("next").onclick = () => go(at + 1);
+$("attest").onchange = remember;
+$("save").onclick = () => {
+  const content = {kind: data.kind, sheet_sha256: data.sheet_sha256, statement: data.statement,
+                   attested: $("attest").checked, marks};
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(content, null, 1)], {type: "application/json"}));
+  link.download = `e1-${data.kind}-marks.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+$("load").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  try {
+    const saved = JSON.parse(await $("file").files[0].text());
+    if (saved.sheet_sha256 !== data.sheet_sha256) throw Error("marks for another sheet");
+    accept(saved);
+    remember();
+    go(Math.max(0, data.items.findIndex(i => !(i.id in marks))));
+  } catch (error) { $("message").textContent = `Could not load that file: ${error.message}.`; }
+  $("file").value = "";
+};
+try { const saved = localStorage.getItem(key); if (saved) accept(JSON.parse(saved)); } catch { marks = {}; }
+at = Math.max(0, data.items.findIndex(i => !(i.id in marks)));
+show();
+</script>
+</body>
+</html>
