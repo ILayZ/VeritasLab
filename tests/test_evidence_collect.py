@@ -53,8 +53,11 @@ class FakeArchive(c.Archive):
                 return held
             if held is None:
                 raise c.Unusable(O.UNREACHABLE)
-            rows = [[t, query["url"], base64.b32encode(hashlib.sha1(r.body).digest()).decode()]
-                    for t, r in sorted(held.items()) if t <= query["to"]][int(query["limit"]):]
+            # Like the real search, ignore letter case and apply the limit to everything found.
+            rows = sorted([t, url, base64.b32encode(hashlib.sha1(r.body).digest()).decode()]
+                          for url, pages in self.pages.items()
+                          if url.lower() == query["url"].lower() and isinstance(pages, dict)
+                          for t, r in pages.items() if t <= query["to"])[int(query["limit"]):]
             listing = [["timestamp", "original", "digest"], *rows] if rows else []
             return c.Response(200, {}, json.dumps(listing).encode())
         stamp, original = url.removeprefix(c.ARCHIVE + "/web/").split("id_/", 1)
@@ -106,6 +109,22 @@ class OneSource(unittest.TestCase):
         archive = FakeArchive({})
         archive.get = lambda url: c.Response(200, {}, listed.encode())
         self.assertEqual(archive.captures(wanted(1)), ([rows[0]], ["http://example.org/1?b"]))
+
+    def test_newer_lookalikes_do_not_hide_an_exact_capture(self):
+        item = wanted(1, "http://example.org/page?id=7")
+        right = {"20130101000000": page("right")}
+        for lookalikes, expected in ((6, O.COLLECTED), (99, O.COLLECTED), (100, O.OTHER_URLS)):
+            newer = {f"20140101{n // 60:04d}{n % 60:02d}": page("wrong") for n in range(lookalikes)}
+            archive = FakeArchive({item.page: right, "http://example.org/page?ID=7": newer})
+            attempt = c.collect_one(item, archive, "A")
+            self.assertEqual((attempt.outcome, attempt.other_urls), (expected, ["http://example.org/page?ID=7"]))
+            self.assertEqual(attempt.row and attempt.row["text"], "right" if expected is O.COLLECTED else None)
+
+    def test_no_more_than_five_exact_captures_are_tried(self):
+        attempt = self.one({f"201401{day:02d}000000": page("", 404) if day > 1 else page("sixth")
+                            for day in range(1, 7)})
+        self.assertEqual((attempt.outcome, len(attempt.passed_over)), (O.NOT_SERVED, 5))
+        self.assertEqual(len(self.archive.requests), 6)      # one search and five captures
 
     def test_cookies_and_other_reply_headers_are_not_recorded(self):
         reply = page("text")

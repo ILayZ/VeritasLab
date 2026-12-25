@@ -44,7 +44,8 @@ from veritaslab.evidence_run import existing_private_directory, private_director
 from veritaslab.runner import NoRedirect, canonical, sha256, strict_json
 
 ARCHIVE = "https://web.archive.org"
-CANDIDATES = 5
+SEARCH_RESULTS = 100            # newest results asked for, before the exact URL match
+CANDIDATES = 5                  # newest exact matches that may be tried
 MAX_BYTES = 50_000_000
 TIMEOUT_SECONDS = 60
 RETRY_WAITS = (30, 60, 120)
@@ -63,7 +64,7 @@ SAFE = "%/:=&?~#+!$,;'@()*[]"
 class Outcome(str, Enum):
     COLLECTED = "collected"
     NO_CAPTURE = "no_capture_before_claim"
-    OTHER_URLS = "only_other_urls_listed"   # the archive's loose search found captures, but not of this URL
+    OTHER_URLS = "only_other_urls_listed"   # the newest SEARCH_RESULTS include none of this exact URL
     NOT_SERVED = "capture_not_served"
     BLOCKED = "blocked_by_archive"
     UNVERIFIED = "capture_not_verified"
@@ -304,7 +305,7 @@ class Archive:
         last_day = wanted.needed_before - timedelta(days=1)
         reply = self.get(f"{ARCHIVE}/cdx/search/cdx?" + urlencode({
             "url": wanted.page, "to": f"{last_day:%Y%m%d}235959", "output": "json", "filter": "statuscode:200",
-            "fl": "timestamp,original,digest", "limit": -CANDIDATES}))
+            "fl": "timestamp,original,digest", "limit": -SEARCH_RESULTS}))
         if reply.status in REFUSED:
             raise Unusable(Outcome.BLOCKED)
         try:
@@ -399,7 +400,7 @@ def worklist():
 
 def settings(items, collector):
     version = subprocess.run(["pdftotext", "-v"], capture_output=True, text=True).stderr.splitlines()
-    return {"collector": collector, "candidates": CANDIDATES, "max_bytes": MAX_BYTES,
+    return {"collector": collector, "search_results": SEARCH_RESULTS, "candidates": CANDIDATES, "max_bytes": MAX_BYTES,
             "failures_to_pass_over": FAILURES_TO_PASS_OVER, "failures_apart_seconds": FAILURES_APART.total_seconds(),
             "pdftotext": version[0] if version else "unknown",
             "code_sha256": sha256(Path(__file__).read_bytes()),
