@@ -44,7 +44,8 @@ from veritaslab.evidence_run import existing_private_directory, private_director
 from veritaslab.runner import NoRedirect, canonical, sha256, strict_json
 
 ARCHIVE = "https://web.archive.org"
-CANDIDATES = 5
+SEARCH_RESULTS = 100            # newest results asked for, before the exact URL match
+CANDIDATES = 5                  # newest exact matches that may be tried
 MAX_BYTES = 50_000_000
 TIMEOUT_SECONDS = 60
 RETRY_WAITS = (30, 60, 120)
@@ -52,6 +53,7 @@ LONGEST_WAIT = 600              # seconds; if the archive asks for more, stop un
 STOP_AFTER_UNREACHABLE = 5      # in a row: the archive is down, so stop asking
 STOP_AFTER_REFUSED_SITES = 5    # different sites in a row: the archive is refusing us, not a site
 REFUSED = (401, 403, 451)
+KEPT_HEADERS = ("content-encoding", "content-type", "memento-datetime", "x-archive-src")   # never cookies
 FAILURES_TO_PASS_OVER = 3       # of one capture, while the archive otherwise works
 FAILURES_APART = timedelta(hours=1)
 SAFE = "%/:=&?~#+!$,;'@()*[]"
@@ -62,6 +64,7 @@ SAFE = "%/:=&?~#+!$,;'@()*[]"
 class Outcome(str, Enum):
     COLLECTED = "collected"
     NO_CAPTURE = "no_capture_before_claim"
+    OTHER_URLS = "only_other_urls_listed"   # the newest SEARCH_RESULTS include none of this exact URL
     NOT_SERVED = "capture_not_served"
     BLOCKED = "blocked_by_archive"
     UNVERIFIED = "capture_not_verified"
@@ -130,6 +133,7 @@ class Attempt(NamedTuple):
     body: bytes | None
     failures: dict                  # capture timestamp -> times of its counted failures
     passed_over: list               # newer captures not used, with the reason
+    other_urls: list                # listed by the archive, but not the cited page
     archive_works: bool             # False only if a failure could not be pinned on one capture
 
 
@@ -260,7 +264,8 @@ def check_replay(capture, reply):
     if not same_time and (replayed is not None or digest != capture.digest):
         raise Unusable(Outcome.UNVERIFIED)
     return {"timestamp": capture.timestamp, "original": capture.original, "listed_digest": capture.digest,
-            "received_digest": digest, "headers": reply.headers}
+            "received_digest": digest,
+            "headers": {name: reply.headers[name] for name in KEPT_HEADERS if name in reply.headers}}
 
 
 class Archive:
@@ -296,21 +301,22 @@ class Archive:
         raise Unusable(Outcome.UNREACHABLE)
 
     def captures(self, wanted):
-        """Successful captures from before the claim's day, latest first."""
+        """Successful captures from before the claim's day, latest first, and other URLs listed with them."""
         last_day = wanted.needed_before - timedelta(days=1)
         reply = self.get(f"{ARCHIVE}/cdx/search/cdx?" + urlencode({
             "url": wanted.page, "to": f"{last_day:%Y%m%d}235959", "output": "json", "filter": "statuscode:200",
-            "fl": "timestamp,original,digest", "limit": -CANDIDATES}))
+            "fl": "timestamp,original,digest", "limit": -SEARCH_RESULTS}))
         if reply.status in REFUSED:
             raise Unusable(Outcome.BLOCKED)
         try:
             require(reply.status == 200, "Capture search failed")
             rows = json.loads(reply.body or b"[]")[1:]
-            found = [Capture(*row) for row in rows]
-            usable = [c for c in found if c.day < wanted.needed_before and same_page(c.original, wanted.page)]
+            found = [c for c in (Capture(*row) for row in rows) if c.day < wanted.needed_before]
+            usable = [c for c in found if same_page(c.original, wanted.page)]
         except (ValueError, TypeError):
             raise Unusable(Outcome.UNREACHABLE) from None
-        return sorted(usable, key=lambda c: c.timestamp, reverse=True)[:CANDIDATES]
+        others = sorted({c.original for c in found} - {c.original for c in usable})
+        return sorted(usable, key=lambda c: c.timestamp, reverse=True)[:CANDIDATES], others
 
     def document(self, wanted, capture):
         """The original bytes, without the archive's toolbar or rewritten links."""
@@ -341,16 +347,18 @@ def collect_one(wanted, archive, collector, failures=None, known_good=None):
     separate runs. After FAILURES_TO_PASS_OVER of them the next older capture is tried.
     """
     failures = {stamp: list(times) for stamp, times in (failures or {}).items()}
-    passed_over, outcome, archive_works = [], Outcome.NO_CAPTURE, True
+    passed_over, other_urls, outcome, archive_works = [], [], Outcome.NO_CAPTURE, True
 
     def ended(outcome, row=None, replay=None, body=None):
-        return Attempt(outcome, row, replay, body, failures, passed_over, archive_works)
+        return Attempt(outcome, row, replay, body, failures, passed_over, other_urls, archive_works)
 
     try:
-        captures = archive.captures(wanted)
+        captures, other_urls = archive.captures(wanted)
     except Unusable as problem:
         archive_works = problem.outcome is not Outcome.UNREACHABLE
         return ended(problem.outcome)
+    if other_urls and not captures:
+        return ended(Outcome.OTHER_URLS)
     for capture in captures:
         try:
             if len(failures.get(capture.timestamp, ())) >= FAILURES_TO_PASS_OVER:
@@ -392,7 +400,7 @@ def worklist():
 
 def settings(items, collector):
     version = subprocess.run(["pdftotext", "-v"], capture_output=True, text=True).stderr.splitlines()
-    return {"collector": collector, "candidates": CANDIDATES, "max_bytes": MAX_BYTES,
+    return {"collector": collector, "search_results": SEARCH_RESULTS, "candidates": CANDIDATES, "max_bytes": MAX_BYTES,
             "failures_to_pass_over": FAILURES_TO_PASS_OVER, "failures_apart_seconds": FAILURES_APART.total_seconds(),
             "pdftotext": version[0] if version else "unknown",
             "code_sha256": sha256(Path(__file__).read_bytes()),
@@ -450,7 +458,8 @@ def record(journal, done, wanted, attempt):
     done.pop(wanted.id, None)       # same order as read_attempts
     done[wanted.id] = {"id": wanted.id, "claim_id": wanted.claim_id, "url": wanted.url,
                        "outcome": attempt.outcome.value, "source": attempt.row, "replay": attempt.replay,
-                       "failures": attempt.failures, "passed_over": attempt.passed_over}
+                       "failures": attempt.failures, "passed_over": attempt.passed_over,
+                       "other_urls": attempt.other_urls}
     journal.write(canonical(done[wanted.id]))
     journal.flush()
     os.fsync(journal.fileno())
