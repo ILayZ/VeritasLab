@@ -64,6 +64,7 @@ function accept(saved) {
   marks = {...saved.marks};
   $("attest").checked = saved.attested === true;
 }
+// --- which rows (tested with node) ---
 // The first rows always count. The rest are needed only if too few of the first are marked true.
 function needed() {
   const first = data.items.slice(0, data.first);
@@ -71,6 +72,12 @@ function needed() {
   if (open || first.filter(i => marks[i.id]).length >= data.enough) return first.length;
   return data.items.length;
 }
+// The first required row without a mark, or the last required row when all are done.
+function resume() {
+  const total = needed(), open = data.items.slice(0, total).findIndex(i => !(i.id in marks));
+  return open < 0 ? total - 1 : open;
+}
+// --- end ---
 function fill(box, parts) {      // every second part is a highlight; text only, never markup
   box.replaceChildren(...parts.map((part, n) => {
     if (n % 2 === 0) return document.createTextNode(part);
@@ -146,12 +153,12 @@ $("file").onchange = async () => {
     if (saved.sheet_sha256 !== data.sheet_sha256) throw Error("marks for another sheet");
     accept(saved);
     remember();
-    go(Math.max(0, data.items.findIndex(i => !(i.id in marks))));
+    go(resume());
   } catch (error) { $("message").textContent = `Could not load that file: ${error.message}.`; }
   $("file").value = "";
 };
 try { const saved = localStorage.getItem(key); if (saved) accept(JSON.parse(saved)); } catch { marks = {}; }
-at = Math.max(0, data.items.findIndex(i => !(i.id in marks)));
+at = resume();
 show();
 </script>
 </body>

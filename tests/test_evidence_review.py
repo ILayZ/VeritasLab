@@ -1,8 +1,11 @@
 """The human review page for E1 sheets, with invented claims and sources."""
+from dataclasses import replace
 import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -27,17 +30,21 @@ class ReviewPage(unittest.TestCase):
         texts = [f"Menu\nPolitiFact\nReport {n}</script><b>{c.text}\n according to data." for n, c in enumerate(claims)]
         texts[4:] = [f"Report {c.id}: {c.text} according to data." for c in claims[4:]]
         self.sources = [source(c, text=t, document_sha256=e.sha256(t.encode())) for c, t in zip(claims, texts)]
-        base = private_directory(self.root / "sources")
-        private_directory(base / "documents")
-        for s in self.sources:
-            write_private(base / "documents" / s.document_sha256, s.text.encode())
-        write_private(base / "sources.jsonl", b"".join(
-            canonical({**vars(s), "available_on": s.available_on.isoformat()}) for s in self.sources))
+        base = self.store("sources", self.sources)
         patch = mock.patch.object(e, "load_claims", lambda: claims)
         patch.start()
         self.addCleanup(patch.stop)
         self.base, self.flags, self.audit = base, self.root / "flags", self.root / "audit"
         e.write_flags(base, self.flags)
+
+    def store(self, name, sources):
+        base = private_directory(self.root / name)
+        private_directory(base / "documents")
+        for s in sources:
+            write_private(base / "documents" / s.document_sha256, s.text.encode())
+        write_private(base / "sources.jsonl", b"".join(
+            canonical({**vars(s), "available_on": s.available_on.isoformat()}) for s in sources))
+        return base
 
     def page(self, kind, folder):
         v.write_page(kind, self.base, folder)
@@ -109,6 +116,55 @@ class ReviewPage(unittest.TestCase):
                       lambda: v.apply_marks("flags", self.flags, marks)):
             with self.assertRaisesRegex(ValueError, "already marked"):
                 again()
+
+    def test_page_refuses_sources_the_sheet_was_not_made_from(self):
+        v.apply_marks("flags", self.flags, self.save(self.page("flags", self.flags)[1]))
+        e.write_audit(self.base, self.audit, self.flags)
+        e.write_flags(self.base, self.root / "unmarked")
+        changed = []
+        for s in self.sources:      # same IDs and URLs, other valid files
+            text = "Another page.\n" * 200 + s.text
+            changed.append(replace(s, text=text, text_sha256=e.sha256(text.encode()),
+                                   document_sha256=e.sha256(text.encode())))
+        other = self.store("other", changed)
+        for kind, folder in (("audit", self.audit), ("flags", self.root / "unmarked")):
+            with self.assertRaisesRegex(ValueError, "other sources|does not match these sources"):
+                v.write_page(kind, other, folder)
+            self.assertFalse((folder / "review.html").exists())
+            v.write_page(kind, self.base, folder)
+
+    def test_only_one_of_two_reviews_can_be_applied(self):
+        _, data = self.page("flags", self.flags)
+        first, refused, write = self.save(data), [], v.write_private
+        second = first.with_name("second.json")
+        second.write_text(first.read_text().replace("true", "false").replace('"attested": false', '"attested": true'))
+
+        def interleave(path, content):      # the second reviewer applies while the first is writing
+            with self.assertRaisesRegex(ValueError, "Another command"):
+                v.apply_marks("flags", self.flags, second)
+            refused.append(path.name)
+            write(path, content)
+        with mock.patch.object(v, "write_private", interleave):
+            receipt = v.apply_marks("flags", self.flags, first)
+        self.assertEqual(refused, ["review.json", "marked.partial"])
+        with self.assertRaisesRegex(ValueError, "already marked"):
+            v.apply_marks("flags", self.flags, second)
+        self.assertEqual(json.loads((self.flags / "review.json").read_text()), receipt)
+        self.assertEqual(e.sha256((self.flags / "flags.jsonl").read_bytes()), receipt["marked_sheet_sha256"])
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_page_resumes_only_at_required_rows(self):
+        html = PATH.with_suffix(".html").read_text()
+        rows = re.search(r"// --- which rows.*?\n(.*?)// --- end ---", html, re.S)[1]
+        cases = {"none marked": ([], 0, 200), "part": ([True] * 7, 7, 200),
+                 "first 200 done": ([True] * 50 + [False] * 150, 199, 200),
+                 "too few relevant": ([True] * 49 + [False] * 151, 200, 416), "all done": ([False] * 416, 415, 416)}
+        script = ("const data = {first: 200, enough: 50, items: Array.from({length: 416}, (_, i) => ({id: `S${i}`}))};"
+                  "let marks;\n" + rows + "console.log(JSON.stringify(" + json.dumps([m for m, *_ in cases.values()])
+                  + ".map(m => { marks = Object.fromEntries(m.map((v, i) => [`S${i}`, v]));"
+                    " return [resume(), needed()]; })));")
+        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+        self.assertEqual(json.loads(done.stdout), [[at, total] for _, at, total in cases.values()])
 
     def test_audit_needs_the_first_rows_and_more_only_if_few_are_relevant(self):
         v.apply_marks("flags", self.flags, self.save(self.page("flags", self.flags)[1]))

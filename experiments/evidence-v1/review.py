@@ -5,14 +5,18 @@ reviewer may see: no verdicts, match scores, thresholds, claim IDs or URLs. `app
 the saved marks and writes them into the sheet. Run it on the machine that has the folders.
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import json
+import os
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from veritaslab.evidence_ranking import Protocol, _protocol_document, load_sources, required_marks
+from veritaslab.evidence_ranking import (Protocol, _audit_protocol, _audit_sheet, _flag_sheet, _protocol_bytes,
+                                         _protocol_document, load_sources, required_marks)
 from veritaslab.evidence_run import existing_private_directory, read_rows, require, write_private
 from veritaslab.runner import canonical, sha256, strict_json
 
@@ -58,6 +62,34 @@ def read_sheet(kind, folder):
     return raw, rows
 
 
+def check_sheet(kind, sources_folder, folder, raw):
+    """Rebuild the sheet from these sources, so the text shown is the text the audit will use."""
+    if kind == "flags":
+        rebuilt = _flag_sheet(sources_folder, Protocol.load())
+    else:
+        protocol = (folder / "protocol.json").read_bytes()
+        require(protocol == _protocol_bytes(), "Protocol changed since the sheet")
+        _, _, rebuilt, receipt, _ = _audit_sheet(sources_folder, _audit_protocol(), protocol,
+                                                 (folder / "flags.jsonl").read_bytes())
+        require(strict_json((folder / "receipt.json").read_text()) == receipt,
+                "This sheet was made from other sources or page decisions")
+    require(rebuilt == raw, "This sheet was made from other sources")
+
+
+@contextmanager
+def locked(folder):
+    """Only one command at a time may change a review folder."""
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Another command is using this folder") from None
+        yield
+    finally:
+        os.close(handle)
+
+
 def rows_needed(kind, rows):
     """(rows that always count, true marks among them that make the rest unnecessary)"""
     if kind == "flags":
@@ -68,12 +100,12 @@ def rows_needed(kind, rows):
 
 def page_data(kind, sources_folder, folder):
     raw, rows = read_sheet(kind, folder)
+    check_sheet(kind, sources_folder, folder, raw)
     sources, pattern = load_sources(sources_folder)[1], Protocol.load().fact_check_pattern
     items, texts, index = [], [], {}
     by_id = {s.text_sha256 if kind == "flags" else s.id: s for s in sources}
     for row in rows:
-        source = by_id.get(row[KINDS[kind]["id"]])
-        require(source, "This sheet was made from other sources")
+        source = by_id[row[KINDS[kind]["id"]]]
         if kind == "flags":
             where, excerpts = pattern, [highlighted(m, pattern) for m in row["mentions"]]
         else:       # the passage joins the page's words with single spaces
@@ -102,7 +134,13 @@ def write_page(kind, sources_folder, folder):
 
 
 def apply_marks(kind, folder, marks_file):
-    folder, spec = existing_private_directory(folder), KINDS[kind]
+    folder = existing_private_directory(folder)
+    with locked(folder):        # the sheet is read inside the lock, so finished marks are never replaced
+        return _apply_marks(kind, folder, marks_file)
+
+
+def _apply_marks(kind, folder, marks_file):
+    spec = KINDS[kind]
     raw, rows = read_sheet(kind, folder)
     saved = strict_json(Path(marks_file).read_text(encoding="utf-8"))
     require(saved.get("kind") == kind and saved.get("sheet_sha256") == sha256(raw), "These marks are for another sheet")
