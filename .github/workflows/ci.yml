@@ -8,7 +8,7 @@ on:
   # GitHub schedules execute from the default branch (main). Check develop
   # explicitly so the weekly run covers current research code.
   schedule:
-    - cron: '37 3 * * 1'
+    - cron: '17 8 * * 1'
   # Select a branch for an on-demand compatibility run.
   workflow_dispatch:
 permissions:
