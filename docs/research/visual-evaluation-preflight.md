@@ -92,3 +92,19 @@ Four focused tests pass on Python 3.12.16 including role-map receipt
 verification, missing mapping rejection, and full attrition accounting.
 No real role mapping is approved here. Have A-11 approve the table
 using only blinded role metadata and pin its digest before label access.
+
+## Additional independent review follow-up
+
+The toy CLI now rejects unexpected fixture roles using the explicit
+`toy_witness` / `toy_other` map before any fitting. Unlike the real path,
+its receipt intentionally remains over canonical toy rows, preserving the
+published fixture identity; the real path binds the raw strings and an
+externally approved mapping digest. The non-strict diagnostic without a
+map treats raw categories other than witness/defendant as unknown for
+the majority fallback; strict evaluation requires an explicit mapping.
+The largest-component sensitivity uses D-10's first-in-digest-order
+tie rule. In the toy fixture nine components tie for largest and both
+the old and new rules select the same component. Five focused tests
+pass, and the complete 200-noise exact-lock rerun reproduces the
+`756e87136d1298f060c0a97f4ce5dd34da5d9b1a5418f7a4172f3926398edd44`
+aggregate byte-for-byte; the frozen fold receipt is unchanged.

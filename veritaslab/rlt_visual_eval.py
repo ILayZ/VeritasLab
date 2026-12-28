@@ -86,6 +86,8 @@ def freeze_folds(p, labels, *, seeds=SEEDS, folds=FOLDS, require_support=True,
                                             [p.groups["component"][i] for i in support]):
         raise ValueError("D-11 support gate not passed")
     if require_support or role_map is not None or expected_role_map_sha is not None:
+        # Validate without replacing raw roles: the receipt binds both raw strings
+        # and the approved mapping digest. Canonicalization for fitting is later.
         canonicalize_roles(p,role_map,expected_role_map_sha=expected_role_map_sha)
     rows = {r.index:r for r in p.rows}
     inputs = [{"i":i,"digest":p.digests[i],"label":labels[i],
@@ -176,7 +178,8 @@ def _diagnostic(p, labels, plan, *, expected_plan_sha, bootstrap=BOOTSTRAP, nois
     support = plan["support"]
     groups = [p.groups["component"][i] for i in support]
     sizes = Counter(groups)
-    largest = min(sizes,key=lambda x:(-sizes[x],x))
+    # Match D-10: for size ties, first encountered in digest-sorted support.
+    largest = max(sizes,key=sizes.get)
     coins_rng = np.random.default_rng(20261229)
     coins = [dict(zip(support,coins_rng.integers(0,2,size=len(support)).tolist()))
              for _ in plan["seeds"]]
@@ -185,6 +188,8 @@ def _diagnostic(p, labels, plan, *, expected_plan_sha, bootstrap=BOOTSTRAP, nois
                "components":len(sizes),"largest_component_fraction":max(sizes.values())/len(support),
                "background_unavailable":dict(Counter(p.background_unavailable.values())),
                "exclusions":dict(Counter(p.exclusions.values())),
+               # Unmapped raw roles are possible only in the non-strict, no-map
+               # diagnostic; they are treated as unknown by the majority fallback.
                "roles": {**{k:sum(r.role==k for r in p.rows) for k in ROLE_CATEGORIES[:2]},
                          "unknown":sum(r.role not in ROLE_CATEGORIES[:2] for r in p.rows)},
                "protocols":{}}
@@ -240,9 +245,10 @@ def synthetic_preflight():
     """Invented D-10 pixels only; below support gate by design."""
     clips,labels = v.synthetic_clips()
     p = v.prepare(clips)
-    # Canonical role categories only; missing/unknown roles use train majority.
-    p = replace(p,rows=tuple(replace(r,role="witness" if r.role=="toy_witness" else "defendant")
-                             for r in p.rows))
+    # Explicit fixture vocabulary: a new role must be reviewed, not silently
+    # classified. Preserve the historical toy receipt over canonical rows.
+    role_map = {"toy_witness":"witness", "toy_other":"defendant"}
+    p = canonicalize_roles(p,role_map,expected_role_map_sha=canonical_digest(role_map))
     labels = {r.index:labels[r.index] for r in p.rows}
     plan = freeze_folds(p,labels,require_support=False)
     report = _diagnostic(p,labels,plan,expected_plan_sha=canonical_digest(plan),require_support=False)

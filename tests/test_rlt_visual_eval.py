@@ -38,6 +38,7 @@ class EvalProtocol(unittest.TestCase):
         self.assertEqual(result["protocols"]["component"]["max_group_overlap"]["component"],0)
         self.assertEqual(result["protocols"]["alternate"]["max_group_overlap"]["component"],0)
         self.assertEqual(result["eligible"],len(labels))
+        self.assertEqual(result["roles"],{"witness":0,"defendant":0,"unknown":len(labels)})
         self.assertEqual(result["fold_receipt_sha256"],sha)
         self.assertNotIn("partitions",result)
         self.assertNotIn("support",result)
@@ -46,6 +47,16 @@ class EvalProtocol(unittest.TestCase):
         role = e._fit_arm(p,labels,plan,"random","role",coins)
         majority = e._fit_arm(p,labels,plan,"random","majority",coins)
         self.assertEqual(role,majority)
+
+    def test_synthetic_preflight_rejects_new_fixture_role_before_fit(self):
+        clips,labels=v.synthetic_clips()
+        p=v.prepare(clips)
+        r=p.rows[0]
+        changed=dataclasses.replace(p,rows=(dataclasses.replace(r,role="toy_unreviewed"),*p.rows[1:]))
+        with patch.object(v,"prepare",return_value=changed), patch.object(e,"_diagnostic") as fit:
+            with self.assertRaisesRegex(ValueError,"unmapped raw role"):
+                e.synthetic_preflight()
+            fit.assert_not_called()
 
     def test_role_map_and_blind_receipt(self):
         clips,labels=v.synthetic_clips()
