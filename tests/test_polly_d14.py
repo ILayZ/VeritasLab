@@ -40,6 +40,8 @@ class D14Tests(unittest.TestCase):
             d.verify_candidate(PROTOCOL.read_bytes()+b"\n", d.PROTOCOL_HEAD)
         with self.assertRaises(d.Blocked):
             d.verify_candidate(PROTOCOL.read_bytes(), "0"*40)
+        with self.assertRaises(d.Blocked):
+            d.verify_candidate(PROTOCOL.read_bytes(), "295744a5726646eb5c1d0ca902119643dbe03604")
 
     def test_times(self):
         cases = {"60:00": 3600, "1:00:00": 3600, "120:59:59": 435599, " 000:00 ": 0,
@@ -201,6 +203,61 @@ class D14Tests(unittest.TestCase):
         self.assertAlmostEqual(flipped["primary"]["contrast"], -.125)
         for actual, expected in zip(flipped["primary_inference"]["bootstrap_ci_95"], expected_ci[::-1]):
             self.assertAlmostEqual(actual, -expected)
+
+    def _decision_rows(self, scores):
+        rows = []
+        for i, score in enumerate(scores):
+            fs, ts = ("2:00","1:00") if score == 1 else ("1:00","2:00") if score == 0 else ("1:00","1:00")
+            for j, (label, start) in enumerate(zip(("F","T"),(fs,ts))):
+                rows.append({"row_key": f"SYNTH-DECISION-{i}-{j}",
+                             "subject_name": f"SYNTH-DECISION-{i}",
+                             "video_url": f"https://youtu.be/SYNTH{i:06d}",
+                             "clip_start": start, "clip_end": "3:00", "label": label,
+                             "verification_url": "", "clip_sha256": f"{2*i+j+1:064x}"})
+        return rows
+
+    def test_exact_sign_is_exclusive_decision_rule(self):
+        later = analyze(self._decision_rows([1]*6))
+        earlier = analyze(self._decision_rows([0]*6))
+        self.assertEqual(later["primary_decision"], "SHIFT_F_LATER")
+        self.assertEqual(earlier["primary_decision"], "SHIFT_F_EARLIER")
+        self.assertEqual(later["primary_inference"]["exact_sign_p"], .03125)
+        self.assertEqual(earlier["primary_inference"]["exact_sign_p"], .03125)
+        self.assertEqual(d._primary_decision(.05, .1), "SHIFT_F_LATER")
+        self.assertEqual(d._primary_decision(.0500001, .1), "INSUFFICIENT_EVIDENCE_OF_SHIFT")
+        self.assertEqual(d._primary_decision(None, 0), "DESCRIPTIVE_ONLY")
+        # C-07 counterexample: the descriptive bootstrap excludes zero
+        # while exact sign test is > .05. No significant conclusion is allowed.
+        discordant = analyze(self._decision_rows([1]*37+[0]*22))
+        self.assertGreater(discordant["primary_inference"]["bootstrap_ci_95"][0], 0)
+        self.assertGreater(discordant["primary_inference"]["exact_sign_p"], .05)
+        self.assertEqual(discordant["primary_decision"], "INSUFFICIENT_EVIDENCE_OF_SHIFT")
+        self.assertIn("does not establish absence", discordant["primary_decision_note"])
+        # A stronger sensitivity slice may not override the primary test.
+        rows = self._decision_rows([1]*6+[0]*6)
+        for row in rows[12:]:
+            row["clip_end"] = row["clip_start"]
+        sensitivity = analyze(rows)
+        self.assertEqual(sensitivity["valid_end"]["contrast"], .5)
+        self.assertEqual(sensitivity["primary_decision"], "INSUFFICIENT_EVIDENCE_OF_SHIFT")
+
+    def test_degenerate_intervals_and_independence_caveat(self):
+        for scores in ([1], [1]*3, [.5]*3):
+            result = analyze(self._decision_rows(scores))
+            ci = result["primary_inference"]
+            self.assertEqual(ci["bootstrap_ci_95"][0], ci["bootstrap_ci_95"][1])
+            self.assertEqual(ci["bootstrap_ci_status"], "UNINFORMATIVE_DEGENERATE")
+            self.assertIn("metadata may be erroneous", ci["bootstrap_ci_independence_caveat"])
+        ties = analyze(self._decision_rows([.5]*3))
+        self.assertEqual(ties["primary_decision"], "DESCRIPTIVE_ONLY")
+        for status in ("UNKNOWN","FAILED"):
+            result = analyze(self._decision_rows([1]*6), independence=status)
+            self.assertEqual(result["primary_decision"], "DESCRIPTIVE_ONLY")
+            self.assertEqual(result["primary_inference"]["bootstrap_ci_status"], "UNAVAILABLE")
+        empty = analyze([])
+        self.assertEqual(empty["primary_decision"], "DESCRIPTIVE_ONLY")
+        variable = analyze(self._decision_rows([1,0,.5]))
+        self.assertEqual(variable["primary_inference"]["bootstrap_ci_status"], "DESCRIPTIVE_ONLY")
 
     def test_numpy_version_mismatch_is_blocked(self):
         with patch.object(np, "__version__", "2.3.4"):

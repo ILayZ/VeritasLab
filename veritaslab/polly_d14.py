@@ -16,8 +16,8 @@ import re
 import unicodedata
 from urllib.parse import parse_qs, urlsplit
 
-PROTOCOL_HEAD = "295744a5726646eb5c1d0ca902119643dbe03604"
-PROTOCOL_SHA256 = "cf28d4413ed1f174215563cf114b7da6e27fdb72f473391bb442f42b1c208a8b"
+PROTOCOL_HEAD = "1e78788507928c4e89a12c47a13508ec6af6f70c"
+PROTOCOL_SHA256 = "e7c4eac6986003ef913dab25678707706820ebcff4b53fa5b13950585ce732e9"
 OFFICIAL_DATASET_SHA256 = "5cb2ea3fc9d47ed4e2d4c1b232ffafd0f75a155866636a78a58d024c1b5cd12c"
 NUMPY_VERSION = "2.3.5"
 SEED = 20261228
@@ -276,6 +276,25 @@ def _inference(scores, blocked):
             "exact_sign_p": p}
 
 
+def _primary_decision(p: float | None, contrast: float | None) -> str:
+    """A-14: exclusive exact-sign test decision, never the CI or sensitivity."""
+    if p is None:
+        return "DESCRIPTIVE_ONLY"
+    if p > 0.05:
+        return "INSUFFICIENT_EVIDENCE_OF_SHIFT"
+    if contrast is None or contrast == 0:
+        raise Blocked("inconsistent_primary_decision")
+    return "SHIFT_F_LATER" if contrast > 0 else "SHIFT_F_EARLIER"
+
+
+def _describe_interval(interval: list[float] | None) -> str:
+    if interval is None:
+        return "UNAVAILABLE"
+    if interval[0] == interval[1]:
+        return "UNINFORMATIVE_DEGENERATE"
+    return "DESCRIPTIVE_ONLY"
+
+
 def analyze_synthetic(bundle: SyntheticBundle, receipt: dict, *, protocol: bytes,
                       protocol_head: str) -> dict:
     """Only marked fictional JSON fixtures; no real CSV/manifest loading."""
@@ -334,6 +353,14 @@ def analyze_synthetic(bundle: SyntheticBundle, receipt: dict, *, protocol: bytes
             sep.append(score)
     if not primary:
         blockers.add("no_primary_pairs")
+    primary_summary = _summary(primary)
+    inference = _inference(primary, blockers)
+    decision = _primary_decision(inference["exact_sign_p"], primary_summary["contrast"])
+    inference["bootstrap_ci_status"] = _describe_interval(inference["bootstrap_ci_95"])
+    inference["bootstrap_ci_independence_caveat"] = (
+        "Person matching using only metadata may be erroneous; "
+        "recording independence also requires documented label-blind review."
+    )
     return {
         "status": "SYNTHETIC_ONLY_REAL_D13_BLOCKED",
         "raw_label_is_ground_truth": False,
@@ -344,12 +371,15 @@ def analyze_synthetic(bundle: SyntheticBundle, receipt: dict, *, protocol: bytes
         "invalid_start_pairs": len(pairs) - len(primary),
         "invalid_end_pairs": len(primary) - len(end),
         "overlap_pairs": len(end) - len(sep),
-        "primary": _summary(primary),
+        "primary": primary_summary,
         "valid_end": _summary(end),
         "nonoverlap": _summary(sep),
         "independence_status": independence,
         "inference_blockers": sorted(blockers),
-        "primary_inference": _inference(primary, blockers),
+        "primary_inference": inference,
+        "primary_decision": decision,
+        "primary_decision_rule": "EXACT_TWO_SIDED_SIGN_TEST_P_LE_0_05",
+        "primary_decision_note": "Insufficient evidence does not establish absence of shift.",
         "verification_url_presence_all_rows": verification,
     }
 
