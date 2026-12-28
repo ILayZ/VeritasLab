@@ -288,6 +288,7 @@ def balance(data: dict, input_sha256: str) -> dict:
         'schema': 'veritaslab.question-panel.balance.v1',
         'input_manifest_sha256': input_sha256,
         'strict_eligible_unseen_speakers': summary['strict_eligible_unseen_speakers'],
+        # Inventory counts, not independent clusters: one speaker can link several events.
         'strict_eligible_events': len(speakers_by_event),
         'strict_eligible_interviewers': len(interviewers),
         'max_speakers_in_one_event': max(map(len, speakers_by_event.values()), default=0),

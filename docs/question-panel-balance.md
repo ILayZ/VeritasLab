@@ -11,9 +11,15 @@ python -m veritaslab.question_panel /private/manifest.json --balance
 | Field | Meaning |
 |---|---|
 | `contradicted_longer_share` | How often the contradicted answer is the longer one, for words and duration. This is the paired accuracy of a rule that ignores content. 0.5 is balanced; near 0 or 1, length alone separates the labels. |
-| `strict_eligible_events` | Number of distinct events behind the eligible speakers. Use events, not only speakers, as clusters when they are shared. |
+| `strict_eligible_events` | Inventory count of distinct events behind the eligible speakers. It is not the number of independent clusters (see below). |
 | `max_speakers_in_one_event` | Size of the largest event. |
 | `strict_eligible_interviewers` | Number of distinct interviewers. |
+
+**Before splitting or resampling**, join all records connected by a speaker, event,
+source or known duplicate, directly or through other records. Use each connected
+group as one cluster. A speaker who appears in two events links them, so
+bootstrapping event IDs alone would split that speaker. This report does not count
+connected groups yet.
 
 - Only strictly eligible pairs count. Each speaker has equal weight, and equal lengths count as half.
 - With fewer than 10 eligible speakers the shares are `null`, because a small panel could reveal individual labels.
