@@ -99,7 +99,8 @@ class LengthCaliperCounterexample(unittest.TestCase):
         self.assertEqual(longer_answer_accuracy(balanced), .5)
         a, b = aggregate(confounded, DIGEST), aggregate(balanced, DIGEST)
         self.assertEqual(a["strict_eligible_unseen_speakers"], SPEAKERS)
-        # GAP: fully confounded panel is admitted, with a report identical to balanced.
+        # GAP: fully confounded panel is admitted, with the same admission and attrition
+        # statistics as balanced. Both get one placeholder DIGEST, so provenance is not compared.
         self.assertTrue(a["benchmark_ready"])
         self.assertEqual(a, b)
 
