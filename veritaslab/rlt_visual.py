@@ -197,7 +197,7 @@ def _memberships(clips, hashes):
     return groups
 
 
-def _duplicates(clips, hashes):
+def _duplicates(clips, hashes, *, observations=None):
     groups = defaultdict(list)
     for i,g in enumerate(_components(clips,_exact_keys(clips,hashes))):
         groups[g].append(i)
@@ -206,10 +206,11 @@ def _duplicates(clips, hashes):
     def signature(i):
         c = clips[i]
         origin = c.frames[0].at_ms if c.frames else None
-        observations = tuple((f.at_ms-origin if f.at_ms is not None and origin is not None else f.at_ms,
-                              f.faces,f.captions,f.captions_reviewed,f.target_reviewed,f.mask_reviewed)
-                             for f in c.frames)
-        return (c.speaker,c.case,c.source,c.role,c.duration_ms,hashes[i],observations)
+        observed = (observations[i] if observations is not None else
+                    tuple((f.at_ms-origin if f.at_ms is not None and origin is not None else f.at_ms,
+                           f.faces,f.captions,f.captions_reviewed,f.target_reviewed,f.mask_reviewed)
+                          for f in c.frames))
+        return (c.speaker,c.case,c.source,c.role,c.duration_ms,hashes[i],observed)
 
     for ids in groups.values():
         if len(ids)<2:
@@ -365,8 +366,14 @@ def _background(slots, pairs, resize, min_unmasked):
     if any(len(f.pixels)!=height or len(f.pixels[0])!=width for f in present):
         return None, "background_shape_changed"
     boxes = {b for f in present for b in (*f.faces,*f.captions)}
-    mask = tuple(tuple(any(b.contains(x,y) for b in boxes) for x in range(width)) for y in range(height))
-    unmasked = sum(not v for row in mask for v in row)
+    # Rasterize the same union by rectangle slices: O(area + covered area)
+    # instead of checking every rectangle for every pixel.
+    mask = [bytearray(width) for _ in range(height)]
+    for b in boxes:
+        fill = b"\x01" * (b.x1-b.x0)
+        for y in range(b.y0,b.y1):
+            mask[y][b.x0:b.x1] = fill
+    unmasked = sum(row.count(0) for row in mask)
     if not unmasked or unmasked/(width*height)<min_unmasked:
         return None, "insufficient_unmasked_background"
     transformed = {}
