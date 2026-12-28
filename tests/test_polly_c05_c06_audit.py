@@ -7,16 +7,17 @@ Strictly synthetic RFC-2606 (.invalid) data only; no real POLLY records or media
 from __future__ import annotations
 
 import copy
+import importlib.util
+import json
 import random
 import unittest
 
-try:
+# Only skip when the sibling module is genuinely absent, not if its import fails.
+HAS_POLLY_SELECTION = importlib.util.find_spec("veritaslab.polly_selection") is not None
+if HAS_POLLY_SELECTION:
     from veritaslab import polly_selection as ps
-
-    HAS_POLLY_SELECTION = True
-except ImportError:  # pragma: no cover - when running on develop prior to PR #108
+else:
     ps = None  # type: ignore[assignment]
-    HAS_POLLY_SELECTION = False
 
 
 def _row(
@@ -31,7 +32,7 @@ def _row(
     **extra: object,
 ) -> dict[str, object]:
     out: dict[str, object] = {
-        "subject_name": subject,
+        "subject_name": f"SYNTH_{subject}",
         "video_url": url,
         "clip_start": start,
         "clip_end": end,
@@ -84,12 +85,23 @@ class PollyC05StandaloneTests(unittest.TestCase):
             _row("H_S4", "https://synthetic.invalid/watch?v=h04", "2:30", "2:50", "T", "", language="de"),
         ]
         # External ground truth (must stay outside observable contrast).
-        truth_scenario_a = {("H_S1", "F"): True, ("H_S1", "T"): False}
-        truth_scenario_b = {("H_S1", "F"): False, ("H_S1", "T"): True}
-        self.assertNotEqual(truth_scenario_a, truth_scenario_b)
+        truth_scenario_a = {
+            (r["subject_name"], r["label"]): r["label"] == "F"
+            for r in observable_rows
+        }
+        truth_scenario_b = {key: not value for key, value in truth_scenario_a.items()}
+        self.assertEqual(len(truth_scenario_a), 8)
+        self.assertEqual(set(truth_scenario_a), set(truth_scenario_b))
+        self.assertTrue(all(truth_scenario_a[k] != truth_scenario_b[k] for k in truth_scenario_a))
 
-        est_a = _observable_contrast(copy.deepcopy(observable_rows))
-        est_b = _observable_contrast(copy.deepcopy(observable_rows))
+        world_a = {"observed": copy.deepcopy(observable_rows), "truth": truth_scenario_a}
+        world_b = {"observed": copy.deepcopy(observable_rows), "truth": truth_scenario_b}
+        self.assertEqual(
+            json.dumps(world_a["observed"], sort_keys=True),
+            json.dumps(world_b["observed"], sort_keys=True),
+        )
+        est_a = _observable_contrast(world_a["observed"])
+        est_b = _observable_contrast(world_b["observed"])
         self.assertAlmostEqual(est_a, 0.25)
         self.assertEqual(est_a, est_b)
 
@@ -127,24 +139,34 @@ class PollyC06IntegrationAuditTests(unittest.TestCase):
 
         rows_no_vurl = [dict(r, verification_url="") for r in rows]
         rep2 = ps.analyze_polly_selection(rows_no_vurl, bootstrap_resamples=100, bootstrap_seed=7)
-        self.assertEqual(rep["pair_order_min_digests"], rep2["pair_order_min_digests"])
+        self.assertEqual(rep["pair_order_sequence_sha256"], rep2["pair_order_sequence_sha256"])
+        self.assertNotIn("pair_order_min_digests", rep)
+        self.assertEqual(rep["inference"], rep2["inference"])
+        self.assertEqual(rep["leakage_positive_control"]["verification_url_presence_all_rows"],
+                         {"F": {"present": 2, "absent": 0}, "T": {"present": 0, "absent": 2}})
+        self.assertFalse(rep["raw_label_is_ground_truth"])
+        self.assertEqual(rep["claim_factuality_status_all"], "U")
         self.assertEqual(rep["primary_contrast"], rep2["primary_contrast"])
 
         with self.assertRaises(ValueError):
             ps.analyze_polly_selection([dict(r, transcript="leak") for r in rows], bootstrap_resamples=100)
 
-    def test_c06_ce1_youtube_nocookie_alias_bypass(self) -> None:
+    def test_c06_ce1_youtube_nocookie_alias_blocks_inference(self) -> None:
         rows = [
-            _row("Y1", "https://www.youtube.com/watch?v=SameClip99", "2:00", "2:20", "F"),
-            _row("Y1", "https://www.youtube.com/watch?v=SameClip99", "1:00", "1:20", "T"),
-            _row("Y2", "https://www.youtube-nocookie.com/embed/SameClip99", "3:00", "3:20", "F"),
-            _row("Y2", "https://www.youtube-nocookie.com/embed/SameClip99", "1:30", "1:50", "T"),
+            _row("Y1", "https://www.youtube.com/watch?v=synth_test_SameClip99", "2:00", "2:20", "F"),
+            _row("Y1", "https://www.youtube.com/watch?v=synth_test_SameClip99", "1:00", "1:20", "T"),
+            _row("Y2", "https://www.youtube-nocookie.com/embed/synth_test_SameClip99", "3:00", "3:20", "F"),
+            _row("Y2", "https://www.youtube-nocookie.com/embed/synth_test_SameClip99", "1:30", "1:50", "T"),
         ]
         rep = ps.analyze_polly_selection(rows, bootstrap_resamples=100, bootstrap_seed=7)
-        self.assertEqual(rep["independence_checks"]["shared_canonical_sources"], 0)
-        self.assertFalse(rep["independence_checks"]["inference_blocked"])
+        self.assertEqual(rep["denominators"]["primary_valid_pairs"], 2)
+        self.assertEqual(rep["independence_checks"]["cross_pair_aliased_sources"], 1)
+        self.assertEqual(rep["independence_checks"]["shared_canonical_sources"], 1)
+        self.assertTrue(rep["independence_checks"]["inference_blocked"])
+        self.assertEqual(rep["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
+        self.assertEqual(rep["inference"]["exact_two_sided_sign_test"]["status"], "BLOCKED")
 
-    def test_c06_ce2_three_rows_denominator_mismatch(self) -> None:
+    def test_c06_ce2_three_rows_denominator_reconciliation(self) -> None:
         rows = [
             _row("S_THREE", "https://synthetic.invalid/watch?v=s3", "1:00", "1:20", "F"),
             _row("S_THREE", "https://synthetic.invalid/watch?v=s3", "2:00", "2:20", "T"),
@@ -153,15 +175,27 @@ class PollyC06IntegrationAuditTests(unittest.TestCase):
             _row("S_OK1", "https://synthetic.invalid/watch?v=ok1", "1:00", "1:20", "T"),
         ]
         rep = ps.analyze_polly_selection(rows, bootstrap_resamples=100, bootstrap_seed=7)
-        self.assertEqual(rep["denominators"]["total_rows"], 5)
-        self.assertEqual(rep["exclusions"]["pairing"], {"not_two_rows": 1})
+        denom = rep["denominators"]
+        self.assertEqual(denom["total_rows"], 5)
+        self.assertEqual(rep["exclusions"]["pairing"], {"not_two_rows": 3})
+        self.assertEqual(denom["pairing_excluded_rows"], 3)
+        self.assertEqual(denom["eligible_literal_pairs"], 1)
+        self.assertEqual(denom["total_rows"], 2 * denom["eligible_literal_pairs"] + denom["pairing_excluded_rows"])
 
-    def test_c06_ce3_sensitivity_missing_inference(self) -> None:
+    def test_c06_sensitivity_keeps_separate_denominators(self) -> None:
         rep = ps.analyze_polly_selection(
             ps.generate_synthetic_rows("baseline"), bootstrap_resamples=100, bootstrap_seed=7
         )
-        self.assertNotIn("bootstrap_ci_95", rep["sensitivity_valid_end_contrast"])
-        self.assertNotIn("bootstrap_ci_95", rep["sensitivity_non_overlap_contrast"])
+        # No assertion about absence/presence of inference on subsets: A-13
+        # must freeze that rule. Lock only the separate attrition accounting.
+        denom = rep["denominators"]
+        self.assertEqual(denom["primary_valid_pairs"], 4)
+        self.assertEqual(denom["sensitivity_valid_end_pairs"], 3)
+        self.assertEqual(denom["sensitivity_non_overlap_pairs"], 2)
+        self.assertEqual(rep["primary_contrast"]["n"], 4)
+        self.assertEqual(rep["sensitivity_valid_end_contrast"]["n"], 3)
+        self.assertEqual(rep["sensitivity_non_overlap_contrast"]["n"], 2)
+        self.assertAlmostEqual(rep["primary_contrast"]["estimate_minus_half"], 0.125)
 
 
 if __name__ == "__main__":
