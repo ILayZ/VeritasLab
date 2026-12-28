@@ -2,7 +2,8 @@
 
 The layout imitates published RLT totals (121 clips, 56 speakers, 32 trials) and tries
 to link trials through up to three speakers. Two worlds:
-  noise        features carry nothing, so a "confirmed drop" is a false positive;
+  noise        features carry nothing, so any drop comes from fold composition or chance.
+               The drop can be real here, so this is not the rule's type I error rate;
   fingerprint  features identify the trial only, so random folds leak its label.
 LARGEST=33 instead gives one trial 33 clips and no links, the shape found in D-09.
 Needs the `experiments` extra.
