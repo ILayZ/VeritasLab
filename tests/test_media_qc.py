@@ -101,8 +101,25 @@ class PureChecks(unittest.TestCase):
             raw.write_bytes(bytes(q.FRAME_BYTES))
             row, flags = {"reported_primary_video_frames": 2}, set()
             q._video_metrics(raw, row, flags)
-            self.assertIn("video_decode_frame_count_mismatch", flags)
-            self.assertFalse(row.get("video_decode_ok", False))
+            self.assertEqual(row["frame_count_metadata_difference"], 1)
+            self.assertTrue(row["video_decode_ok"])
+            # Metadata count may include non-displayable edit-list packets.
+            # Exact independent decode agreement must not be a false failure.
+            with patch.object(q, "_count_frames", return_value=1):
+                q._verify_video_count(raw, 0, 30, row, flags)
+            self.assertEqual(flags, set())
+            self.assertEqual(row["frame_count_recheck_status"], "decoded_counts_agree_metadata_differs")
+            self.assertTrue(row["video_decode_ok"])
+            with patch.object(q, "_count_frames", return_value=2):
+                q._verify_video_count(raw, 0, 30, row, flags)
+            self.assertIn("video_decode_frame_count_disagrees", flags)
+            self.assertFalse(row["video_decode_ok"])
+            flags.clear()
+            row["video_decode_ok"] = True
+            with patch.object(q, "_count_frames", side_effect=subprocess.TimeoutExpired("synthetic", 1)):
+                q._verify_video_count(raw, 0, 30, row, flags)
+            self.assertEqual(flags, {"video_frame_count_recheck_unavailable"})
+            self.assertEqual(row["frame_count_recheck_status"], "unavailable")
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "local ffmpeg/ffprobe needed")
@@ -117,6 +134,7 @@ class SyntheticMedia(unittest.TestCase):
         cls.cover = cls.root/"cover.png"
         cls.cover_only = cls.root/"cover-only.mp4"
         cls.with_cover = cls.root/"with-cover.mp4"
+        cls.edit_list = cls.root/"edit-list.mp4"
 
         def create(*args):
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-threads", "1",
@@ -126,6 +144,11 @@ class SyntheticMedia(unittest.TestCase):
             create("-f", "lavfi", "-i", "testsrc2=size=128x72:rate=10:duration=2",
                    "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=8000:duration={audio_s}",
                    "-c:v", "mpeg4", "-c:a", "aac", "-movflags", "+faststart", path)
+        preroll = cls.root/"preroll.mp4"
+        create("-f", "lavfi", "-i", "testsrc2=size=128x72:rate=10:duration=4",
+               "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=8000:duration=4",
+               "-c:v", "mpeg4", "-g", "40", "-c:a", "aac", preroll)
+        create("-ss", "0.6", "-i", preroll, "-t", "2", "-c", "copy", cls.edit_list)
         create("-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1", "-c:v", "png", "-threads", "1", cls.cover)
         create("-i", cls.normal, "-i", cls.cover, "-map", "0:v:0", "-map", "0:a:0", "-map", "1:v:0",
                "-c", "copy", "-disposition:v:1", "attached_pic", cls.with_cover)
@@ -231,6 +254,17 @@ class SyntheticMedia(unittest.TestCase):
         self.assertIn("no_moving_video_stream", r["flags"])
         self.assertFalse(r["video_decode_ok"])
         self.assertTrue(r["audio_decode_ok"])
+
+    def test_actual_edit_list_preroll_not_false_integrity_failure(self):
+        h = self.copy(self.edit_list)
+        self.write_manifest([h])
+        r = self.audit()[0]
+        self.assertGreater(r["reported_primary_video_frames"], r["decoded_primary_video_frames"])
+        self.assertEqual(r["independent_ffprobe_decoded_frames"], r["decoded_primary_video_frames"])
+        self.assertEqual(r["frame_count_recheck_status"], "decoded_counts_agree_metadata_differs")
+        self.assertTrue(r["video_decode_ok"])
+        self.assertTrue(r["audio_decode_ok"])
+        self.assertNotEqual(r["status"], "integrity_failed")
 
     def test_real_av_stream_duration_mismatch(self):
         h = self.copy(self.short_audio)
