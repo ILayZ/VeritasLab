@@ -48,6 +48,9 @@ has been opened or used by the adapter.
   deliberately does not choose the final A-11 toolchain.
 - All decoded pixel hashes contribute to sequence identity and the pixel
   overlap diagnostic, including frames outside the selected 5 Hz slots.
+  The streaming equal_pts_ignored counter covers the full decoded
+  sequence, whereas the legacy D-10 counter covers supplied selected
+  frames only; do not compare these counts as identical populations.
   Per-frame relative PTS and selected review observations are retained
   compactly. Component construction still precedes exclusion, including
   conflicting duplicate groups and discarded bridge clips.

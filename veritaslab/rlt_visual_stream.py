@@ -164,6 +164,8 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe",
     marker = re.compile(r"\bn:\s*(\d+)\s+pts:\s*(-?\d+|NOPTS)\b.*?\bs:(\d+)x(\d+)\b")
     time_base = re.compile(r"config in time_base:\s*(\d+/\d+)")
     duration_marker = re.compile(r"\bduration:\s*(\d+|NOPTS)\b")
+    # Keep -loglevel level+info above: the severity prefix is required by
+    # this guard, including the exit-zero FFmpeg decoder-error case.
     error_marker = re.compile(r"\[(?:error|fatal|panic)\]", re.I)
     corrupt_warning = re.compile(r"\bcorrupt(?:ed|ion)?\b|decoder thread returned error", re.I)
 
