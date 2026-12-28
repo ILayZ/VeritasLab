@@ -285,6 +285,32 @@ class D14Tests(unittest.TestCase):
             with self.assertRaisesRegex(d.Blocked, "^duplicate_input_key$"):
                 d.analyze_synthetic(bad, d.synthetic_receipt(bad), protocol=PROTOCOL.read_bytes(), protocol_head=d.PROTOCOL_HEAD)
 
+    def test_subject_edge_whitespace_is_stripped_for_pairing(self):
+        rows = d.demo_rows()[:2]
+        baseline = analyze(rows)
+        self.assertEqual(baseline["structural_pairs"], 1)
+        for side in (0, 1):
+            padded = copy.deepcopy(rows)
+            padded[side]["subject_name"] = " \t" + padded[side]["subject_name"] + "\n "
+            with self.subTest(side=side):
+                self.assertEqual(analyze(padded), baseline)
+        for row in rows:
+            row["subject_name"] = " \t "
+        self.assertEqual(analyze(rows)["structural_pairs"], 0)
+
+    def test_video_url_edge_whitespace_is_stripped_literally(self):
+        rows = d.demo_rows()[:2]
+        baseline = analyze(rows)
+        self.assertEqual(baseline["structural_pairs"], 1)
+        for side in (0, 1):
+            padded = copy.deepcopy(rows)
+            padded[side]["video_url"] = " \t" + padded[side]["video_url"] + "\n "
+            with self.subTest(side=side):
+                self.assertEqual(analyze(padded), baseline)
+        for row in rows:
+            row["video_url"] = " \t "
+        self.assertEqual(analyze(rows)["structural_pairs"], 0)
+
     def test_speaker_alias_collision(self):
         rows = d.demo_rows()
         for row in rows[-2:]:
