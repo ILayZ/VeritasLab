@@ -8,6 +8,7 @@ import random
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from veritaslab import polly_d14 as d
@@ -23,7 +24,9 @@ def analyze(rows=None, independence="CONFIRMED"):
 
 class D14Tests(unittest.TestCase):
     def test_candidate_pin_and_cli(self):
-        self.assertEqual(hashlib.sha256(PROTOCOL.read_bytes()).hexdigest(), d.PROTOCOL_SHA256)
+        candidate = PROTOCOL.read_bytes()
+        self.assertEqual(hashlib.sha256(candidate).hexdigest(), d.PROTOCOL_SHA256)
+        self.assertIn(f"SHA-256 dataset.csv: {d.OFFICIAL_DATASET_SHA256}".encode(), candidate)
         result = subprocess.run([sys.executable, "-m", "veritaslab.polly_d14", "--synthetic", "demo",
                                  "--protocol", str(PROTOCOL), "--protocol-head", d.PROTOCOL_HEAD],
                                 check=True, capture_output=True, text=True)
@@ -180,6 +183,19 @@ class D14Tests(unittest.TestCase):
             altered = replace(bundle, **{changed:getattr(bundle,changed)+b" "})
             with self.assertRaises(d.Blocked):
                 d.analyze_synthetic(altered, base, protocol=PROTOCOL.read_bytes(), protocol_head=d.PROTOCOL_HEAD)
+
+    def test_unreadable_implementation_fails_closed(self):
+        bundle = d.make_bundle(d.demo_rows())
+        receipt = d.synthetic_receipt(bundle)
+        candidate = PROTOCOL.read_bytes()
+        # Do not let filesystem exceptions disclose source paths or bypass the
+        # fixed aggregate error contract, including at the public API boundary.
+        for error in (PermissionError("private path"), FileNotFoundError("missing path")):
+            with patch.object(d.Path, "read_bytes", side_effect=error):
+                with self.assertRaisesRegex(d.Blocked, "^implementation_source_unreadable$"):
+                    d.implementation_sha256()
+                with self.assertRaisesRegex(d.Blocked, "^implementation_source_unreadable$"):
+                    d.analyze_synthetic(bundle, receipt, protocol=candidate, protocol_head=d.PROTOCOL_HEAD)
 
     def test_input_correspondence_and_strict_synthetic_boundary(self):
         bundle = d.make_bundle(d.demo_rows())

@@ -38,7 +38,10 @@ def sha(data: bytes) -> str:
 
 
 def implementation_sha256() -> str:
-    return sha(Path(__file__).read_bytes())
+    try:
+        return sha(Path(__file__).read_bytes())
+    except OSError:
+        raise Blocked("implementation_source_unreadable") from None
 
 
 def verify_candidate(protocol: bytes, head: str) -> None:
