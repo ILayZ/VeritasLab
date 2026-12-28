@@ -10,6 +10,7 @@ from veritaslab.rlt_visual import (
     Box, Clip, Frame, prepare, motion_features, memberships, audit_partition,
     make_folds, fold_preprocess, synthetic_clips, run_synthetic, sample_slots,
     fixture_resize64, opencv_resize64, detect_boxes, numeric_partitions, interval,
+    d11_support, contrast_status,
 )
 
 
@@ -187,9 +188,14 @@ class VisualQC(unittest.TestCase):
     def test_camera_and_box_motion_can_change_features_without_behavior(self):
         a=frame(0,5)
         b=dataclasses.replace(a,at_ms=200,faces=(Box(3,2,7,6),))
-        self.assertTrue(any(quick([clip(1,frames=(a,b))]).rows[0].face))
+        row=quick([clip(1,frames=(a,b))]).rows[0]
+        self.assertTrue(any(row.face))
+        self.assertEqual(len(row.box),8)
+        self.assertEqual(row.box[0],.125)
         moved=dataclasses.replace(a,at_ms=200,pixels=tuple(row[1:]+row[:1] for row in a.pixels))
-        self.assertTrue(any(quick([clip(1,frames=(a,moved))]).rows[0].face))
+        row=quick([clip(1,frames=(a,moved))]).rows[0]
+        self.assertTrue(any(row.face))
+        self.assertEqual(row.box,(0.,)*8)
 
 
 class GroupAndFit(unittest.TestCase):
@@ -231,6 +237,19 @@ class GroupAndFit(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"partition"):
             fold_preprocess(p,[0,1,2],[2,3],"component","face",SpyScaler)
 
+    def test_support_and_signal_gates_at_exact_boundaries(self):
+        labels=[0]*60+[1]*20
+        groups=list(range(24))*3+list(range(8))
+        self.assertTrue(d11_support(labels,groups))
+        self.assertFalse(d11_support(labels[:-1],groups[:-1]))
+        self.assertFalse(d11_support([0]*61+[1]*19,groups))
+        self.assertFalse(d11_support(labels,[i%23 for i in range(80)]))
+        self.assertEqual(contrast_status([.5,.7],[.01,.2],.2,[.01,.4]),"initial_signal_not_established")
+        self.assertEqual(contrast_status([.51,.7],[0.,.2],.2,[.01,.4]),"initial_signal_not_established")
+        self.assertEqual(contrast_status([.51,.7],[.01,.2],.1,[.01,.4]),"project_drop_criterion_met")
+        self.assertEqual(contrast_status([.51,.7],[.01,.2],.099,[.01,.4]),"insufficient_direction_evidence")
+        self.assertEqual(contrast_status([.51,.7],[.01,.2],.2,[0.,.4]),"insufficient_direction_evidence")
+
 
 @unittest.skipUnless(importlib.util.find_spec("sklearn"),"optional numeric experiments dependencies")
 class NumericTests(unittest.TestCase):
@@ -261,12 +280,13 @@ class NumericTests(unittest.TestCase):
     def test_synthetic_entry_outputs_aggregate_only(self):
         r=run_synthetic(seeds=(0,),folds=8,bootstrap=100)
         self.assertTrue(r["synthetic_only"])
-        expected={"face","background","role","length","majority","random"}
+        self.assertFalse(r["d11_support_gate_passed"])
+        expected={"face","background","box","role","speaker_lookup","case_lookup","length","majority","random"}
         for protocol in ("random","speaker","component"):
             p=r["protocols"][protocol]
             self.assertEqual(set(p["accuracy"]),expected)
             self.assertEqual(p["n"],r["eligible_clips"])
-            self.assertEqual(p["train_only_preprocessors"],24)
+            self.assertEqual(p["train_only_preprocessors"],32)
         self.assertEqual(r["protocols"]["component"]["overlap"]["component"],0)
         self.assertEqual(len(r["protocols"]["component"]["fold_sizes"]),8)
         self.assertIn("random_minus_component_face_ci",r)
