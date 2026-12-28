@@ -1,0 +1,104 @@
+"""Calibrate the A-09 decision rule on invented data (#81). No real records are read.
+
+The layout imitates published RLT totals (121 clips, 56 speakers, 32 trials) and adds
+three speakers who link trials. Two worlds:
+  noise        features carry nothing, so a "confirmed drop" is a false positive;
+  fingerprint  features identify the trial only, so random folds leak its label.
+Needs the `experiments` extra.
+Usage: python experiments/rlt-replication/noise_check.py {noise,fingerprint} DRAWS [SEEDS]
+"""
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+import os
+import sys
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+import numpy as np
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold, StratifiedGroupKFold, StratifiedKFold
+from sklearn.preprocessing import StandardScaler
+
+CLIPS, SPEAKERS, TRIALS, FEATURES, LINKS = 121, 56, 32, 47, 3
+GRID = (.01, .1, 1, 10)
+
+
+def layout(rng):
+    """Return trial, connected component and proxy label for each clip."""
+    home = np.r_[np.arange(TRIALS), rng.integers(0, TRIALS, SPEAKERS - TRIALS)]
+    speaker = np.r_[np.arange(SPEAKERS), rng.integers(0, SPEAKERS, CLIPS - SPEAKERS)]
+    trial = home[speaker]
+    component = np.arange(TRIALS)
+    for who in rng.choice(speaker[SPEAKERS:], LINKS, replace=False):
+        clip = SPEAKERS + np.flatnonzero(speaker[SPEAKERS:] == who)[0]
+        trial[clip] = rng.integers(0, TRIALS)
+        a, b = component[home[who]], component[trial[clip]]
+        component[component == a] = b
+    label = rng.permutation(np.arange(TRIALS) % 2)[trial] ^ (rng.random(CLIPS) < .1)
+    return trial, component[trial], label
+
+
+def fit_predict(x, y, train, test, grid):
+    """Preprocessing sees training rows only; one fit per C shares it."""
+    scaler = StandardScaler().fit(x[train])
+    best = SelectKBest(f_classif, k=20).fit(scaler.transform(x[train]), y[train])
+    a, b = (best.transform(scaler.transform(x[i])) for i in (train, test))
+    return [LogisticRegression(C=c, max_iter=3000).fit(a, y[train]).predict(b) for c in grid]
+
+
+def correctness(x, y, groups, folds, seed):
+    if groups is None:
+        outer = StratifiedKFold(folds, shuffle=True, random_state=seed).split(x, y)
+    else:
+        outer = StratifiedGroupKFold(folds, shuffle=True, random_state=seed).split(x, y, groups)
+    model, majority = np.zeros(len(y)), np.zeros(len(y))
+    for train, test in outer:
+        inner = (StratifiedKFold(5, shuffle=True, random_state=seed).split(x[train], y[train])
+                 if groups is None else GroupKFold(5).split(x[train], y[train], groups[train]))
+        score = np.mean([[(p == y[train][v]).mean() for p in
+                          fit_predict(x, y, train[t], train[v], GRID)] for t, v in inner], axis=0)
+        chosen = GRID[int(np.argmax(score))]
+        model[test] = fit_predict(x, y, train, test, [chosen])[0] == y[test]
+        majority[test] = y[test] == (y[train].mean() > .5)
+    return model, majority
+
+
+def interval(values, groups, rng, resamples=2000):
+    """Percentile interval of the clip mean, resampling whole groups."""
+    _, index = np.unique(groups, return_inverse=True)
+    total, size = np.bincount(index, values), np.bincount(index)
+    pick = rng.integers(0, len(size), (resamples, len(size)))
+    return np.percentile(total[pick].sum(1) / size[pick].sum(1), [2.5, 97.5])
+
+
+def draw(world, seeds, number):
+    rng = np.random.default_rng(number)
+    trial, component, y = layout(rng)
+    x = rng.normal(size=(CLIPS, FEATURES))
+    if world == "fingerprint":
+        x += rng.normal(0, 1.5, (TRIALS, FEATURES))[trial]
+    random = np.mean([correctness(x, y, None, 10, s) for s in range(seeds)], axis=0)
+    grouped = np.mean([correctness(x, y, trial, 8, s) for s in range(seeds)], axis=0)
+    drop = random - grouped
+    low, high = interval(drop[0], component, rng)
+    return (random[0].mean(), grouped[0].mean(), drop[0].mean(), drop[1].mean(),
+            low, high, len(set(component)))
+
+
+if __name__ == "__main__":
+    world, draws = sys.argv[1], int(sys.argv[2])
+    seeds = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+    if world not in ("noise", "fingerprint"):
+        sys.exit("world must be noise or fingerprint")
+    with ProcessPoolExecutor() as pool:
+        r = np.array(list(pool.map(partial(draw, world, seeds), range(draws))))
+    spread = np.percentile(100 * r[:, 2], [2.5, 97.5])
+    print(f"{world}: {draws} draws, {seeds} seeds, median {np.median(r[:, 6]):.0f} components")
+    print(f"  random {100*r[:,0].mean():.1f}%, trial {100*r[:,1].mean():.1f}%, drop "
+          f"{100*r[:,2].mean():+.1f} pp, central 95% [{spread[0]:+.1f}, {spread[1]:+.1f}]; "
+          f"majority drop {100*r[:,3].mean():+.1f} pp")
+    print(f"  interval above zero: {100*(r[:,4] > 0).mean():.1f}%, below zero: "
+          f"{100*(r[:,5] < 0).mean():.1f}%, median width {100*np.median(r[:,5]-r[:,4]):.1f} pp")
+    print(f"  drop >= 10 pp and interval above zero: "
+          f"{100*((r[:,2] >= .1) & (r[:,4] > 0)).mean():.1f}%")
