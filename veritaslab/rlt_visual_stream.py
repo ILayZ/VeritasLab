@@ -16,6 +16,7 @@ from pathlib import Path
 import queue
 import re
 import selectors
+import shutil
 import subprocess
 import threading
 import time
@@ -51,20 +52,89 @@ def file_digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
+def _decoder_path(executable):
+    located = shutil.which(executable)
+    if located is None:
+        raise ValueError("decoder executable not found")
+    return str(Path(located).resolve(strict=True))
+
+
+def decoder_receipt(*, ffmpeg="ffmpeg", ffprobe="ffprobe"):
+    """Identify both tools for a separately frozen decoder policy."""
+    result = {}
+    for name, tool in (("ffmpeg", ffmpeg), ("ffprobe", ffprobe)):
+        path = _decoder_path(tool)
+        version = subprocess.run([path, "-version"], check=True,
+                                 capture_output=True, timeout=30)
+        result[name] = {"sha256": file_digest(path),
+                        "version": version.stdout.decode("utf-8").strip()}
+    return result
+
+
+def _positive_fraction(value):
+    try:
+        fraction = Fraction(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    return fraction if fraction > 0 else None
+
+
+def _stream_end_ms(meta):
+    """Use selected stream timestamps, never container length or nb_frames."""
+    tb = _positive_fraction(meta.get("time_base"))
+    try:
+        duration = _positive_fraction(meta.get("duration_ts"))
+        if tb is not None and duration is not None:
+            start = Fraction(meta["start_pts"])
+            return (start + duration)*tb*1000
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        pass
+    return None
+
+
+def _check_tail(last_pts, last_duration, endpoints, meta):
+    if last_pts is None:
+        raise ValueError("decoder has no final timestamp")
+    # Showinfo's display duration may be absent/zero (e.g. FFV1 in MKV).
+    # In that case the positive nominal frame period is used only as a
+    # provisional local coverage tolerance, never to reconstruct PTS.
+    if last_duration is None or last_duration <= 0:
+        rate = _positive_fraction(meta.get("r_frame_rate"))
+        if rate is None:
+            raise ValueError("decoder final frame duration unavailable")
+        last_duration = 1000/rate
+    end = last_pts + last_duration
+    for expected in endpoints:
+        if abs(end-expected) > last_duration:
+            raise ValueError("decoded tail does not reach declared stream endpoint")
+
+
+def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe",
+                expected_end_ms=None, expected_decoder=None):
     """Yield original-resolution gray bytes with exact rational display PTS.
 
     FFmpeg showinfo is before output timestamp rescaling, with copyts and
     passthrough (no frame duplication/drop). No inferred FPS or OpenCV msec.
     This proposed decoder is tested on generated footage only until frozen.
     Abort the whole preparation on decoder/truncation/ambiguous-stream errors.
+    An exact independently supplied absolute endpoint is required if the
+    selected stream has no duration_ts/start_pts. When supplied in addition
+    to stream metadata, both must agree with the decoded tail within one
+    final-frame period. The receipt and endpoint provenance must be frozen
+    externally for any real-data caller.
     """
     path = Path(path).resolve(strict=True)
     if not path.is_file() or file_digest(path) != expected_sha:
         raise ValueError("video digest mismatch")
+    ffmpeg, ffprobe = _decoder_path(ffmpeg), _decoder_path(ffprobe)
+    if expected_decoder is not None and decoder_receipt(
+            ffmpeg=ffmpeg, ffprobe=ffprobe) != expected_decoder:
+        raise ValueError("decoder receipt mismatch")
     probe = subprocess.run([ffprobe, "-v", "error", "-protocol_whitelist", "file,pipe", "-select_streams", "v",
                             "-show_streams", "-of", "json", str(path)],
                            check=True, capture_output=True, timeout=30)
+    if probe.stderr.strip():
+        raise ValueError("ffprobe reported an error")
     streams = [s for s in json.loads(probe.stdout)["streams"]
                if not s.get("disposition", {}).get("attached_pic", 0)]
     if len(streams) != 1:
@@ -73,7 +143,17 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
     width, height = meta["width"], meta["height"]
     if min(width, height) <= 0:
         raise ValueError("invalid video dimensions")
-    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "info", "-xerror",
+    endpoints = []
+    end = _stream_end_ms(meta)
+    if end is not None:
+        endpoints.append(end)
+    if expected_end_ms is not None:
+        if type(expected_end_ms) not in (int, Fraction):
+            raise ValueError("expected stream endpoint must be exact rational milliseconds")
+        endpoints.append(expected_end_ms)
+    if not endpoints:
+        raise ValueError("declared stream endpoint unavailable")
+    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "level+info", "-xerror",
            "-copyts", "-noautorotate", "-protocol_whitelist", "file,pipe", "-i", str(path), "-map", f"0:{meta['index']}",
            "-an", "-sn", "-dn", "-vf", "format=gray,showinfo",
            "-fps_mode", "passthrough", "-c:v", "rawvideo", "-threads", "1",
@@ -83,6 +163,9 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
     stop = threading.Event()
     marker = re.compile(r"\bn:\s*(\d+)\s+pts:\s*(-?\d+|NOPTS)\b.*?\bs:(\d+)x(\d+)\b")
     time_base = re.compile(r"config in time_base:\s*(\d+/\d+)")
+    duration_marker = re.compile(r"\bduration:\s*(\d+|NOPTS)\b")
+    error_marker = re.compile(r"\[(?:error|fatal|panic)\]", re.I)
+    corrupt_warning = re.compile(r"\bcorrupt(?:ed|ion)?\b|decoder thread returned error", re.I)
 
     def send(value):
         while not stop.is_set():
@@ -97,6 +180,9 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
         try:
             for raw in proc.stderr:
                 line = raw.decode("utf-8", errors="replace")
+                # FFmpeg 6.x can log decoder errors yet return zero.
+                if error_marker.search(line) or ("[warning]" in line and corrupt_warning.search(line)):
+                    raise ValueError("ffmpeg reported a decode error")
                 if "showinfo" not in line:
                     continue
                 m = time_base.search(line)
@@ -107,7 +193,10 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
                     if tb is None or tb <= 0:
                         raise ValueError("missing decoder time base")
                     pts = None if n[2] == "NOPTS" else int(n[2])*tb*1000
-                    send((int(n[1]), pts, int(n[3]), int(n[4])))
+                    duration = duration_marker.search(line)
+                    frame_duration = (int(duration[1])*tb*1000 if duration
+                                      and duration[1] != "NOPTS" else None)
+                    send((int(n[1]), pts, int(n[3]), int(n[4]), frame_duration))
                 elif re.search(r"\bn:\s*\d+\s+pts:", line):
                     raise ValueError("unparsed decoder frame metadata")
         except Exception as exc:
@@ -134,6 +223,7 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
 
     try:
         index = 0
+        last_pts = last_duration = None
         while True:
             try:
                 record = records.get(timeout=60)
@@ -143,16 +233,18 @@ def decode_gray(path, *, expected_sha, ffmpeg="ffmpeg", ffprobe="ffprobe"):
                 break
             if isinstance(record, Exception):
                 raise record
-            n, pts, w, h = record
+            n, pts, w, h, frame_duration = record
             if n != index or (w, h) != (width, height):
                 raise ValueError("decoder order or dimensions changed")
             raw = read_exact(w*h)
             if len(raw) != w*h:
                 raise ValueError("truncated raw frame")
+            last_pts, last_duration = pts, frame_duration
             yield Decoded(pts, w, h, raw)
             index += 1
         if read_exact(1) or proc.wait(timeout=30) != 0:
             raise RuntimeError("unmatched output or ffmpeg failure")
+        _check_tail(last_pts, last_duration, endpoints, meta)
         if file_digest(path) != expected_sha:
             raise ValueError("video changed during decode")
     finally:

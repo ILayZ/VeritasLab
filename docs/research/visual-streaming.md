@@ -12,6 +12,30 @@ has been opened or used by the adapter.
   PTS from the filter's time base (exact Fraction milliseconds), never
   estimates PTS from FPS or OpenCV position. No auto-rotation or output
   frame-rate conversion. Only local file/pipe protocols enabled.
+- Decoder errors are fatal even on exit status zero: reject any FFmpeg
+  error/fatal/panic severity or corruption warning, and any FFprobe
+  error-level stderr. Independently validate the last displayed PTS plus
+  final-frame duration against the selected video stream's
+  start_pts + duration_ts in its rational time base, not nb_frames or
+  container length. For streams without those fields, a separately
+  established exact absolute endpoint in milliseconds is mandatory. If
+  supplied with stream metadata, both are checked. The provisional
+  tolerance is one final-frame period; if showinfo lacks a positive
+  duration, a positive nominal r_frame_rate supplies that period only for
+  the tail check, never to reconstruct display PTS. This check tolerates
+  a single-frame discrepancy and does not guarantee every original frame
+  survived or that metadata itself is accurate. Unavailable endpoint,
+  missing final PTS, unavailable duration/period, decoder error, or
+  longer discrepancy aborts the entire preparation, not a silently
+  shortened row. Whether an individual defective real clip may be
+  excluded instead of aborting the experiment must be approved and
+  frozen label-blind by the protocol owner before real preparation.
+- decoder_receipt() reports exact executable SHA-256 and full -version
+  output for both FFmpeg and FFprobe; expected_decoder, when supplied,
+  is checked before decoding. The real runner must require an externally
+  pinned receipt (including execution environment/shared-library versions,
+  which executable hashes alone cannot establish); the synthetic adapter
+  deliberately does not choose the final A-11 toolchain.
 - All decoded pixel hashes contribute to sequence identity and the pixel
   overlap diagnostic, including frames outside the selected 5 Hz slots.
   Per-frame relative PTS and selected review observations are retained
@@ -40,7 +64,18 @@ python -m unittest discover -s tests -p 'test_rlt_visual*.py' -v
 ```
 
 The generated FFV1 tests cover exact raw gray/PTS equality and a
-nonzero-start variable-rate stream with a deliberate time gap. Additional
+nonzero-start variable-rate stream with a deliberate time gap, with fixture
+endpoints independently known. Generated H.264 MP4 with B-frames tests
+healthy exact PTS, a 300-byte XOR corruption at 60% of the file, an
+error-level stderr message on an independently simulated exit-zero decoder,
+and silent tail mismatch against both stream metadata and an external
+endpoint. In the local FFmpeg 7.1.6 reproduction corrupted MP4 emitted
+decoder errors and exited nonzero (183); the wrapper independently tests
+Claude's reported 6.1.1 exit-zero regression. The exact local receipt is
+FFmpeg SHA-256 `51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983`,
+FFprobe SHA-256 `026397cbb06826b42acfaf121526b77b4b08645ef4dd394a43ac0d0b8233f5b1`;
+both versions 7.1.6-0+deb13u1. These document the synthetic run only,
+not an approved frozen real decoder. Additional
 tests compare D-10 output against streaming, preserve differing
 unsampled-frame identities and duplicate metadata quarantine, reject
 missing/decreasing/out-of-duration PTS, reject changed review pixels/PTS,
@@ -71,7 +106,10 @@ of classification quality or a benchmark of actual RLT durations/codecs.
    the current out_of_clip_pts condition, plus uint8 INTER_AREA rounding
    before normalization. D-10's integer duration is retained provisionally;
    do not silently infer or round real duration. Any changed behavior
-   requires new tests before the real run.
+   requires new tests before the real run. Also freeze endpoint provenance,
+   the tail tolerance / duration fallback, exact decoder receipt, and
+   whether individual decode failures abort the corpus or receive a
+   preregistered exclusion reason. Current adapter aborts on such failures.
 3. Freeze a label-blind manifest (all 121 source files and groups,
    derivative relationships, exact hashes, approved duration and frame
    review plan) with independent reviewed selected-slot target/overlay masks.

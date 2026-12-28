@@ -6,11 +6,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
 import weakref
 
 from veritaslab import rlt_visual as v
-from veritaslab.rlt_visual_stream import Decoded, decode_gray, file_digest, prepare_streams
+from veritaslab.rlt_visual_stream import Decoded, decode_gray, decoder_receipt, file_digest, prepare_streams
 
 
 def metadata(i, **kwargs):
@@ -112,7 +113,7 @@ class StreamChecks(unittest.TestCase):
                             "-vf","setpts=PTS+25+if(gte(N\\,5)\\,10\\,0)", "-fps_mode","passthrough",
                             "-c:v","ffv1",str(path)],
                            input=b"".join(d.gray for d in original), check=True)
-            out = list(decode_gray(path, expected_sha=file_digest(path)))
+            out = list(decode_gray(path, expected_sha=file_digest(path), expected_end_ms=1800))
             self.assertEqual([d.at_ms for d in out],
                              [1000+i*40+(400 if i>=5 else 0) for i in range(10)])
             self.assertEqual([d.gray for d in out],[d.gray for d in original])
@@ -126,14 +127,77 @@ class StreamChecks(unittest.TestCase):
                             "-s","8x8","-r","25","-i","pipe:0","-c:v","ffv1",str(path)],
                            input=b"".join(d.gray for d in original), check=True)
             sha = file_digest(path)
-            decoded = list(decode_gray(path,expected_sha=sha))
+            with self.assertRaisesRegex(ValueError, "endpoint unavailable"):
+                list(decode_gray(path, expected_sha=sha))
+            receipt = decoder_receipt()
+            self.assertEqual(len(receipt["ffmpeg"]["sha256"]), 64)
+            self.assertIn("ffmpeg version", receipt["ffmpeg"]["version"])
+            with self.assertRaisesRegex(ValueError, "receipt mismatch"):
+                list(decode_gray(path, expected_sha=sha, expected_decoder={}))
+            decoded = list(decode_gray(path,expected_sha=sha,
+                                       expected_end_ms=1040, expected_decoder=receipt))
             self.assertEqual(decoded,original)
             c = metadata(1,digest=sha,duration_ms=1040)
-            p = prepare_streams([c],lambda _:decode_gray(path,expected_sha=sha),reviewed,
+            p = prepare_streams([c],lambda _:decode_gray(path,expected_sha=sha,expected_end_ms=1040),reviewed,
                                 min_transitions=1,min_fraction=0)
             self.assertEqual(p.transitions[0],(5,5))
             with self.assertRaisesRegex(ValueError,"digest mismatch"):
                 list(decode_gray(path,expected_sha="0"*64))
+
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg unavailable")
+    def test_h264_bframes_corrupt_tail_and_zero_exit_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"clean.mp4"
+            encoders = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"],
+                                      check=True, capture_output=True, text=True)
+            if " libx264 " not in encoders.stdout:
+                self.skipTest("FFmpeg libx264 encoder unavailable")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=s=160x90:r=25:d=10", "-c:v", "libx264",
+                            "-bf", "3", "-movflags", "+faststart", str(path)], check=True)
+            sha = file_digest(path)
+            clean = list(decode_gray(path, expected_sha=sha))
+            self.assertEqual([frame.at_ms for frame in clean], list(range(0,10000,40)))
+
+            corrupt = Path(tmp)/"corrupt.mp4"
+            content = bytearray(path.read_bytes())
+            at = len(content)*60//100
+            for i in range(at, at+300):
+                content[i] ^= 0x5a
+            corrupt.write_bytes(content)
+            with self.assertRaises((ValueError, RuntimeError, subprocess.CalledProcessError)):
+                list(decode_gray(corrupt, expected_sha=file_digest(corrupt)))
+
+            # Simulate the reported FFmpeg 6.1.1 exit-0 failure independently
+            # of which actual FFmpeg release and encoder implementation CI has.
+            wrapper = Path(tmp)/"decoder-zero-exit"
+            wrapper.write_text(f"#!{sys.executable}\n"
+                "import subprocess, sys\n"
+                f"subprocess.run([{shutil.which('ffmpeg')!r}, *sys.argv[1:]], check=True)\n"
+                "print('[decoder] [error] corrupt decoded frame', file=sys.stderr)\n")
+            wrapper.chmod(0o700)
+            with self.assertRaisesRegex(ValueError, "ffmpeg reported a decode error"):
+                list(decode_gray(path, expected_sha=sha, ffmpeg=wrapper))
+
+            # An independently frozen endpoint cannot be overridden by the
+            # shorter last decoded bin; reject even with perfectly clean logs.
+            with self.assertRaisesRegex(ValueError, "decoded tail"):
+                list(decode_gray(path, expected_sha=sha, expected_end_ms=15000))
+
+            # Simulate silent loss relative to selected-stream metadata,
+            # while preserving genuine clean FFmpeg output and exit status.
+            probe = Path(tmp)/"probe-longer-stream"
+            probe.write_text(f"#!{sys.executable}\n"
+                "import json, subprocess, sys\n"
+                f"r = subprocess.run([{shutil.which('ffprobe')!r}, *sys.argv[1:]], "
+                "check=True, capture_output=True)\n"
+                "p = json.loads(r.stdout)\n"
+                "p['streams'][0]['duration_ts'] *= 2\n"
+                "print(json.dumps(p))\n")
+            probe.chmod(0o700)
+            with self.assertRaisesRegex(ValueError, "decoded tail"):
+                list(decode_gray(path, expected_sha=sha, ffprobe=probe))
 
 
 if __name__ == "__main__":
