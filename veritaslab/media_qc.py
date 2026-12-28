@@ -41,7 +41,7 @@ INTEGRITY_FLAGS = {
     "probe_failed", "probe_timeout", "probe_invalid",
     "no_moving_video_stream", "no_audio_stream",
     "video_decode_failed", "video_decode_timeout", "video_decode_empty",
-    "video_decode_output_limit", "video_decode_frame_count_mismatch", "video_decode_duration_short",
+    "video_decode_output_limit", "video_decode_frame_count_disagrees", "video_decode_duration_short",
     "audio_decode_failed", "audio_decode_timeout", "audio_decode_empty",
     "audio_decode_output_limit", "audio_decode_duration_mismatch",
 }
@@ -54,7 +54,8 @@ FIELDS = [
     "audio_stream_count", "primary_video_codec", "primary_audio_codec", "width", "height",
     "video_start_s", "video_duration_s", "audio_start_s", "audio_duration_s",
     "av_start_gap_s", "av_end_gap_s", "video_decode_ok", "audio_decode_ok",
-    "reported_primary_video_frames", "decoded_primary_video_frames", "decoded_video_timeline_s",
+    "reported_primary_video_frames", "decoded_primary_video_frames", "independent_ffprobe_decoded_frames",
+    "frame_count_metadata_difference", "frame_count_recheck_status", "decoded_video_timeline_s",
     "high_frame_jump_count", "decoded_audio_s", "rms_dbfs", "quiet_100ms_fraction",
     "near_fullscale_pcm_fraction", "semantic_alignment_verified", "eligibility_assessed",
 ]
@@ -289,9 +290,8 @@ def _video_metrics(raw, row, flags):
         return
     row["decoded_primary_video_frames"] = size // FRAME_BYTES
     reported = row.get("reported_primary_video_frames")
-    if reported is not None and row["decoded_primary_video_frames"] != reported:
-        flags.add("video_decode_frame_count_mismatch")
-        return
+    if reported is not None:
+        row["frame_count_metadata_difference"] = reported - row["decoded_primary_video_frames"]
     jumps = 0
     with raw.open("rb") as f:
         prev = f.read(FRAME_BYTES)
@@ -304,6 +304,48 @@ def _video_metrics(raw, row, flags):
     if jumps:
         flags.add("possible_edit_or_camera_motion")
     row["video_decode_ok"] = True
+
+
+def _count_frames(path, index, timeout):
+    # Container nb_frames often counts packets including an edit-list preroll
+    # (not displayable frames). Recount actual decoded frames independently.
+    command = ["ffprobe", "-v", "error", "-protocol_whitelist", "file",
+               "-format_whitelist", FORMATS, "-select_streams", str(index),
+               "-count_frames", "-show_entries", "stream=index,nb_read_frames",
+               "-of", "json", str(path)]
+    proc = subprocess.run(command, capture_output=True, check=True, timeout=timeout)
+    if proc.stderr:
+        raise ValueError("decoder recheck reported errors")
+    streams = json.loads(proc.stdout)["streams"]
+    if len(streams) != 1 or streams[0]["index"] != index:
+        raise ValueError("decoder recheck stream mismatch")
+    count = _positive_int(streams[0].get("nb_read_frames"))
+    if count is None:
+        raise ValueError("decoder recheck unavailable")
+    return count
+
+
+def _verify_video_count(path, index, timeout, row, flags):
+    difference = row.get("frame_count_metadata_difference")
+    if difference is None:
+        row["frame_count_recheck_status"] = "metadata_unavailable"
+        return
+    if difference == 0:
+        row["frame_count_recheck_status"] = "metadata_equal"
+        return
+    try:
+        count = _count_frames(path, index, timeout)
+    except (subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        row["frame_count_recheck_status"] = "unavailable"
+        flags.add("video_frame_count_recheck_unavailable")
+        return
+    row["independent_ffprobe_decoded_frames"] = count
+    if count != row["decoded_primary_video_frames"]:
+        row["frame_count_recheck_status"] = "decoded_counts_disagree"
+        flags.add("video_decode_frame_count_disagrees")
+        row["video_decode_ok"] = False
+    else:
+        row["frame_count_recheck_status"] = "decoded_counts_agree_metadata_differs"
 
 
 def _video_progress_coverage(progress, row, flags):
@@ -418,6 +460,7 @@ def inspect_media(path, tmp, timeout, row, flags):
                 metrics(raw, row, flags)
                 if mode == "video" and row.get("video_decode_ok"):
                     _video_progress_coverage(proc.stdout, row, flags)
+                    _verify_video_count(path, media_streams[0]["index"], timeout, row, flags)
         except subprocess.TimeoutExpired:
             flags.add(f"{mode}_decode_timeout")
         finally:
