@@ -201,7 +201,9 @@ class SyntheticMedia(unittest.TestCase):
         self.assertEqual(r["semantic_alignment_verified"], "False")
         self.assertEqual(r["eligibility_assessed"], "False")
         self.assertEqual(stat.S_IMODE(self.output.stat().st_mode), 0o600)
-        self.assertEqual(Decimal(r["decoded_video_timeline_s"]), Decimal("2"))
+        # FFmpeg 6 reports last frame PTS (1.9s at 10 fps) and FFmpeg 7
+        # may report the end of that frame (2.0s). Both cover the full clip.
+        self.assertLessEqual(abs(Decimal(r["decoded_video_timeline_s"]) - Decimal("2")), Decimal("0.25"))
         with self.assertRaisesRegex(ValueError, "overwrite"):
             self.audit()
 
