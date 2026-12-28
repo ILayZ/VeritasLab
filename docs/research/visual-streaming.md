@@ -30,6 +30,16 @@ has been opened or used by the adapter.
   shortened row. Whether an individual defective real clip may be
   excluded instead of aborting the experiment must be approved and
   frozen label-blind by the protocol owner before real preparation.
+- Decoder success and an endpoint match are not proof of source integrity.
+  Corruption that predates the manifest freeze can decode without an
+  error, with the expected number of frames but altered pixels. In
+  Claude's independent FFmpeg 6.1.1 synthetic re-review of `f8bc9ea`,
+  139/160 mutated copies of one generated H.264 file were rejected;
+  21/160 retained all 250 frames but decoded 1–235 frames differently
+  without an error. This deliberately corrupted single-fixture exercise
+  is not an estimate of real RLT corruption prevalence or detection rate.
+  Manifest SHA-256 binds the verified bytes from the freeze onward; it
+  cannot establish whether those bytes were already corrupted.
 - decoder_receipt() reports exact executable SHA-256 and full -version
   output for both FFmpeg and FFprobe; expected_decoder, when supplied,
   is checked before decoding. The real runner must require an externally
@@ -113,6 +123,15 @@ of classification quality or a benchmark of actual RLT durations/codecs.
 3. Freeze a label-blind manifest (all 121 source files and groups,
    derivative relationships, exact hashes, approved duration and frame
    review plan) with independent reviewed selected-slot target/overlay masks.
+   After confirming rights and before freezing the manifest, check the
+   exact source bytes against publisher-provided checksums when available;
+   otherwise compare SHA-256 against a separately acquired authorized
+   copy when available. Matching copies alone establish agreement, not
+   proof of origin or absence of source-level corruption. Record the
+   provenance and any unavailable or mismatched verification separately,
+   and handle unresolved integrity cases under A-11's preregistered,
+   label-blind policy; decoder success is not a substitute. No retrieval
+   or real media review is authorized by this preparation PR.
    Bind actual reviews and frozen fold receipts to digests. Do not equate
    a Haar detection with speaker identity or a lack of captions.
 4. Independently validate the streaming implementation; implement and
