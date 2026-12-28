@@ -3,6 +3,7 @@ import copy
 from dataclasses import replace
 import hashlib
 import json
+from math import comb
 from pathlib import Path
 import random
 import subprocess
@@ -131,10 +132,111 @@ class D14Tests(unittest.TestCase):
             self.assertEqual(result["primary"]["N"], 3)
             self.assertIsNone(result["primary_inference"]["exact_sign_p"])
 
+    def test_rehearsal_source_gate(self):
+        for url in (
+            "https://youtu.be/AbC_123-xyZ",  # valid A-14 ID, not fictional
+            "https://youtube.com/watch?v=AbC_123-xyZ",
+            "https://example.com/any",
+            "https://example.invalid.evil/any",
+            "https://example.invalid:443/any",
+        ):
+            rows = d.demo_rows()
+            rows[0]["video_url"] = url  # even an otherwise excluded row must fail
+            with self.subTest(url=url), self.assertRaisesRegex(d.Blocked, "non_synthetic_video_source"):
+                analyze(rows)
+        variants = [
+            "https://youtube.com/watch?v=SYNTH000001",
+            "http://m.youtube.com/shorts/SYNTH000001",
+            "https://music.youtube.com/live/SYNTH000001",
+            "https://www.youtube-nocookie.com/embed/SYNTH000001",
+            "https://youtu.be/SYNTH000001",
+        ]
+        for url in variants:
+            self.assertTrue(d.synthetic_video_url(url))
+            self.assertEqual(d.youtube_id(url), "SYNTH000001")
+        rows = d.demo_rows()
+        for row in rows[:2]:
+            row["video_url"] = "https://fixture.invalid/unknown"
+        result = analyze(rows)
+        self.assertIn("unresolved_recording_identity", result["inference_blockers"])
+        self.assertIsNone(result["primary_inference"]["bootstrap_ci_95"])
+
+    def test_golden_twenty_asymmetric_pairs_and_exact_rng(self):
+        # Independent fictional manifest order: ascending minima 1,3,...,39.
+        scores = [1,0,1,.5,1,1,0,1,0,1,.5,1,1,0,1,0,1,.5,1,0]
+        rows = []
+        for i, score in enumerate(scores):
+            fs, ts = ("2:00", "1:00") if score == 1 else ("1:00", "2:00") if score == 0 else ("1:00", "1:00")
+            for j, (label, start) in enumerate(zip(("F", "T"), (fs, ts))):
+                rows.append({
+                    "row_key": f"SYNTH-GOLD-{i}-{j}", "subject_name": f"SYNTH-GOLD-{i}",
+                    "video_url": f"https://youtu.be/SYNTH{i:06d}", "clip_start": start,
+                    "clip_end": "3:00", "label": label, "verification_url": "",
+                    "clip_sha256": f"{2*i+j+1:064x}",
+                })
+        # A reversed input order ensures the test fails if the hash sort is skipped.
+        rows.reverse()
+        rng = np.random.default_rng(20261228)
+        golden_indices = rng.integers(0,20,size=(10000,20))
+        means = sorted(sum(scores[j] for j in sample)/20-.5 for sample in golden_indices)
+        def percentile(q):
+            a = (len(means)-1)*q
+            return means[int(a)] + (means[int(a)+1]-means[int(a)])*(a-int(a))
+        expected_ci = [percentile(.025), percentile(.975)]
+        with patch.object(d, "_inference", wraps=d._inference) as spy, \
+                patch.object(np.random, "default_rng", wraps=np.random.default_rng) as seed_spy:
+            result = analyze(rows)
+            self.assertEqual(spy.call_args.args[0], scores)
+            seed_spy.assert_called_once_with(20261228)
+        self.assertEqual(result["primary"], {"N":20,"F_later":11,"F_earlier":6,"ties":3,"contrast":.125})
+        self.assertEqual(result["primary_inference"]["bootstrap_ci_95"], expected_ci)
+        self.assertAlmostEqual(expected_ci[0], -.075)
+        self.assertAlmostEqual(expected_ci[1], .30)
+        self.assertAlmostEqual(result["primary_inference"]["exact_sign_p"], 2 * sum(comb(17, k) for k in range(7)) / 2**17)
+        # Reordering input and exchanging F/T must respect the same manifest order.
+        shuffled = rows.copy()
+        random.Random(127).shuffle(shuffled)
+        self.assertEqual(result, analyze(shuffled))
+        flipped = analyze([dict(row, label="T" if row["label"]=="F" else "F") for row in rows])
+        self.assertAlmostEqual(flipped["primary"]["contrast"], -.125)
+        for actual, expected in zip(flipped["primary_inference"]["bootstrap_ci_95"], expected_ci[::-1]):
+            self.assertAlmostEqual(actual, -expected)
+
+    def test_numpy_version_mismatch_is_blocked(self):
+        with patch.object(np, "__version__", "2.3.4"):
+            with self.assertRaisesRegex(d.Blocked, "^numpy_version_mismatch$"):
+                analyze()
+
+    def test_equal_end_and_start_is_invalid(self):
+        rows = d.demo_rows()
+        rows[0]["clip_end"] = rows[0]["clip_start"]
+        result = analyze(rows)
+        self.assertEqual(result["primary"]["N"], 3)
+        self.assertEqual(result["valid_end"]["N"], 1)
+        self.assertEqual(result["nonoverlap"]["N"], 0)
+
+    def test_duplicate_json_key_is_rejected_even_with_matching_receipt(self):
+        bundle = d.make_bundle(d.demo_rows())
+        for field in ("dataset", "derived", "manifest"):
+            original = getattr(bundle, field)
+            marker = b'"row_key":'
+            # Duplicate the exact same key/value, i.e. a parser silently accepting
+            # the last value would appear to pass all remaining checks.
+            altered = original.replace(marker,b'"row_key":"SYNTH-1-F",'+marker,1)
+            self.assertNotEqual(altered, original)
+            bad = replace(bundle, **{field: altered})
+            with self.assertRaisesRegex(d.Blocked, "^duplicate_input_key$"):
+                d.analyze_synthetic(bad, d.synthetic_receipt(bad), protocol=PROTOCOL.read_bytes(), protocol_head=d.PROTOCOL_HEAD)
+
     def test_speaker_alias_collision(self):
         rows = d.demo_rows()
         for row in rows[-2:]:
             row["subject_name"] = "SYNTH-PERSON-1".replace("PERSON","person")
+        self.assertIn("possible_repeated_person", analyze(rows)["inference_blockers"])
+        for row in rows[:2]:
+            row["subject_name"] = "SYNTH-A B"
+        for row in rows[-2:]:
+            row["subject_name"] = "SYNTH-A  B"
         self.assertIn("possible_repeated_person", analyze(rows)["inference_blockers"])
 
     def test_hash_duplicate_conflict_or_missing_stops_all(self):

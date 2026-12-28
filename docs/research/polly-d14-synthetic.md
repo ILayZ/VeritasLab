@@ -12,6 +12,10 @@ The exact public #115 candidate revision is
 An exact snapshot is in `tests/fixtures/polly_d14/a14-candidate.md` for offline
 CI and historical reproduction, not as a substitute for the live protocol.
 Any new candidate revision **or** digest requires a new review/pin.
+C-07 has raised protocol-level decision-rule, degenerate-interval and
+exact-input-schema findings for Astra; this revision deliberately does not
+repin until the revised A-14 candidate is published and reviewed.
+
 
 ## Reproduce
 
@@ -27,7 +31,17 @@ python -m veritaslab.polly_d14 --synthetic demo \
 
 The CLI has no input CSV, manifest, arbitrary receipt, output path or real-mode
 argument. The synthetic Python API requires typed, marked fictional fixtures,
-matching synthetic receipts and exact pinned candidate bytes. A mandatory
+matching synthetic receipts and exact pinned candidate bytes. A synthetic row's video source must be blank, an HTTP(S) URL on a reserved
+`.invalid` domain, or a valid A-14 YouTube URL whose canonical ID matches
+`SYNTH[0-9]{6}`. The latter is an intentionally fictional fixture marker;
+no URL or ID is queried or treated as proof of authenticity. This rehearsal
+boundary is stricter than the general A-14 URL parser: only the recognized
+YouTube host/path patterns resolve as identities; `.invalid` stays unresolved
+and blocks inference in structural pairs. Ordinary IDs are rejected throughout
+the full input, even on rows excluded by pairing. Possible aliases are checked
+by NFKC, casefold and collapsed whitespace, without auto-merging subjects.
+
+A mandatory
 fixture-generated receipt is not a real authorization. It is not authenticated;
 a malicious caller can construct fictional attestations, and this code must
 never be promoted to accept production data simply by changing these strings.
@@ -40,7 +54,14 @@ results**. The sensitivity contrasts are 0.25 and 0.50 respectively. Only the
 primary receives inference, and only with independently confirmed person
 and recording identity; a repeated or unresolved source anywhere among
 structural pairs blocks inference. The positive control covers all rows,
-including non-pairs. The report never contains individual rows, row keys,
+including non-pairs. A second fictional, asymmetric 20-pair reference checks
+the actual sorted score vector, seed, fixed NumPy version, exact sign test,
+bootstrap percentiles and permutation/swap invariance (11 later, 6 earlier,
+3 ties, contrast 0.125, interval approximately [-0.075, 0.30]). These are
+also fixture values, not POLLY findings. Mutation regressions explicitly guard
+pair-sort removal, wrong seed, omitted NumPy version gate, equal end/start
+acceptance, and duplicate JSON keys despite a byte-matched receipt.
+The report never contains individual rows, row keys,
 names, source URLs, clip digests or even ordered hash commitments.
 
 ## Receipt rehearsal and outstanding production gate

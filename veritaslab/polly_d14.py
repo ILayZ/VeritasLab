@@ -114,6 +114,31 @@ def youtube_id(value: str) -> str | None:
         return None
 
 
+def synthetic_video_url(value: str) -> bool:
+    """Permit empty, reserved .invalid domains, or marked fictional YouTube IDs.
+
+    Marked IDs are exactly SYNTH + six digits. This strict rehearsal boundary
+    is distinct from A-14's broader canonical YouTube identity parser; it is
+    never used as evidence that any actual source or person is independent.
+    """
+    value = value.strip()
+    if not value:
+        return True
+    canonical = youtube_id(value)
+    if canonical is not None:
+        return bool(re.fullmatch(r"SYNTH[0-9]{6}", canonical))
+    try:
+        if not value.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value:
+            return False
+        p = urlsplit(value)
+        host = p.hostname
+        return bool(p.scheme in {"http", "https"} and host
+                    and host.endswith(".invalid") and p.netloc.lower() == host
+                    and re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host))
+    except (ValueError, UnicodeError):
+        return False
+
+
 @dataclass(frozen=True)
 class SyntheticBundle:
     dataset: bytes
@@ -218,6 +243,8 @@ def _verify_rows(bundle):
             raise Blocked("invalid_selection_or_factuality_status")
         if not (row["subject_name"].strip().startswith("SYNTH-") or not row["subject_name"].strip()):
             raise Blocked("real_data_disabled")
+        if not synthetic_video_url(row["video_url"]):
+            raise Blocked("non_synthetic_video_source")
         h = row["clip_sha256"]
         if not HEX.fullmatch(h) or h != manifest[k]["clip_sha256"] or h in hashes:
             raise Blocked("missing_duplicate_or_conflicting_clip_hash")
@@ -277,7 +304,7 @@ def analyze_synthetic(bundle: SyntheticBundle, receipt: dict, *, protocol: bytes
         if not literal or literal != t["video_url"].strip():
             continue
         # Inspect structural pairs before time filtering, not only surviving pairs.
-        normalized_subject = unicodedata.normalize("NFKC", subject).casefold()
+        normalized_subject = " ".join(unicodedata.normalize("NFKC", subject).casefold().split())
         if normalized_subject in normalized_subjects:
             blockers.add("possible_repeated_person")
         normalized_subjects.add(normalized_subject)
