@@ -1,11 +1,13 @@
 """Calibrate the A-09 decision rule on invented data (#81). No real records are read.
 
-The layout imitates published RLT totals (121 clips, 56 speakers, 32 trials) and adds
-three speakers who link trials. Two worlds:
-  noise        features carry nothing, so a "confirmed drop" is a false positive;
+The layout imitates published RLT totals (121 clips, 56 speakers, 32 trials) and tries
+to link trials through up to three speakers. Two worlds:
+  noise        features carry nothing, so any drop comes from fold composition or chance.
+               The drop can be real here, so this is not the rule's type I error rate;
   fingerprint  features identify the trial only, so random folds leak its label.
+LARGEST=33 instead gives one trial 33 clips and no links, the shape found in D-09.
 Needs the `experiments` extra.
-Usage: python experiments/rlt-replication/noise_check.py {noise,fingerprint} DRAWS [SEEDS]
+Usage: python experiments/rlt-replication/noise_check.py {noise,fingerprint} DRAWS [SEEDS [LARGEST]]
 """
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -24,6 +26,22 @@ CLIPS, SPEAKERS, TRIALS, FEATURES, LINKS = 121, 56, 32, 47, 3
 GRID = (.01, .1, 1, 10)
 
 
+def label_clips(rng, trial):
+    return rng.permutation(np.arange(TRIALS) % 2)[trial] ^ (rng.random(CLIPS) < .1)
+
+
+def uneven_layout(rng, largest):
+    """One dominant trial; every speaker stays in one trial, so trials are components."""
+    home = np.r_[np.arange(TRIALS), rng.integers(1, TRIALS, SPEAKERS - TRIALS)]
+    home[TRIALS:TRIALS + 2] = 0
+    inside, outside = np.flatnonzero(home == 0), np.flatnonzero(home != 0)
+    extra = largest - len(inside)
+    speaker = np.r_[np.arange(SPEAKERS), rng.choice(inside, extra),
+                    rng.choice(outside, CLIPS - SPEAKERS - extra)]
+    trial = home[speaker]
+    return trial, trial, label_clips(rng, trial)
+
+
 def layout(rng):
     """Return trial, connected component and proxy label for each clip."""
     home = np.r_[np.arange(TRIALS), rng.integers(0, TRIALS, SPEAKERS - TRIALS)]
@@ -35,8 +53,7 @@ def layout(rng):
         trial[clip] = rng.integers(0, TRIALS)
         a, b = component[home[who]], component[trial[clip]]
         component[component == a] = b
-    label = rng.permutation(np.arange(TRIALS) % 2)[trial] ^ (rng.random(CLIPS) < .1)
-    return trial, component[trial], label
+    return trial, component[trial], label_clips(rng, trial)
 
 
 def fit_predict(x, y, train, test, grid):
@@ -72,9 +89,9 @@ def interval(values, groups, rng, resamples=2000):
     return np.percentile(total[pick].sum(1) / size[pick].sum(1), [2.5, 97.5])
 
 
-def draw(world, seeds, number):
+def draw(world, seeds, largest, number):
     rng = np.random.default_rng(number)
-    trial, component, y = layout(rng)
+    trial, component, y = uneven_layout(rng, largest) if largest else layout(rng)
     x = rng.normal(size=(CLIPS, FEATURES))
     if world == "fingerprint":
         x += rng.normal(0, 1.5, (TRIALS, FEATURES))[trial]
@@ -89,12 +106,13 @@ def draw(world, seeds, number):
 if __name__ == "__main__":
     world, draws = sys.argv[1], int(sys.argv[2])
     seeds = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+    largest = int(sys.argv[4]) if len(sys.argv) > 4 else 0
     if world not in ("noise", "fingerprint"):
         sys.exit("world must be noise or fingerprint")
     with ProcessPoolExecutor() as pool:
-        r = np.array(list(pool.map(partial(draw, world, seeds), range(draws))))
+        r = np.array(list(pool.map(partial(draw, world, seeds, largest), range(draws))))
     spread = np.percentile(100 * r[:, 2], [2.5, 97.5])
-    print(f"{world}: {draws} draws, {seeds} seeds, median {np.median(r[:, 6]):.0f} components")
+    print(f"{world}: {draws} draws, {seeds} seeds, largest={largest or "even"}, median {np.median(r[:, 6]):.0f} components")
     print(f"  random {100*r[:,0].mean():.1f}%, trial {100*r[:,1].mean():.1f}%, drop "
           f"{100*r[:,2].mean():+.1f} pp, central 95% [{spread[0]:+.1f}, {spread[1]:+.1f}]; "
           f"majority drop {100*r[:,3].mean():+.1f} pp")
@@ -102,3 +120,8 @@ if __name__ == "__main__":
           f"{100*(r[:,5] < 0).mean():.1f}%, median width {100*np.median(r[:,5]-r[:,4]):.1f} pp")
     print(f"  drop >= 10 pp and interval above zero: "
           f"{100*((r[:,2] >= .1) & (r[:,4] > 0)).mean():.1f}%")
+    excess = 100 * (r[:, 2] - r[:, 3])
+    print("  drop at least 14.0 / 19.3 pp: "
+          + " / ".join(f"{(100*r[:,2] >= t).sum()} of {draws}" for t in (13.96, 19.34))
+          + f"; drop beyond majority {excess.mean():+.1f} pp, central 95% "
+          f"[{np.percentile(excess, 2.5):+.1f}, {np.percentile(excess, 97.5):+.1f}]")
