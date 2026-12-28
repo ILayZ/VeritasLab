@@ -87,6 +87,7 @@ def null_draw(y, groups, number):
 
 
 def version(root):
+    installed = versions()  # refuse wrong dependencies before any fit
     x, y, groups = load(root)
     jobs = [(p, s) for p in groups for s in range(10)]
     with ProcessPoolExecutor() as pool:
@@ -94,7 +95,7 @@ def version(root):
         same = sum(pool.map(partial(same_as_grid_search, x, y, groups), jobs))
     author = pd.read_csv(root / "results/cv_results.csv")
     author = author[(author.fs == "speech") & (author.model == "LogReg")]
-    print(versions())
+    print(installed)
     print(f"  per-clip correctness equal to GridSearchCV in {same}/{len(jobs)} runs")
     for p in groups:
         mine = np.array([ours[p, s][0] for s in range(10)])
@@ -108,12 +109,13 @@ def version(root):
 
 
 def noise(root, draws):
+    installed = versions()
     x, y, groups = load(root)
     with ProcessPoolExecutor() as pool:
         r = np.array(list(pool.map(partial(null_draw, y, groups), range(draws))))
         jobs = [(p, s) for p in ("random", "trial", "component") for s in range(3)]
         real = np.array([v[0] for v in pool.map(partial(score, x, y, groups), jobs)]).reshape(3, 3).mean(1)
-    print(f"{versions()}; {draws} noise draws, seeds 0-2")
+    print(f"{installed}; {draws} noise draws, seeds 0-2")
     print("  accuracy random / trial / component:", " / ".join(f"{v:.1f}%" for v in r[:, :, 0].mean(0)))
     for k, p in ((1, "trial"), (2, "component")):
         drop, majority = r[:, 0, 0] - r[:, k, 0], r[:, 0, 1] - r[:, k, 1]
