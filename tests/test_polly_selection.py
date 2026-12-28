@@ -7,13 +7,51 @@ import csv
 import hashlib
 import io
 import json
-from pathlib import Path
 import random
-import tempfile
+import re
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from veritaslab import polly_selection as ps
+
+EXPECTED_TOP_LEVEL_KEYS = frozenset(
+    {
+        "schema_version",
+        "protocol_reference",
+        "status",
+        "synthetic_only",
+        "not_a_lie_detector_metric",
+        "raw_label_is_ground_truth",
+        "claim_factuality_status_all",
+        "positive_side",
+        "primary_feature_allowlist",
+        "hash_policy",
+        "denominators",
+        "exclusions",
+        "independence_checks",
+        "primary_contrast",
+        "sensitivity_valid_end_contrast",
+        "sensitivity_non_overlap_contrast",
+        "inference",
+        "leakage_positive_control",
+        "pair_order_sequence_sha256",
+        "unresolved_protocol_rules",
+        "d13_blockers",
+    }
+)
+EXPECTED_INDEPENDENCE_KEYS = frozenset(
+    {
+        "duplicate_literal_sources",
+        "shared_canonical_sources",
+        "cross_pair_aliased_sources",
+        "unresolved_alias_pairs",
+        "unmapped_source_pairs",
+        "speaker_alias_collision_groups",
+        "inference_blocked",
+        "inference_blockers",
+    }
+)
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _make_row(
@@ -52,7 +90,6 @@ def _swap_labels(rows: list[dict[str, object]]) -> list[dict[str, object]]:
 
 class PollySelectionTests(unittest.TestCase):
     def test_forbidden_service_fields_rejected_in_features(self) -> None:
-        # Only clip_start_seconds is allowed in the primary contrast feature vector.
         self.assertEqual(
             ps.assert_feature_allowlist(["clip_start_seconds"]),
             ("clip_start_seconds",),
@@ -100,6 +137,74 @@ class PollySelectionTests(unittest.TestCase):
                 row, requested_features=["clip_start_seconds", "verification_url"]
             )
 
+    def test_strict_synthetic_only_gate_rejects_realistic_and_non_synthetic_inputs(self) -> None:
+        base = ps.generate_synthetic_rows("baseline")
+
+        # Non-True synthetic_only flags must fail closed.
+        for bad_flag in (False, 0, None, "yes"):
+            with self.subTest(synthetic_only=bad_flag):
+                with self.assertRaises(ValueError):
+                    ps.analyze_polly_selection(base, synthetic_only=bad_flag)  # type: ignore[arg-type]
+
+        # Fabricated realistic-looking row (not synthetic namespace) must fail closed.
+        realistic = [
+            _make_row(
+                "Jane Example",
+                "https://www.youtube.com/watch?v=AbCdEfGhIjK",
+                "2:00",
+                "2:20",
+                "F",
+                verification_url="https://factcheck.example.org/claim-1",
+                country="USA",
+                language="English",
+            ),
+            _make_row(
+                "Jane Example",
+                "https://www.youtube.com/watch?v=AbCdEfGhIjK",
+                "1:00",
+                "1:20",
+                "T",
+                verification_url="",
+                country="USA",
+                language="English",
+            ),
+        ]
+        with self.assertRaises(ValueError):
+            ps.analyze_polly_selection(realistic, bootstrap_resamples=100)
+
+        # Changed-byte / re-encoded CSV parsed via DictReader with realistic rows must fail closed.
+        fake_csv_text = (
+            "\ufeff"
+            + ",".join(ps.RAW_FIELDS)
+            + "\r\n"
+            + "Jane Example,https://www.youtube.com/watch?v=AbCdEfGhIjK,2:00,2:20,F,,USA,English\r\n"
+            + "Jane Example,https://www.youtube.com/watch?v=AbCdEfGhIjK,1:00,1:20,T,,USA,English\r\n"
+        )
+        reordered_rows = list(reversed(list(csv.DictReader(fake_csv_text.lstrip("\ufeff").splitlines()))))
+        with self.assertRaises(ValueError):
+            ps.analyze_polly_selection(reordered_rows, bootstrap_resamples=100)
+
+        # Partially disguised rows (SYNTH_ subject but real country, real video host, or real factcheck URL) fail closed.
+        disguised_variants = [
+            dict(base[0], country="USA"),
+            dict(base[0], video_url="https://news-archive.example.org/video/123"),
+            dict(base[0], video_url="https://www.youtube.com/watch?v=AbCdEfGhIjK"),
+            dict(base[0], verification_url="https://factcheck.example.org/item"),
+            dict(base[0], subject_name="Jane Example"),
+        ]
+        for idx, mutated in enumerate(disguised_variants):
+            with self.subTest(disguised_variant=idx):
+                rows = [mutated] + base[1:]
+                with self.assertRaises(ValueError):
+                    ps.analyze_polly_selection(rows, bootstrap_resamples=100)
+
+        # CLI must not accept arbitrary CSV input (--synthetic-csv removed in D-12).
+        err_buf = io.StringIO()
+        with redirect_stderr(err_buf):
+            with self.assertRaises(SystemExit) as cm:
+                ps.main(["--synthetic-csv", "fake.csv"])
+        self.assertEqual(cm.exception.code, 2)
+
     def test_do_not_substitute_raw_labels_with_ground_truth(self) -> None:
         base = ps.generate_synthetic_rows("baseline")[:2]
         report = ps.analyze_polly_selection(base, bootstrap_resamples=100, bootstrap_seed=7)
@@ -107,26 +212,22 @@ class PollySelectionTests(unittest.TestCase):
         self.assertTrue(report["not_a_lie_detector_metric"])
         self.assertEqual(report["claim_factuality_status_all"], "U")
 
-        # Explicitly supplying claim_factuality_status="U" is accepted.
         with_u = [dict(r, claim_factuality_status="U") for r in base]
         report_u = ps.analyze_polly_selection(with_u, bootstrap_resamples=100, bootstrap_seed=7)
         self.assertEqual(report_u["claim_factuality_status_all"], "U")
 
-        # Any claim_factuality_status != "U" must fail closed.
         for bad_status in ("F", "T", "true", "false", "", None):
             with self.subTest(bad_status=bad_status):
                 rows = [dict(r, claim_factuality_status=bad_status) for r in base]
                 with self.assertRaises(ValueError):
                     ps.analyze_polly_selection(rows, bootstrap_resamples=100)
 
-        # Any ground-truth column attempting to equate F/T with truth must fail closed.
         for gt_col in sorted(ps.FORBIDDEN_GROUND_TRUTH_FIELDS):
             with self.subTest(gt_col=gt_col):
                 rows = [dict(r, **{gt_col: r["label"]}) for r in base]
                 with self.assertRaises(ValueError):
                     ps.analyze_polly_selection(rows, bootstrap_resamples=100)
 
-        # Unknown raw labels must fail closed.
         bad_label = copy.deepcopy(base)
         bad_label[0]["label"] = "U"
         with self.assertRaises(ValueError):
@@ -158,7 +259,6 @@ class PollySelectionTests(unittest.TestCase):
                 self.assertIsNone(parsed.seconds)
                 self.assertEqual(parsed.reason, expected_reason)
 
-        # Explicitly opting into unresolved rules behaves deterministically.
         self.assertEqual(
             ps.parse_timestamp_seconds("60:00", allow_minutes_ge_60=True).seconds, 3600
         )
@@ -168,18 +268,17 @@ class PollySelectionTests(unittest.TestCase):
         self.assertEqual(ps.parse_timestamp_seconds("1:02:03").seconds, 3723)
         self.assertEqual(ps.parse_timestamp_seconds("0:00").seconds, 0)
 
-        # Invalid start excludes pair from primary denominator; invalid end does NOT.
         rows = [
-            _make_row("S1", "https://synthetic.invalid/v1", "1:00", "2:00", "F"),
-            _make_row("S1", "https://synthetic.invalid/v1", "0:30", "0:45", "T"),
-            _make_row("S2", "https://synthetic.invalid/v2", "", "2:00", "F"),
-            _make_row("S2", "https://synthetic.invalid/v2", "0:30", "1:00", "T"),
-            _make_row("S3", "https://synthetic.invalid/v3", "3:00", "2:00", "F"),  # end <= start
-            _make_row("S3", "https://synthetic.invalid/v3", "1:00", "1:30", "T"),
-            _make_row("S4", "https://synthetic.invalid/v4", "2:00", "*", "F"),  # bad end
-            _make_row("S4", "https://synthetic.invalid/v4", "1:00", "1:30", "T"),
-            _make_row("S5", "https://synthetic.invalid/v5", "2026-12-28", "2:00", "F"),
-            _make_row("S5", "https://synthetic.invalid/v5", "1:00", "2:00", "T"),
+            _make_row("SYNTH_S1", "https://synthetic.invalid/v1", "1:00", "2:00", "F"),
+            _make_row("SYNTH_S1", "https://synthetic.invalid/v1", "0:30", "0:45", "T"),
+            _make_row("SYNTH_S2", "https://synthetic.invalid/v2", "", "2:00", "F"),
+            _make_row("SYNTH_S2", "https://synthetic.invalid/v2", "0:30", "1:00", "T"),
+            _make_row("SYNTH_S3", "https://synthetic.invalid/v3", "3:00", "2:00", "F"),
+            _make_row("SYNTH_S3", "https://synthetic.invalid/v3", "1:00", "1:30", "T"),
+            _make_row("SYNTH_S4", "https://synthetic.invalid/v4", "2:00", "*", "F"),
+            _make_row("SYNTH_S4", "https://synthetic.invalid/v4", "1:00", "1:30", "T"),
+            _make_row("SYNTH_S5", "https://synthetic.invalid/v5", "2026-12-28", "2:00", "F"),
+            _make_row("SYNTH_S5", "https://synthetic.invalid/v5", "1:00", "2:00", "T"),
         ]
         report = ps.analyze_polly_selection(rows, bootstrap_resamples=200, bootstrap_seed=11)
         denom = report["denominators"]
@@ -198,23 +297,26 @@ class PollySelectionTests(unittest.TestCase):
             {"F:bad_format": 1, "F:end_le_start": 1},
         )
 
-    def test_baseline_denominators_sensitivity_and_leakage_control(self) -> None:
+    def test_baseline_denominators_schema_lock_and_leakage_control(self) -> None:
         rows = ps.generate_synthetic_rows("baseline")
         report = ps.analyze_polly_selection(rows, bootstrap_resamples=500, bootstrap_seed=20261228)
+
+        # Lock aggregate output schema: no per-row/per-pair fingerprint lists allowed.
+        self.assertEqual(set(report.keys()), EXPECTED_TOP_LEVEL_KEYS)
+        self.assertEqual(set(report["independence_checks"].keys()), EXPECTED_INDEPENDENCE_KEYS)
+        self.assertNotIn("pair_order_min_digests", report)
+        self.assertRegex(report["pair_order_sequence_sha256"], _HEX64)
 
         self.assertEqual(report["status"], ps.PROTOCOL_STATUS)
         self.assertFalse(report["hash_policy"]["media_bytes_verified_by_this_script"])
         self.assertEqual(report["denominators"]["total_rows"], 9)
         self.assertEqual(report["denominators"]["eligible_literal_pairs"], 4)
         self.assertEqual(report["denominators"]["primary_valid_pairs"], 4)
-        # S4 has end <= start -> excluded from valid-end sensitivity.
         self.assertEqual(report["denominators"]["sensitivity_valid_end_pairs"], 3)
-        # S2 overlaps ([180,220) and [180,200)) -> excluded from non-overlap sensitivity.
         self.assertEqual(report["denominators"]["sensitivity_non_overlap_pairs"], 2)
         self.assertEqual(report["denominators"]["sensitivity_excluded_overlap_pairs"], 1)
         self.assertEqual(report["exclusions"]["pairing"], {"not_two_rows": 1})
 
-        # Primary scores: 1.0, 0.5, 0.0, 1.0 => sum=2.5, n=4, estimate=2.5/4 - 0.5 = 0.125
         pc = report["primary_contrast"]
         self.assertEqual(pc["n"], 4)
         self.assertEqual(pc["numerator_score_sum"], 2.5)
@@ -223,13 +325,11 @@ class PollySelectionTests(unittest.TestCase):
         self.assertEqual(pc["tie_count"], 1)
         self.assertAlmostEqual(pc["estimate_minus_half"], 0.125)
 
-        # Sign test excludes tie: n_nonzero=3, pos=2, neg=1 => 2*(C(3,0)+C(3,1))/8 = 1.0
         st = report["inference"]["exact_two_sided_sign_test"]
         self.assertEqual(st["status"], "OK")
         self.assertEqual(st["n_nonzero"], 3)
         self.assertAlmostEqual(st["p_value"], 1.0)
 
-        # Leakage positive control reports verification_url counts only.
         self.assertEqual(
             report["leakage_positive_control"]["verification_url_presence_all_rows"],
             {"F": {"present": 4, "absent": 1}, "T": {"present": 1, "absent": 3}},
@@ -239,13 +339,11 @@ class PollySelectionTests(unittest.TestCase):
             {"F": {"present": 4, "absent": 0}, "T": {"present": 1, "absent": 3}},
         )
 
-        # Stdlib bootstrap never pretends to be NumPy PCG64.
         ci = report["inference"]["bootstrap_ci_95"]
         self.assertEqual(ci["status"], "OK")
         self.assertFalse(ci["matches_pr107_numpy_pcg64"])
         self.assertEqual(ci["engine"], "stdlib_mersenne_twister_synthetic_only")
 
-        # Raw identifiers, URLs, and verification URLs must never appear in aggregate output.
         serialized = json.dumps(report)
         for leak in ("SYNTH_S01", "synthetic.invalid", "factcheck.invalid", "synth001"):
             self.assertNotIn(leak, serialized)
@@ -262,12 +360,11 @@ class PollySelectionTests(unittest.TestCase):
         )
         self.assertIsNone(report["inference"]["exact_two_sided_sign_test"]["p_value"])
 
-        # Exact binomial verification: 6 positive, 0 negative => 2*(1)/64 = 0.03125
         exact = ps.exact_two_sided_sign_test(6, 0)
         self.assertAlmostEqual(exact["p_value"], 2 / 64)
         self.assertEqual(exact["n_nonzero"], 6)
 
-    def test_duplicate_aliased_unresolved_sources_and_speaker_alias_block_inference(self) -> None:
+    def test_duplicate_aliased_unknown_hosts_and_speaker_alias_block_inference(self) -> None:
         # 1. Literal duplicate source across pairs.
         dup = ps.analyze_polly_selection(
             ps.generate_synthetic_rows("duplicate_source"), bootstrap_resamples=100
@@ -295,12 +392,29 @@ class PollySelectionTests(unittest.TestCase):
         )
         self.assertEqual(aliased["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
 
-        # 3. URL shortener / unresolved alias blocks inference.
+        # 3. Two synthetic unknown-host source aliases MUST remain blocked (descriptive only).
+        self.assertEqual(
+            ps.classify_source_identity("https://news-mirror-a.example.test/v/1").status,
+            "unknown_source_unmapped",
+        )
+        unknown = ps.analyze_polly_selection(
+            ps.generate_synthetic_rows("unknown_host_alias"), bootstrap_resamples=100
+        )
+        self.assertAlmostEqual(unknown["primary_contrast"]["estimate_minus_half"], 0.5)
+        self.assertEqual(unknown["independence_checks"]["unmapped_source_pairs"], 2)
+        self.assertIn(
+            "unmapped_source_identity_policy_unresolved",
+            unknown["independence_checks"]["inference_blockers"],
+        )
+        self.assertEqual(unknown["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
+        self.assertEqual(unknown["inference"]["exact_two_sided_sign_test"]["status"], "BLOCKED")
+
+        # 4. URL shortener / unresolved alias blocks inference.
         short_rows = [
-            _make_row("U1", "https://bit.ly/synth1", "2:00", "2:10", "F"),
-            _make_row("U1", "https://bit.ly/synth1", "1:00", "1:10", "T"),
-            _make_row("U2", "https://synthetic.invalid/watch?v=ok", "3:00", "3:10", "F"),
-            _make_row("U2", "https://synthetic.invalid/watch?v=ok", "2:00", "2:10", "T"),
+            _make_row("SYNTH_U1", "https://bit.ly/synth_test_short1", "2:00", "2:10", "F"),
+            _make_row("SYNTH_U1", "https://bit.ly/synth_test_short1", "1:00", "1:10", "T"),
+            _make_row("SYNTH_U2", "https://synthetic.invalid/watch?v=ok", "3:00", "3:10", "F"),
+            _make_row("SYNTH_U2", "https://synthetic.invalid/watch?v=ok", "2:00", "2:10", "T"),
         ]
         short_report = ps.analyze_polly_selection(short_rows, bootstrap_resamples=100)
         self.assertEqual(short_report["independence_checks"]["unresolved_alias_pairs"], 1)
@@ -310,12 +424,12 @@ class PollySelectionTests(unittest.TestCase):
         )
         self.assertEqual(short_report["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
 
-        # 4. Normalized speaker alias collision blocks inference.
+        # 5. Normalized speaker alias collision blocks inference.
         alias_speaker = [
-            _make_row("Synth Person", "https://synthetic.invalid/v1", "2:00", "2:10", "F"),
-            _make_row("Synth Person", "https://synthetic.invalid/v1", "1:00", "1:10", "T"),
-            _make_row("synth-person", "https://synthetic.invalid/v2", "3:00", "3:10", "F"),
-            _make_row("synth-person", "https://synthetic.invalid/v2", "2:00", "2:10", "T"),
+            _make_row("SYNTH_Person", "https://synthetic.invalid/v1", "2:00", "2:10", "F"),
+            _make_row("SYNTH_Person", "https://synthetic.invalid/v1", "1:00", "1:10", "T"),
+            _make_row("synth_person", "https://synthetic.invalid/v2", "3:00", "3:10", "F"),
+            _make_row("synth_person", "https://synthetic.invalid/v2", "2:00", "2:10", "T"),
         ]
         spk_report = ps.analyze_polly_selection(alias_speaker, bootstrap_resamples=100)
         self.assertEqual(spk_report["independence_checks"]["speaker_alias_collision_groups"], 1)
@@ -325,12 +439,12 @@ class PollySelectionTests(unittest.TestCase):
         )
         self.assertEqual(spk_report["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
 
-        # 5. Tracking/seek parameter differences still detected as aliased YouTube source.
+        # 6. Tracking/seek parameter differences still detected as aliased YouTube source.
         tracked = [
-            _make_row("TR1", "https://www.youtube.com/watch?v=TrackId123&t=12", "2:00", "2:10", "F"),
-            _make_row("TR1", "https://www.youtube.com/watch?v=TrackId123&t=12", "1:00", "1:10", "T"),
-            _make_row("TR2", "https://m.youtube.com/watch?v=TrackId123&si=abc", "3:00", "3:10", "F"),
-            _make_row("TR2", "https://m.youtube.com/watch?v=TrackId123&si=abc", "2:00", "2:10", "T"),
+            _make_row("SYNTH_TR1", "https://www.youtube.com/watch?v=synth_test_track&t=12", "2:00", "2:10", "F"),
+            _make_row("SYNTH_TR1", "https://www.youtube.com/watch?v=synth_test_track&t=12", "1:00", "1:10", "T"),
+            _make_row("SYNTH_TR2", "https://m.youtube.com/watch?v=synth_test_track&si=abc", "3:00", "3:10", "F"),
+            _make_row("SYNTH_TR2", "https://m.youtube.com/watch?v=synth_test_track&si=abc", "2:00", "2:10", "T"),
         ]
         tr_report = ps.analyze_polly_selection(tracked, bootstrap_resamples=100)
         self.assertEqual(tr_report["independence_checks"]["shared_canonical_sources"], 1)
@@ -347,12 +461,13 @@ class PollySelectionTests(unittest.TestCase):
             got = ps.analyze_polly_selection(perm, bootstrap_resamples=500, bootstrap_seed=20261228)
             self.assertEqual(got, ref)
 
-        # Swapping F <-> T negates estimate & CI bounds while keeping order & p-value.
         swapped = _swap_labels(base)
         swap_rep = ps.analyze_polly_selection(
             swapped, bootstrap_resamples=500, bootstrap_seed=20261228
         )
-        self.assertEqual(swap_rep["pair_order_min_digests"], ref["pair_order_min_digests"])
+        self.assertEqual(
+            swap_rep["pair_order_sequence_sha256"], ref["pair_order_sequence_sha256"]
+        )
         self.assertEqual(swap_rep["denominators"], ref["denominators"])
         self.assertAlmostEqual(
             swap_rep["primary_contrast"]["estimate_minus_half"],
@@ -367,7 +482,6 @@ class PollySelectionTests(unittest.TestCase):
             ref["inference"]["exact_two_sided_sign_test"]["p_value"],
         )
 
-        # Switching positive_side="T" matches swapping F <-> T in data.
         t_side = ps.analyze_polly_selection(
             base, bootstrap_resamples=500, bootstrap_seed=20261228, positive_side="T"
         )
@@ -378,7 +492,6 @@ class PollySelectionTests(unittest.TestCase):
 
     def test_hash_collision_tiebreak_and_manifest_digest_mode(self) -> None:
         base = ps.generate_synthetic_rows("baseline")
-        # Force all row digests to collide; deterministic tiebreak must stay invariant.
         const_digest = lambda _row: "0" * 64
         r1 = ps.analyze_polly_selection(base, digest_fn=const_digest, bootstrap_resamples=100)
         reversed_rows = list(reversed(base))
@@ -392,7 +505,6 @@ class PollySelectionTests(unittest.TestCase):
             r1["independence_checks"]["inference_blockers"],
         )
 
-        # Trusted manifest clip SHA-256 mode requires valid 64-hex digests and never claims media-byte check.
         manifest_rows = [
             dict(
                 r,
@@ -409,20 +521,10 @@ class PollySelectionTests(unittest.TestCase):
         self.assertFalse(m_rep["hash_policy"]["media_bytes_verified_by_this_script"])
         self.assertFalse(m_rep["independence_checks"]["inference_blocked"])
 
-        # Missing clip_sha256 fails closed.
         with self.assertRaises(ValueError):
             ps.analyze_polly_selection(base, hash_mode="trusted_manifest_clip_sha256")
 
-        # Official POLLY dataset.csv SHA-256 is refused in synthetic-only mode.
-        official_rows = [dict(manifest_rows[0], clip_sha256=ps.OFFICIAL_POLLY_DATASET_CSV_SHA256)]
-        with self.assertRaises(ValueError):
-            ps.analyze_polly_selection(
-                official_rows,
-                synthetic_only=True,
-                hash_mode="trusted_manifest_clip_sha256",
-            )
-
-    def test_numpy_engine_fails_closed_when_absent_and_cli_smoke(self) -> None:
+    def test_numpy_engine_fails_closed_when_absent_malformed_csv_and_cli_smoke(self) -> None:
         base = ps.generate_synthetic_rows("baseline")
         rep = ps.analyze_polly_selection(
             base, bootstrap_engine="numpy", bootstrap_resamples=100
@@ -435,36 +537,23 @@ class PollySelectionTests(unittest.TestCase):
             self.assertEqual(ci["status"], "OK")
             self.assertTrue(ci["matches_pr107_numpy_pcg64"])
 
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            code = ps.main(["--synthetic", "baseline", "--resamples", "100", "--seed", "7"])
-        self.assertEqual(code, 0)
-        parsed = json.loads(buf.getvalue())
-        self.assertEqual(parsed["denominators"]["primary_valid_pairs"], 4)
+        for scenario in ("baseline", "ties_only", "aliased_source", "duplicate_source", "unknown_host_alias"):
+            with self.subTest(scenario=scenario):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    code = ps.main(["--synthetic", scenario, "--resamples", "100", "--seed", "7"])
+                self.assertEqual(code, 0)
+                parsed = json.loads(buf.getvalue())
+                self.assertEqual(set(parsed.keys()), EXPECTED_TOP_LEVEL_KEYS)
 
-        # Synthetic CSV round-trip test via CLI helper.
-        with tempfile.TemporaryDirectory() as tmp:
-            csv_path = Path(tmp) / "synthetic.csv"
-            with csv_path.open("w", encoding="utf-8", newline="") as fh:
-                writer = csv.DictWriter(fh, fieldnames=ps.RAW_FIELDS)
-                writer.writeheader()
-                writer.writerows(base)
-            buf2 = io.StringIO()
-            with redirect_stdout(buf2):
-                code2 = ps.main(
-                    ["--synthetic-csv", str(csv_path), "--resamples", "100", "--seed", "7"]
-                )
-            self.assertEqual(code2, 0)
-            self.assertEqual(json.loads(buf2.getvalue()), parsed)
-
-            # Malformed extra CSV column fails closed cleanly (no TypeError).
-            bad_csv = Path(tmp) / "bad.csv"
-            bad_csv.write_text(
-                ",".join(ps.RAW_FIELDS) + "\n" + "a,https://synthetic.invalid/1,1:00,2:00,F,,S,en,EXTRA\n",
-                encoding="utf-8",
-            )
-            with self.assertRaises(ValueError):
-                ps.analyze_polly_selection(ps._load_csv(bad_csv)[0])
+        # Malformed extra CSV column fails closed cleanly (no TypeError).
+        bad_csv_text = (
+            ",".join(ps.RAW_FIELDS)
+            + "\nSYNTH_X,https://synthetic.invalid/1,1:00,2:00,F,,SYNTH,en,EXTRA\n"
+        )
+        bad_rows = list(csv.DictReader(bad_csv_text.splitlines()))
+        with self.assertRaises(ValueError):
+            ps.validate_rows(bad_rows)
 
 
 if __name__ == "__main__":

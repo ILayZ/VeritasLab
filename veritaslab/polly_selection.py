@@ -26,13 +26,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-import csv
 from dataclasses import dataclass
 import hashlib
 import importlib.util
 import json
 import math
-from pathlib import Path
 import random
 import re
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -119,6 +117,7 @@ DEFAULT_BOOTSTRAP_SEED = 20261228
 DEFAULT_BOOTSTRAP_RESAMPLES = 10_000
 METADATA_DIGEST_DOMAIN = b"veritaslab:polly-selection:metadata-row-v1\n"
 PAIR_TIEBREAK_DOMAIN = b"veritaslab:polly-selection:pair-tiebreak-v1\n"
+PAIR_ORDER_SEQUENCE_DOMAIN = b"veritaslab:polly-selection:ordered-pair-sequence-v1\n"
 
 UNRESOLVED_PROTOCOL_RULES: tuple[dict[str, str], ...] = (
     {
@@ -127,8 +126,8 @@ UNRESOLVED_PROTOCOL_RULES: tuple[dict[str, str], ...] = (
         "detail": (
             "Literal trimmed URL equality is used for preliminary within-pair matching "
             "only. Canonical platform IDs, cross-domain/shortener aliases, and grouping "
-            "rules for shared recordings across pairs are not formally frozen; aliases "
-            "and unresolved URLs fail closed and block inference."
+            "rules for shared recordings across pairs are not formally frozen; unknown "
+            "hosts, aliases, and unresolved URLs fail closed and block inference."
         ),
     },
     {
@@ -137,8 +136,8 @@ UNRESOLVED_PROTOCOL_RULES: tuple[dict[str, str], ...] = (
         "detail": (
             "PR #107 requires clip SHA-256 while restricting input to dataset.csv. "
             "Whether ordering/uniqueness uses a trusted media manifest digest or a "
-            "canonical metadata-only row digest is not frozen. This script never reads "
-            "media bytes and never claims media-byte verification."
+            "canonical label-blind metadata-only row digest is not frozen. This script "
+            "never reads media bytes and never claims media-byte verification."
         ),
     },
     {
@@ -182,6 +181,11 @@ D13_BLOCKERS: tuple[str, ...] = (
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _STRICT_MSS_RE = re.compile(r"^([0-9]+):([0-5][0-9])$")
 _STRICT_HMMSS_RE = re.compile(r"^([0-9]+):([0-5][0-9]):([0-5][0-9])$")
+_SYNTHETIC_SUBJECT_RE = re.compile(r"^[Ss][Yy][Nn][Tt][Hh]_[A-Za-z0-9 _-]+$")
+_SYNTHETIC_COUNTRY_RE = re.compile(r"^[Ss][Yy][Nn][Tt][Hh](?:_[A-Za-z0-9-]+)?$")
+_SYNTHETIC_RESERVED_TLDS = (".invalid", ".test", ".example")
+_SYNTHETIC_TRUSTED_CANONICAL_HOST = "synthetic.invalid"
+_SYNTHETIC_ALIAS_MARKER_PREFIX = "synth_test_"
 _KNOWN_SHORTENERS = frozenset(
     {
         "bit.ly",
@@ -212,7 +216,7 @@ class TimestampParse:
 class SourceIdentity:
     literal_trimmed: str | None
     canonical_key: tuple[Any, ...] | None
-    status: str  # "canonical", "literal_only", "unresolved_alias", "invalid"
+    status: str  # "canonical", "canonical_synthetic", "unknown_source_unmapped", "unresolved_alias", "invalid"
     reason: str | None
 
 
@@ -376,6 +380,19 @@ def classify_source_identity(url: Any) -> SourceIdentity:
             )
         return SourceIdentity(trimmed, ("youtube", vid), "canonical", None)
 
+    if host == _SYNTHETIC_TRUSTED_CANONICAL_HOST:
+        qs = parse_qs(parsed.query, keep_blank_values=True)
+        cleaned_query = tuple(
+            sorted(
+                (k.casefold(), tuple(v))
+                for k, v in qs.items()
+                if not k.casefold().startswith("utm_")
+                and k.casefold() not in _TRACKING_OR_SEEK_PARAMS
+            )
+        )
+        key = (host, parsed.path.rstrip("/"), cleaned_query)
+        return SourceIdentity(trimmed, key, "canonical_synthetic", None)
+
     qs = parse_qs(parsed.query, keep_blank_values=True)
     cleaned_query = tuple(
         sorted(
@@ -386,7 +403,89 @@ def classify_source_identity(url: Any) -> SourceIdentity:
         )
     )
     key = (host, parsed.path.rstrip("/"), cleaned_query)
-    return SourceIdentity(trimmed, key, "literal_only", None)
+    return SourceIdentity(
+        trimmed, key, "unknown_source_unmapped", "unknown_source_host_unmapped"
+    )
+
+
+def _is_reserved_synthetic_host(host: str) -> bool:
+    return any(host.endswith(tld) for tld in _SYNTHETIC_RESERVED_TLDS)
+
+
+def _is_synthetic_video_url(url: str | None) -> bool:
+    if not url or not url.strip():
+        return False
+    try:
+        parsed = urlsplit(url.strip())
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").casefold().removeprefix("www.")
+    if parsed.scheme.casefold() not in ("http", "https") or not host:
+        return False
+    if _is_reserved_synthetic_host(host):
+        return True
+    # Allow explicit synthetic alias/shortener test fixtures only with marker prefix.
+    if host in _KNOWN_SHORTENERS:
+        return parsed.path.strip("/").startswith(_SYNTHETIC_ALIAS_MARKER_PREFIX)
+    if host in ("youtube.com", "m.youtube.com", "music.youtube.com"):
+        path = parsed.path.rstrip("/")
+        if path == "/watch":
+            qs = parse_qs(parsed.query, keep_blank_values=True)
+            v_vals = [v.strip() for v in qs.get("v", []) if v.strip()]
+            return len(set(v_vals)) == 1 and v_vals[0].startswith(
+                _SYNTHETIC_ALIAS_MARKER_PREFIX
+            )
+        for prefix in ("/shorts/", "/live/", "/embed/"):
+            if path.startswith(prefix):
+                return path[len(prefix) :].strip("/").startswith(
+                    _SYNTHETIC_ALIAS_MARKER_PREFIX
+                )
+        return False
+    if host == "youtu.be":
+        return parsed.path.strip("/").startswith(_SYNTHETIC_ALIAS_MARKER_PREFIX)
+    return False
+
+
+def _is_synthetic_verification_url(url: str | None) -> bool:
+    if url is None or not url.strip():
+        return True
+    try:
+        parsed = urlsplit(url.strip())
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").casefold().removeprefix("www.")
+    return (
+        parsed.scheme.casefold() in ("http", "https")
+        and bool(host)
+        and _is_reserved_synthetic_host(host)
+    )
+
+
+def _assert_synthetic_namespace(rows: Sequence[Mapping[str, Any]]) -> None:
+    """Enforce strict synthetic-only namespace at the public D-12 boundary."""
+    for idx, row in enumerate(rows):
+        subj = row.get("subject_name")
+        if not isinstance(subj, str) or not _SYNTHETIC_SUBJECT_RE.fullmatch(subj):
+            raise ValueError(
+                f"Row {idx} rejected by D-12 synthetic-only gate: "
+                "subject_name must match SYNTH_* synthetic namespace"
+            )
+        country = row.get("country")
+        if not isinstance(country, str) or not _SYNTHETIC_COUNTRY_RE.fullmatch(country):
+            raise ValueError(
+                f"Row {idx} rejected by D-12 synthetic-only gate: "
+                "country must match SYNTH* synthetic namespace"
+            )
+        if not _is_synthetic_video_url(row.get("video_url")):
+            raise ValueError(
+                f"Row {idx} rejected by D-12 synthetic-only gate: "
+                "video_url must use RFC-2606 (.invalid/.test/.example) or synth_test_* alias fixture"
+            )
+        if not _is_synthetic_verification_url(row.get("verification_url")):
+            raise ValueError(
+                f"Row {idx} rejected by D-12 synthetic-only gate: "
+                "verification_url must be empty or use RFC-2606 (.invalid/.test/.example)"
+            )
 
 
 def row_metadata_digest(row: Mapping[str, Any]) -> str:
@@ -409,6 +508,16 @@ def _pair_tiebreak_digest(literal_source: str, subject_norm: str) -> str:
         sort_keys=True,
     ).encode("utf-8")
     return hashlib.sha256(PAIR_TIEBREAK_DOMAIN + payload).hexdigest()
+
+
+def _pair_order_sequence_sha256(pairs: Sequence[PairRecord]) -> str:
+    """Single domain-separated aggregate commitment over ordered pair keys."""
+    encoded = json.dumps(
+        [list(p.ordering_key) for p in pairs],
+        ensure_ascii=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(PAIR_ORDER_SEQUENCE_DOMAIN + encoded).hexdigest()
 
 
 def validate_rows(
@@ -665,19 +774,18 @@ def analyze_polly_selection(
     Aggregate output intentionally omits speaker names, URLs, verification links,
     and per-row details.
     """
+    if synthetic_only is not True:
+        raise ValueError(
+            "D-12 is strictly synthetic-only; synthetic_only=False is disallowed "
+            "until D-13 has an independently reviewed entrypoint after A-13/C-06 freeze"
+        )
     if positive_side not in ALLOWED_LABELS:
         raise ValueError("positive_side must be 'F' or 'T'")
     # Explicitly assert the sole permitted contrast feature before computation.
     assert_feature_allowlist(PRIMARY_FEATURE_FIELDS)
 
     validated = validate_rows(rows, hash_mode=hash_mode)
-
-    # Reject accidental real-table runs in D-12 synthetic-only mode when clip hashes match.
-    if synthetic_only and hash_mode == "trusted_manifest_clip_sha256":
-        if any(r[CLIP_HASH_FIELD] == OFFICIAL_POLLY_DATASET_CSV_SHA256 for r in validated):
-            raise ValueError(
-                "Official POLLY dataset.csv SHA-256 detected; refused in synthetic-only mode"
-            )
+    _assert_synthetic_namespace(validated)
 
     # Compute row digests (label-blind, order-independent).
     if hash_mode == "trusted_manifest_clip_sha256":
@@ -796,6 +904,9 @@ def analyze_polly_selection(
     unresolved_alias_pairs = sum(
         1 for p in primary_pairs if p.source_status == "unresolved_alias"
     )
+    unmapped_source_pairs = sum(
+        1 for p in primary_pairs if p.source_status == "unknown_source_unmapped"
+    )
     # Count literal-vs-canonical alias groups (different literal URLs sharing canonical key).
     canonical_to_literals: dict[tuple[Any, ...], set[str]] = defaultdict(set)
     for p in primary_pairs:
@@ -816,6 +927,8 @@ def analyze_polly_selection(
         inference_blockers.append("shared_canonical_source_across_pairs")
     if unresolved_alias_pairs > 0:
         inference_blockers.append("unresolved_source_alias")
+    if unmapped_source_pairs > 0:
+        inference_blockers.append("unmapped_source_identity_policy_unresolved")
     if len(primary_pairs) == 0:
         inference_blockers.append("no_primary_valid_pairs")
 
@@ -899,7 +1012,7 @@ def analyze_polly_selection(
         },
     }
 
-    ordering_hashes = [p.ordering_key[0] for p in primary_pairs]
+    sequence_commitment = _pair_order_sequence_sha256(primary_pairs)
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -942,6 +1055,7 @@ def analyze_polly_selection(
             "shared_canonical_sources": shared_canonical_sources,
             "cross_pair_aliased_sources": cross_pair_aliased_sources,
             "unresolved_alias_pairs": unresolved_alias_pairs,
+            "unmapped_source_pairs": unmapped_source_pairs,
             "speaker_alias_collision_groups": speaker_alias_collision_groups,
             "inference_blocked": bool(inference_blockers),
             "inference_blockers": inference_blockers,
@@ -957,7 +1071,7 @@ def analyze_polly_selection(
             "verification_url_presence_all_rows": _verification_table(validated),
             "verification_url_presence_primary_valid_pairs": paired_verification,
         },
-        "pair_order_min_digests": ordering_hashes,
+        "pair_order_sequence_sha256": sequence_commitment,
         "unresolved_protocol_rules": list(UNRESOLVED_PROTOCOL_RULES),
         "d13_blockers": list(D13_BLOCKERS),
     }
@@ -1082,7 +1196,7 @@ def generate_synthetic_rows(scenario: str = "baseline") -> list[dict[str, str]]:
         return [
             {
                 "subject_name": "SYNTH_A1",
-                "video_url": "https://www.youtube.com/watch?v=SynthVid001",
+                "video_url": "https://www.youtube.com/watch?v=synth_test_001",
                 "clip_start": "2:00",
                 "clip_end": "2:20",
                 "label": "F",
@@ -1092,7 +1206,7 @@ def generate_synthetic_rows(scenario: str = "baseline") -> list[dict[str, str]]:
             },
             {
                 "subject_name": "SYNTH_A1",
-                "video_url": "https://www.youtube.com/watch?v=SynthVid001",
+                "video_url": "https://www.youtube.com/watch?v=synth_test_001",
                 "clip_start": "1:00",
                 "clip_end": "1:20",
                 "label": "T",
@@ -1102,7 +1216,7 @@ def generate_synthetic_rows(scenario: str = "baseline") -> list[dict[str, str]]:
             },
             {
                 "subject_name": "SYNTH_A2",
-                "video_url": "https://youtu.be/SynthVid001",
+                "video_url": "https://youtu.be/synth_test_001",
                 "clip_start": "4:00",
                 "clip_end": "4:20",
                 "label": "F",
@@ -1112,7 +1226,7 @@ def generate_synthetic_rows(scenario: str = "baseline") -> list[dict[str, str]]:
             },
             {
                 "subject_name": "SYNTH_A2",
-                "video_url": "https://youtu.be/SynthVid001",
+                "video_url": "https://youtu.be/synth_test_001",
                 "clip_start": "3:00",
                 "clip_end": "3:20",
                 "label": "T",
@@ -1165,35 +1279,67 @@ def generate_synthetic_rows(scenario: str = "baseline") -> list[dict[str, str]]:
                 "language": "en",
             },
         ]
+    if scenario == "unknown_host_alias":
+        return [
+            {
+                "subject_name": "SYNTH_U1",
+                "video_url": "https://mirror-a.example.test/video?id=rec99",
+                "clip_start": "2:00",
+                "clip_end": "2:20",
+                "label": "F",
+                "verification_url": "https://factcheck.invalid/u1",
+                "country": "SYNTH",
+                "language": "en",
+            },
+            {
+                "subject_name": "SYNTH_U1",
+                "video_url": "https://mirror-a.example.test/video?id=rec99",
+                "clip_start": "1:00",
+                "clip_end": "1:20",
+                "label": "T",
+                "verification_url": "",
+                "country": "SYNTH",
+                "language": "en",
+            },
+            {
+                "subject_name": "SYNTH_U2",
+                "video_url": "https://mirror-b.example.test/watch/rec99",
+                "clip_start": "4:00",
+                "clip_end": "4:20",
+                "label": "F",
+                "verification_url": "https://factcheck.invalid/u2",
+                "country": "SYNTH",
+                "language": "en",
+            },
+            {
+                "subject_name": "SYNTH_U2",
+                "video_url": "https://mirror-b.example.test/watch/rec99",
+                "clip_start": "3:00",
+                "clip_end": "3:20",
+                "label": "T",
+                "verification_url": "",
+                "country": "SYNTH",
+                "language": "en",
+            },
+        ]
     raise ValueError(f"Unknown synthetic scenario: {scenario!r}")
-
-
-def _load_csv(path: Path) -> tuple[list[dict[str, str]], str]:
-    raw_bytes = path.read_bytes()
-    file_sha = hashlib.sha256(raw_bytes).hexdigest()
-    if file_sha == OFFICIAL_POLLY_DATASET_CSV_SHA256:
-        raise ValueError(
-            "Refusing to read official POLLY dataset.csv SHA-256 in D-12 synthetic-only mode"
-        )
-    text = raw_bytes.decode("utf-8-sig", errors="strict")
-    reader = csv.DictReader(text.splitlines())
-    return list(reader), file_sha
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Offline synthetic-only skeleton for preliminary A-13 POLLY selection audit (D-12)."
     )
-    src = parser.add_mutually_exclusive_group(required=True)
-    src.add_argument(
+    parser.add_argument(
         "--synthetic",
-        choices=("baseline", "ties_only", "aliased_source", "duplicate_source"),
-        help="Run on built-in synthetic RFC-2606 fixture.",
-    )
-    src.add_argument(
-        "--synthetic-csv",
-        type=Path,
-        help="Path to a caller-supplied synthetic CSV table (refuses official POLLY CSV hash).",
+        required=True,
+        choices=(
+            "baseline",
+            "ties_only",
+            "aliased_source",
+            "duplicate_source",
+            "unknown_host_alias",
+        ),
+        help="Run on built-in synthetic fixture (arbitrary CSV input is disabled in D-12).",
     )
     parser.add_argument(
         "--hash-mode",
@@ -1209,11 +1355,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_BOOTSTRAP_SEED)
     args = parser.parse_args(argv)
 
-    if args.synthetic:
-        rows = generate_synthetic_rows(args.synthetic)
-    else:
-        rows, _ = _load_csv(args.synthetic_csv)
-
+    rows = generate_synthetic_rows(args.synthetic)
     report = analyze_polly_selection(
         rows,
         synthetic_only=True,
