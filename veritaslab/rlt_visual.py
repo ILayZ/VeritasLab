@@ -42,7 +42,7 @@ class Box:
 
 @dataclass(frozen=True)
 class Frame:
-    at_ms: int | Fraction
+    at_ms: int | Fraction | None
     pixels: tuple[tuple[int, ...], ...]
     faces: tuple[Box, ...]
     captions: tuple[Box, ...]
@@ -89,7 +89,7 @@ def _text(x):
 
 
 def validate_frame(frame):
-    if (not isinstance(frame, Frame) or type(frame.at_ms) not in (int, Fraction)
+    if (not isinstance(frame, Frame) or (frame.at_ms is not None and type(frame.at_ms) not in (int, Fraction))
             or type(frame.captions_reviewed) is not bool
             or type(frame.target_reviewed) is not bool or type(frame.mask_reviewed) is not bool
             or not isinstance(frame.pixels, tuple) or not frame.pixels
@@ -120,7 +120,7 @@ def frame_hash(frame):
 def validate_clips(clips):
     if not clips:
         raise ValueError("empty manifest")
-    ids, digests = set(), set()
+    ids = set()
     for c in clips:
         if (not isinstance(c, Clip) or not all(_text(v) for v in
                      (c.id, c.speaker, c.case, c.source, c.role))
@@ -128,19 +128,21 @@ def validate_clips(clips):
                 or type(c.duration_ms) is not int or c.duration_ms <= 0
                 or not isinstance(c.frames, tuple)):
             raise ValueError("invalid clip manifest")
-        if c.id in ids or c.digest in digests:
-            raise ValueError("duplicate clip identity/digest: resolve manifest before splitting")
+        if c.id in ids:
+            raise ValueError("duplicate clip identity: resolve manifest before splitting")
         ids.add(c.id)
-        digests.add(c.digest)
-        last = first = None
         for frame in c.frames:
             validate_frame(frame)
-            if first is None:
-                first = frame.at_ms
-            if ((last is not None and frame.at_ms <= last)
-                    or not 0 <= frame.at_ms - first < c.duration_ms):
-                raise ValueError("nonmonotonic or out-of-clip frame timestamp")
-            last = frame.at_ms
+
+
+def _pts_problem(clip):
+    if any(f.at_ms is None for f in clip.frames):
+        return "missing_pts"
+    if any(b.at_ms < a.at_ms for a,b in zip(clip.frames,clip.frames[1:])):
+        return "decreasing_pts"
+    if clip.frames and clip.frames[-1].at_ms-clip.frames[0].at_ms >= clip.duration_ms:
+        return "out_of_clip_pts"
+    return None
 
 
 def memberships(clips):
@@ -149,10 +151,7 @@ def memberships(clips):
     return _memberships(clips, [tuple(frame_hash(f) for f in c.frames) for c in clips])
 
 
-def _memberships(clips, hashes):
-    # Source is a recording-level identity, not a clip filename. Namespace
-    # equality is never cross-field. Unknown aliases must be reviewed first.
-    groups = {k: tuple(getattr(c,k) for c in clips) for k in ("speaker", "case", "source")}
+def _components(clips, keys):
     parent = list(range(len(clips)))
 
     def root(i):
@@ -162,21 +161,66 @@ def _memberships(clips, hashes):
         return i
 
     seen = {}
-    for i, c in enumerate(clips):
-        keys = [(k, getattr(c,k)) for k in groups] + [("frame", h) for h in hashes[i]]
-        for k in keys:
+    for i, row in enumerate(keys):
+        for k in row:
             if k in seen:
-                a, b = root(i), root(seen[k])
+                a,b = root(i),root(seen[k])
                 parent[max(a,b)] = min(a,b)
             else:
                 seen[k] = i
-    # Canonical component names, stable even when input order changes.
     component_digests = defaultdict(list)
     for i,c in enumerate(clips):
         component_digests[root(i)].append(c.digest)
     stable = {k:min(v) for k,v in component_digests.items()}
-    groups["component"] = tuple(stable[root(i)] for i in range(len(clips)))
+    return tuple(stable[root(i)] for i in range(len(clips)))
+
+
+def _exact_keys(clips, hashes):
+    return [[("file",c.digest)] + ([("sequence", hs)] if hs else [])
+            for c,hs in zip(clips,hashes)]
+
+
+def _memberships(clips, hashes):
+    # Source is a reviewed recording-level identity, not a clip filename.
+    # Single-frame equality is only a conservative overlap diagnostic; it
+    # does not establish a duplicate clip or exclude the clip from support.
+    groups = {k:tuple(getattr(c,k) for c in clips) for k in ("speaker","case","source")}
+    exact = _exact_keys(clips,hashes)
+    groups["derivative"] = _components(clips, [row+[("source",c.source)] for row,c in zip(exact,clips)])
+    groups["component"] = _components(clips, [row+[(k,getattr(c,k)) for k in ("speaker","case","source")]
+                                              for row,c in zip(exact,clips)])
+    # Keep frame overlaps separately from reviewed/whole-clip derivative
+    # grouping. The diagnostic is never used as a model input or clip filter.
+    groups["pixel_overlap"] = _components(clips, [[("frame",h) for h in hs]+[("file",c.digest)]
+                                                  for c,hs in zip(clips,hashes)])
     return groups
+
+
+def _duplicates(clips, hashes):
+    groups = defaultdict(list)
+    for i,g in enumerate(_components(clips,_exact_keys(clips,hashes))):
+        groups[g].append(i)
+    excluded = {}
+
+    def signature(i):
+        c = clips[i]
+        origin = c.frames[0].at_ms if c.frames else None
+        observations = tuple((f.at_ms-origin if f.at_ms is not None and origin is not None else f.at_ms,
+                              f.faces,f.captions,f.captions_reviewed,f.target_reviewed,f.mask_reviewed)
+                             for f in c.frames)
+        return (c.speaker,c.case,c.source,c.role,c.duration_ms,hashes[i],observations)
+
+    for ids in groups.values():
+        if len(ids)<2:
+            continue
+        if len({signature(i) for i in ids})>1:
+            excluded.update(dict.fromkeys(ids,"duplicate_metadata_conflict"))
+        else:
+            # Hash ties are the same file. Resolve by pre-existing opaque ID
+            # (not a label or filename); document/verify this tie rule in A-11.
+            keep = min(ids,key=lambda i:(clips[i].digest,clips[i].id))
+            excluded.update({i:"exact_duplicate" for i in ids if i!=keep})
+    return excluded
 
 
 def _frame_reason(frame):
@@ -198,13 +242,13 @@ def sample_slots(frames):
 
     Include all ticks through the last decoded PTS. Empty slots remain None;
     never bridge a gap. Distinct PTS with identical pixels means stillness,
-    not a repeated selection. Duplicate/nonmonotonic PTS is malformed input.
+    not a repeated selection. Equal PTS keeps the first decoded observation.
     """
     if not frames:
         return ()
     origin = frames[0].at_ms
-    if any(b.at_ms <= a.at_ms for a,b in zip(frames,frames[1:])):
-        raise ValueError("nonmonotonic PTS")
+    if any(f.at_ms is None for f in frames) or any(b.at_ms < a.at_ms for a,b in zip(frames,frames[1:])):
+        raise ValueError("missing or decreasing PTS")
     count = int((frames[-1].at_ms-origin)//200)+1
     slots = [None]*count
     for frame in frames:
@@ -221,8 +265,8 @@ def _opencv():
         raise RuntimeError("require opencv-python 4.12.0.88")
     # Its wheel declares numpy>=2,<2.3. Never silently mix it with the
     # existing experiments extra's incompatible NumPy 2.3.5.
-    if not np.__version__.startswith(("2.0.", "2.1.", "2.2.")):
-        raise RuntimeError("OpenCV 4.12.0.88 requires NumPy 2.x < 2.3")
+    if np.__version__ != "2.2.6":
+        raise RuntimeError("draft A-11 v2 requires NumPy 2.2.6 for pinned OpenCV")
     return cv2, np
 
 
@@ -319,13 +363,13 @@ def _background(slots, pairs, resize, min_unmasked):
     return motion_features([(transformed[i],transformed[j]) for i,j in pairs]), None
 
 
-def prepare(clips, *, min_transitions=20, min_fraction=.7, min_unmasked=.3, resize=fixture_resize64):
+def prepare(clips, *, min_transitions=20, min_fraction=.7, min_unmasked=.25, resize=fixture_resize64):
     """Blind primary support and explicit mask-control unavailability.
 
-    Exact decoded-frame overlaps across distinct clips quarantine all implicated
-    clips conservatively; component links retained before exclusions. This is
-    not a perceptual near-duplicate detector. Missing slots affect coverage;
-    repeated pixels at distinct PTS remain valid stillness.
+    Whole-file/full-sequence duplicates resolve before exclusions; conflicting
+    metadata quarantines the duplicate group. Partial pixel overlap is recorded
+    as a diagnostic only, never grounds silently excluding a clip. Reviewed
+    source IDs preserve derivative links. Missing slots affect coverage.
     """
     if (type(min_transitions) is not int or min_transitions<1
             or type(min_fraction) not in (int,float) or not 0<=min_fraction<=1
@@ -334,13 +378,15 @@ def prepare(clips, *, min_transitions=20, min_fraction=.7, min_unmasked=.3, resi
     validate_clips(clips)
     hashes = [tuple(frame_hash(f) for f in c.frames) for c in clips]
     groups = _memberships(clips, hashes)
-    owners = defaultdict(set)
-    for i,hs in enumerate(hashes):
-        for h in hs:
-            owners[h].add(i)
-    duplicates = {i for ids in owners.values() if len(ids)>1 for i in ids}
+    duplicates = _duplicates(clips,hashes)
     rows,exclusions,counts,transitions,bg_missing = [],{},Counter(),{},{}
     for i,c in enumerate(clips):
+        reason = duplicates.get(i) or _pts_problem(c)
+        if reason:
+            exclusions[i] = reason
+            transitions[i] = (0,0)
+            continue
+        counts["equal_pts_ignored"] += sum(a.at_ms==b.at_ms for a,b in zip(c.frames,c.frames[1:]))
         slots = sample_slots(c.frames)
         valid,reasons = {},[]
         for index,f in enumerate(slots):
@@ -354,9 +400,7 @@ def prepare(clips, *, min_transitions=20, min_fraction=.7, min_unmasked=.3, resi
         pairs = [(j,j+1) for j in range(len(slots)-1) if j in valid and j+1 in valid]
         possible = max(0,len(slots)-1)
         transitions[i] = (len(pairs),possible)
-        if i in duplicates:
-            exclusions[i] = "cross_clip_duplicate_frame"
-        elif not slots:
+        if not slots:
             exclusions[i] = "no_frames"
         elif len(pairs)<min_transitions or not possible or len(pairs)/possible<min_fraction:
             exclusions[i] = reasons[0] if not valid and reasons and len(set(reasons))==1 else "insufficient_valid_transitions"
@@ -384,7 +428,7 @@ def audit_partition(prepared, train, test, protocol, *, universe=None):
     overlaps = {k:len({g[i] for i in tr}&{g[i] for i in te})
                 for k,g in prepared.groups.items()}
     enforce = {"random": (), "speaker": ("speaker",), "case": ("case",),
-               "component": tuple(prepared.groups)}
+               "component": ("speaker","case","source","derivative","component")}
     if any(overlaps[k] for k in enforce[protocol]):
         raise ValueError(f"{protocol} group overlap")
     return overlaps
@@ -556,12 +600,15 @@ def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fi
         correct = {arm:defaultdict(list) for arm in available}
         overlap = dict.fromkeys(p.groups,0)
         checked = 0
+        fold_sizes = []
         for seed in seeds:
             predicted = {arm:{} for arm in available}
             for tr,te in make_folds(p,labels,protocol,folds,seed):
                 for k,v in audit_partition(p,tr,te,protocol).items():
                     overlap[k] = max(overlap[k],v)
                 train_y = [labels[i] for i in tr]
+                fold_sizes.append({"seed":seed,"train":len(tr),"test":len(te),
+                                   "train_positive":sum(train_y),"test_positive":sum(labels[i] for i in te)})
                 for arm in ("face","background","length"):
                     if arm not in available:
                         continue
@@ -582,7 +629,7 @@ def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fi
         avg = {arm:[fmean(correct[arm][i]) for i in support] for arm in available}
         summaries[protocol] = avg
         result["protocols"][protocol] = {"n":len(support),"overlap":overlap,
-            "train_only_preprocessors":checked,"accuracy":{k:fmean(v) for k,v in avg.items()},
+            "train_only_preprocessors":checked,"fold_sizes":fold_sizes,"accuracy":{k:fmean(v) for k,v in avg.items()},
             "balanced_accuracy":{k:fmean([fmean([a for a,i in zip(v,support) if labels[i]==y]) for y in (0,1)])
                                  for k,v in avg.items()},
             "accuracy_component_ci":{k:interval(v,groups,resamples=bootstrap) for k,v in avg.items()},
