@@ -37,7 +37,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 import unicodedata
 from urllib.parse import parse_qs, urlsplit
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PROTOCOL_REFERENCE = "PR #107 (faebe82f1418e9208e76665b9052b3daf8148a8d)"
 PROTOCOL_STATUS = "PRELIMINARY_SYNTHETIC_ONLY_NOT_FROZEN"
 OFFICIAL_POLLY_DATASET_CSV_SHA256 = (
@@ -159,6 +159,24 @@ UNRESOLVED_PROTOCOL_RULES: tuple[dict[str, str], ...] = (
         ),
     },
     {
+        "id": "sensitivity_inference_scope",
+        "status": "OPEN",
+        "detail": (
+            "Sensitivity subsets currently have descriptive point contrasts only. "
+            "A-13 must freeze whether bootstrap and sign tests also apply to them; "
+            "all-ties sign-test and small-sample semantics must be approved."
+        ),
+    },
+    {
+        "id": "conservative_independence_scope",
+        "status": "OPEN",
+        "detail": (
+            "Source identity checks cover valid primary pairs; duplicate digest and "
+            "normalized subject collision checks conservatively cover all validated rows. "
+            "A-13 must freeze whether/how excluded rows can relax these guards."
+        ),
+    },
+    {
         "id": "bootstrap_rng_binding",
         "status": "OPEN",
         "detail": (
@@ -203,6 +221,8 @@ _TRACKING_OR_SEEK_PARAMS = frozenset(
     {"t", "start", "end", "si", "feature", "list", "index", "ab_channel"}
 )
 _YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+_YOUTUBE_STANDARD_HOSTS = frozenset({"youtube.com", "m.youtube.com", "music.youtube.com"})
+_YOUTUBE_PRIVACY_HOST = "youtube-nocookie.com"
 
 
 @dataclass(frozen=True)
@@ -351,7 +371,15 @@ def classify_source_identity(url: Any) -> SourceIdentity:
         return SourceIdentity(
             trimmed, None, "unresolved_alias", "url_shortener_unresolved"
         )
-    if host in ("youtube.com", "m.youtube.com", "music.youtube.com"):
+    if host == _YOUTUBE_PRIVACY_HOST:
+        # Privacy-enhanced YouTube embeds name the same recording as watch URLs.
+        path = parsed.path.rstrip("/")
+        if path.startswith("/embed/"):
+            vid = path[len("/embed/") :]
+            if _YOUTUBE_ID_RE.fullmatch(vid):
+                return SourceIdentity(trimmed, ("youtube", vid), "canonical", None)
+        return SourceIdentity(trimmed, None, "unresolved_alias", "ambiguous_youtube_privacy_embed")
+    if host in _YOUTUBE_STANDARD_HOSTS:
         path = parsed.path.rstrip("/")
         if path == "/watch":
             qs = parse_qs(parsed.query, keep_blank_values=True)
@@ -427,7 +455,12 @@ def _is_synthetic_video_url(url: str | None) -> bool:
     # Allow explicit synthetic alias/shortener test fixtures only with marker prefix.
     if host in _KNOWN_SHORTENERS:
         return parsed.path.strip("/").startswith(_SYNTHETIC_ALIAS_MARKER_PREFIX)
-    if host in ("youtube.com", "m.youtube.com", "music.youtube.com"):
+    if host == _YOUTUBE_PRIVACY_HOST:
+        path = parsed.path.rstrip("/")
+        return path.startswith("/embed/") and path[len("/embed/") :].startswith(
+            _SYNTHETIC_ALIAS_MARKER_PREFIX
+        )
+    if host in _YOUTUBE_STANDARD_HOSTS:
         path = parsed.path.rstrip("/")
         if path == "/watch":
             qs = parse_qs(parsed.query, keep_blank_values=True)
@@ -814,6 +847,7 @@ def analyze_polly_selection(
         1 for names in norm_to_raw_subjects.values() if len(names) > 1
     )
 
+    # Pairing exclusions are disjoint row counts, not a mixture of rows and subject groups.
     exclusions: Counter[str] = Counter()
     eligible_pairs: list[PairRecord] = []
     for subj, items in sorted(by_subject.items()):
@@ -821,11 +855,11 @@ def analyze_polly_selection(
             exclusions["missing_subject_name"] += len(items)
             continue
         if len(items) != 2:
-            exclusions["not_two_rows"] += 1
+            exclusions["not_two_rows"] += len(items)
             continue
         labels = {item[0]["label"] for item in items}
         if labels != ALLOWED_LABELS:
-            exclusions["duplicate_label"] += 1
+            exclusions["duplicate_label"] += len(items)
             continue
         f_row, f_dig = next(item for item in items if item[0]["label"] == "F")
         t_row, t_dig = next(item for item in items if item[0]["label"] == "T")
@@ -833,10 +867,10 @@ def analyze_polly_selection(
         src_f = classify_source_identity(f_row["video_url"])
         src_t = classify_source_identity(t_row["video_url"])
         if src_f.status == "invalid" or src_t.status == "invalid":
-            exclusions["invalid_url"] += 1
+            exclusions["invalid_url"] += len(items)
             continue
         if src_f.literal_trimmed != src_t.literal_trimmed:
-            exclusions["mismatched_literal_url"] += 1
+            exclusions["mismatched_literal_url"] += len(items)
             continue
         assert src_f.literal_trimmed is not None
 
@@ -875,6 +909,9 @@ def analyze_polly_selection(
             )
         )
 
+    pairing_excluded_rows = sum(exclusions.values())
+    assert len(validated) == 2 * len(eligible_pairs) + pairing_excluded_rows
+
     # Deterministic, label-blind, row-order-invariant ordering.
     eligible_pairs.sort(key=lambda p: p.ordering_key)
 
@@ -890,7 +927,9 @@ def analyze_polly_selection(
             if not pair.start_t.valid and pair.start_t.reason:
                 start_exclusion_reasons[f"T:{pair.start_t.reason}"] += 1
 
-    # Independence & alias gates across primary pairs.
+    # Source gates apply to primary pairs. Duplicate digests and normalized
+    # subject collisions conservatively cover all validated rows. A-13 must
+    # decide whether exclusions can relax those guards before D-13.
     literal_source_counts = Counter(p.literal_source for p in primary_pairs)
     duplicate_literal_sources = sum(
         1 for c in literal_source_counts.values() if c > 1
@@ -1036,6 +1075,7 @@ def analyze_polly_selection(
                 {k for k in by_subject if k != "__MISSING_SUBJECT__"}
             ),
             "eligible_literal_pairs": len(eligible_pairs),
+            "pairing_excluded_rows": pairing_excluded_rows,
             "primary_valid_pairs": len(primary_pairs),
             "primary_excluded_invalid_start_pairs": len(eligible_pairs)
             - len(primary_pairs),
@@ -1046,7 +1086,7 @@ def analyze_polly_selection(
             "sensitivity_excluded_overlap_pairs": overlap_excluded_count,
         },
         "exclusions": {
-            "pairing": dict(sorted(exclusions.items())),
+            "pairing": dict(sorted(exclusions.items())),  # disjoint row counts
             "invalid_start_reasons": dict(sorted(start_exclusion_reasons.items())),
             "invalid_end_reasons": dict(sorted(end_exclusion_reasons.items())),
         },

@@ -311,6 +311,7 @@ class PollySelectionTests(unittest.TestCase):
         self.assertFalse(report["hash_policy"]["media_bytes_verified_by_this_script"])
         self.assertEqual(report["denominators"]["total_rows"], 9)
         self.assertEqual(report["denominators"]["eligible_literal_pairs"], 4)
+        self.assertEqual(report["denominators"]["pairing_excluded_rows"], 1)
         self.assertEqual(report["denominators"]["primary_valid_pairs"], 4)
         self.assertEqual(report["denominators"]["sensitivity_valid_end_pairs"], 3)
         self.assertEqual(report["denominators"]["sensitivity_non_overlap_pairs"], 2)
@@ -347,6 +348,51 @@ class PollySelectionTests(unittest.TestCase):
         serialized = json.dumps(report)
         for leak in ("SYNTH_S01", "synthetic.invalid", "factcheck.invalid", "synth001"):
             self.assertNotIn(leak, serialized)
+
+    def test_pairing_exclusion_rows_reconcile_all_reasons(self) -> None:
+        # Distinct rejection reasons cost rows, not one count per subject group.
+        rows = [
+            _make_row("SYNTH_COUNT3", "https://synthetic.invalid/3", "1:00", "1:10", "F"),
+            _make_row("SYNTH_COUNT3", "https://synthetic.invalid/3", "2:00", "2:10", "T"),
+            _make_row("SYNTH_COUNT3", "https://synthetic.invalid/3", "3:00", "3:10", "F"),
+            _make_row("SYNTH_DUP", "https://synthetic.invalid/dup", "1:00", "1:10", "F"),
+            _make_row("SYNTH_DUP", "https://synthetic.invalid/dup", "2:00", "2:10", "F"),
+            _make_row("SYNTH_DIFF", "https://synthetic.invalid/diff1", "1:00", "1:10", "F"),
+            _make_row("SYNTH_DIFF", "https://synthetic.invalid/diff2", "2:00", "2:10", "T"),
+            _make_row("SYNTH_BAD", "https://fixture@synthetic.invalid/bad", "1:00", "1:10", "F"),
+            _make_row("SYNTH_BAD", "https://synthetic.invalid/bad", "2:00", "2:10", "T"),
+            _make_row("SYNTH_OK", "https://synthetic.invalid/ok", "1:00", "1:10", "F"),
+            _make_row("SYNTH_OK", "https://synthetic.invalid/ok", "2:00", "2:10", "T"),
+        ]
+        report = ps.analyze_polly_selection(rows, bootstrap_resamples=100)
+        denom = report["denominators"]
+        self.assertEqual(report["exclusions"]["pairing"], {
+            "not_two_rows": 3, "duplicate_label": 2, "mismatched_literal_url": 2, "invalid_url": 2,
+        })
+        self.assertEqual(denom["pairing_excluded_rows"], 9)
+        self.assertEqual(denom["eligible_literal_pairs"], 1)
+        self.assertEqual(denom["total_rows"], 2 * denom["eligible_literal_pairs"] + denom["pairing_excluded_rows"])
+
+    def test_youtube_privacy_embed_blocks_same_recording_inference(self) -> None:
+        watch = "https://www.youtube.com/watch?v=synth_test_privacy"
+        embed = "https://www.youtube-nocookie.com/embed/synth_test_privacy"
+        rows = [
+            _make_row("SYNTH_WATCH", watch, "2:00", "2:10", "F"),
+            _make_row("SYNTH_WATCH", watch, "1:00", "1:10", "T"),
+            _make_row("SYNTH_EMBED", embed, "3:00", "3:10", "F"),
+            _make_row("SYNTH_EMBED", embed, "2:00", "2:10", "T"),
+        ]
+        report = ps.analyze_polly_selection(rows, bootstrap_resamples=100)
+        self.assertEqual(report["denominators"]["primary_valid_pairs"], 2)
+        self.assertEqual(report["independence_checks"]["shared_canonical_sources"], 1)
+        self.assertEqual(report["independence_checks"]["cross_pair_aliased_sources"], 1)
+        self.assertIn("shared_canonical_source_across_pairs", report["independence_checks"]["inference_blockers"])
+        self.assertEqual(report["inference"]["bootstrap_ci_95"]["status"], "BLOCKED")
+        self.assertEqual(report["inference"]["exact_two_sided_sign_test"]["status"], "BLOCKED")
+        # Only privacy-enhanced embed paths are canonically supported.
+        self.assertEqual(ps.classify_source_identity(
+            "https://www.youtube-nocookie.com/watch?v=synth_test_privacy"
+        ).status, "unresolved_alias")
 
     def test_ties_handling_and_exact_sign_test(self) -> None:
         ties = ps.generate_synthetic_rows("ties_only")
