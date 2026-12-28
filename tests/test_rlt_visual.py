@@ -88,23 +88,61 @@ class VisualQC(unittest.TestCase):
         self.assertEqual(r.transitions[0],(1,1))
         self.assertEqual(r.rows[0].face,(0.,)*32)
 
-    def test_cross_clip_overlap_quarantines_all_connected_duplicate_rows(self):
+    def test_single_cross_clip_pixel_overlap_is_diagnostic_not_dedup(self):
         rows=[clip(1),clip(2),clip(3)]
         rows[1]=dataclasses.replace(rows[1],frames=(rows[0].frames[0],*rows[1].frames[1:]))
         result=quick(rows)
-        self.assertEqual(result.exclusions,{0:"cross_clip_duplicate_frame",1:"cross_clip_duplicate_frame"})
-        self.assertEqual([r.index for r in result.rows],[2])
-        self.assertEqual(result.groups["component"][0],result.groups["component"][1])
+        self.assertEqual(result.exclusions,{})
+        self.assertEqual([r.index for r in result.rows],[0,1,2])
+        self.assertEqual(result.groups["pixel_overlap"][0],result.groups["pixel_overlap"][1])
+        self.assertNotEqual(result.groups["component"][0],result.groups["component"][1])
+        overlaps=audit_partition(result,[0,2],[1],"component")
+        self.assertEqual(overlaps["pixel_overlap"],1)
+
+    def test_exact_dedup_and_conflicting_metadata(self):
+        a,b=clip(1),clip(2)
+        b=dataclasses.replace(a,id=b.id,digest=b.digest)
+        p=quick([a,b])
+        keep=0 if a.digest<b.digest else 1
+        self.assertEqual([r.index for r in p.rows],[keep])
+        self.assertEqual(p.exclusions,{1-keep:"exact_duplicate"})
+        self.assertEqual(p.groups["component"][0],p.groups["component"][1])
+        conflict=quick([a,dataclasses.replace(b,speaker="different")])
+        self.assertEqual(conflict.rows,())
+        self.assertEqual(conflict.exclusions,{0:"duplicate_metadata_conflict",1:"duplicate_metadata_conflict"})
+        tied=quick([dataclasses.replace(a,id="z"),dataclasses.replace(a,id="a")])
+        self.assertEqual([r.index for r in tied.rows],[1])
+
+    def test_equal_pts_keeps_first_and_bad_pts_quarantine_only_clip(self):
+        a,b,c=frame(0,1),frame(0,2),frame(200,3)
+        p=quick([clip(0,frames=(a,b,c))])
+        self.assertEqual(p.frame_reasons["equal_pts_ignored"],1)
+        self.assertEqual(sample_slots((a,b,c)),(a,c))
+        self.assertEqual(p.rows[0].face,quick([clip(0,frames=(a,c))]).rows[0].face)
+        for f,reason in [((frame(250),frame(0)),"decreasing_pts"),
+                         ((frame(None),frame(0)),"missing_pts")]:
+            result=quick([clip(1,frames=f),clip(2)])
+            self.assertEqual(result.exclusions,{0:reason})
+            self.assertEqual([r.index for r in result.rows],[1])
 
     def test_bad_manifest_fails_closed(self):
         a,b=clip(1),clip(2)
-        for x in [dataclasses.replace(b,id=a.id),dataclasses.replace(b,digest=a.digest),
-                  dataclasses.replace(b,speaker=""),dataclasses.replace(b,frames=(frame(250),frame(0))),
-                  dataclasses.replace(b,frames=(frame(0),frame(0))),
+        for x in [dataclasses.replace(b,id=a.id),
+                  dataclasses.replace(b,speaker=""),
                   dataclasses.replace(b,frames=(frame(0,faces=(Box(0,0,9,9),)),))]:
             with self.subTest(x=x):
                 with self.assertRaises(ValueError):
                     quick([a,x])
+
+    def test_background_threshold_exact_twenty_five_percent(self):
+        face=(Box(0,0,4,8),)
+        caps=(Box(4,0,6,8),)
+        a,b=frame(0,1,faces=face,captions=caps),frame(200,2,faces=face,captions=caps)
+        self.assertIsNotNone(quick([clip(1,frames=(a,b))]).rows[0].background)
+        c=dataclasses.replace(b,captions=(*caps,Box(6,0,7,1)))
+        p=quick([clip(1,frames=(a,c))])
+        self.assertEqual(p.background_unavailable,{0:"insufficient_unmasked_background"})
+        self.assertIsNone(p.rows[0].background)
 
     def test_exact_half_open_rational_pts_and_long_gaps(self):
         origin=Fraction(1001,3)
@@ -230,6 +268,7 @@ class NumericTests(unittest.TestCase):
             self.assertEqual(p["n"],r["eligible_clips"])
             self.assertEqual(p["train_only_preprocessors"],24)
         self.assertEqual(r["protocols"]["component"]["overlap"]["component"],0)
+        self.assertEqual(len(r["protocols"]["component"]["fold_sizes"]),8)
         self.assertIn("random_minus_component_face_ci",r)
         self.assertNotIn("predictions",r)
         self.assertGreater(len(synthetic_clips()[0]),10)
@@ -249,7 +288,7 @@ class OpenCVTests(unittest.TestCase):
         self.assertEqual(opencv_resize64(pixels),fixture_resize64(pixels))
         boxes,sha=detect_boxes(tuple((0,)*64 for _ in range(64)))
         self.assertEqual(boxes,())
-        self.assertRegex(sha,r"^[a-f0-9]{64}$")
+        self.assertEqual(sha,"0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0")
 
 
 if __name__=="__main__":
