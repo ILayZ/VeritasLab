@@ -96,6 +96,18 @@ class FrozenTests(unittest.TestCase):
             pd.DataFrame(rows[1:]).to_csv(file,index=False)
             self.assertEqual(compare_author(report,file)["numeric_reproduction"],"not_checkable")
 
+            for bad in (None, "invalid", float("inf"), -0.01, 1.01):
+                with self.subTest(bad=bad):
+                    data=pd.DataFrame(rows[:30])
+                    data["acc"]=.6
+                    data["acc"]=data["acc"].astype(object)
+                    data.loc[20,"acc"]=bad
+                    data.to_csv(file,index=False)
+                    self.assertEqual(compare_author(report,file)["numeric_reproduction"],"not_checkable")
+            data.loc[20:29,"acc"]=None
+            data.to_csv(file,index=False)
+            self.assertEqual(compare_author(report,file)["numeric_reproduction"],"not_checkable")
+
     def test_private_receipt_does_not_overwrite(self):
         from veritaslab.rlt_frozen import digest,private_write
         with tempfile.TemporaryDirectory() as tmp:
