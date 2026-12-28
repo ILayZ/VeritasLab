@@ -11,6 +11,8 @@ import re
 SCHEMA = 'veritaslab.question-panel.v1'
 # Frozen #52 protocol floor, not a caller-selectable downgrade.
 MINIMUM_UNSEEN_SPEAKERS_V1 = 50
+# Below this, per-label length direction could disclose individual labels.
+MINIMUM_BALANCE_SPEAKERS = 10
 LABELS = {'supported', 'contradicted', 'undetermined'}
 STRATA = {
     'question_form': {'open', 'closed', 'mixed', 'unknown'},
@@ -174,19 +176,22 @@ def caliper(a, b):
             and max(duration(a), duration(b)) <= 1.25 * min(duration(a), duration(b)))
 
 
+def contrast_pairs(rows):
+    """Yield opposite-label, distinct-context matches within one fixed stratum."""
+    for i, a in enumerate(rows):
+        for b in rows[i+1:]:
+            if ({a['label'],b['label']} == {'supported','contradicted'}
+                and a['context_id'] != b['context_id'] and caliper(a,b)):
+                yield (a, b) if a['label'] == 'supported' else (b, a)
+
+
 def contrast_members(rows):
     """Only distinct-context, opposite-label matches within an already fixed stratum.
 
     Return membership, not inflated Cartesian pair counts. Mixed-answer components
     in the same context are never independent sample pairs.
     """
-    found = set()
-    for i, a in enumerate(rows):
-        for b in rows[i+1:]:
-            if ({a['label'],b['label']} == {'supported','contradicted'}
-                and a['context_id'] != b['context_id'] and caliper(a,b)):
-                found.update((a['id'],b['id']))
-    return found
+    return {r['id'] for pair in contrast_pairs(rows) for r in pair}
 
 
 def aggregate(data: dict, input_sha256: str) -> dict:
@@ -246,14 +251,66 @@ def aggregate(data: dict, input_sha256: str) -> dict:
     }
 
 
+def longer_side(supported, contradicted):
+    """Which label is longer in one matched pair: 1 contradicted, 0 supported, .5 equal."""
+    return {m: .5 if a == b else float(b > a) for m, a, b in (
+        ('words', supported['word_count'], contradicted['word_count']),
+        ('duration', duration(supported), duration(contradicted)))}
+
+
+def balance(data: dict, input_sha256: str) -> dict:
+    """Length direction and event concentration of strictly eligible pairs.
+
+    A separate diagnostic: it never changes admission or the frozen aggregate.
+    Every speaker has equal weight however many pairs they contribute. Length
+    results stay null below MINIMUM_BALANCE_SPEAKERS, so that a small panel
+    cannot reveal an individual's labels.
+    """
+    summary = aggregate(data, input_sha256)  # validation and split gates
+    sources, contexts, claims = validate(data)
+    strata = defaultdict(list)
+    for r in claims.values():
+        c = contexts[r['context_id']]
+        s = sources[c['source_id']]
+        if not blockers(s, c, r):
+            strata[key(s, c, r)].append(r)
+    by_speaker = defaultdict(list)
+    speakers_by_event = defaultdict(set)
+    interviewers = set()
+    for (speaker, event, _, interviewer, *_), rows in strata.items():
+        for pair in contrast_pairs(rows):
+            by_speaker[speaker].append(longer_side(*pair))
+            speakers_by_event[event].add(speaker)
+            interviewers.add(interviewer)
+    enough = len(by_speaker) >= MINIMUM_BALANCE_SPEAKERS
+    share = lambda m: sum(sum(p[m] for p in pairs)/len(pairs) for pairs in by_speaker.values())/len(by_speaker)
+    return {
+        'schema': 'veritaslab.question-panel.balance.v1',
+        'input_manifest_sha256': input_sha256,
+        'strict_eligible_unseen_speakers': summary['strict_eligible_unseen_speakers'],
+        # Inventory counts, not independent clusters: one speaker can link several events.
+        'strict_eligible_events': len(speakers_by_event),
+        'strict_eligible_interviewers': len(interviewers),
+        'max_speakers_in_one_event': max(map(len, speakers_by_event.values()), default=0),
+        'minimum_speakers_for_length_report': MINIMUM_BALANCE_SPEAKERS,
+        # Paired accuracy of the content-free rule "the longer answer is contradicted".
+        # 0.5 is balanced; values near 0 or 1 mean length alone can separate the labels.
+        'contradicted_longer_share': {m: share(m) if enough else None for m in ('words', 'duration')},
+        'admission_changed': False,
+        'scored': False,
+    }
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('private_manifest', type=Path)
+    p.add_argument('--balance', action='store_true',
+                   help='print length direction and event concentration instead of the frozen aggregate')
     args=p.parse_args(argv)
     raw=args.private_manifest.read_bytes()
     # No per-person rows or paths are rendered even on malformed inputs.
     try:
-        summary=aggregate(json.loads(raw),hashlib.sha256(raw).hexdigest())
+        summary=(balance if args.balance else aggregate)(json.loads(raw),hashlib.sha256(raw).hexdigest())
     except (ValueError,TypeError,KeyError) as exc:
         raise SystemExit('invalid private panel manifest') from None
     print(json.dumps(summary,indent=2,sort_keys=True))
