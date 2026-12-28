@@ -340,7 +340,10 @@ def compare_author(report,author_csv):
         sub=table[(table.fs=="speech")&(table.model=="LogReg")&(table.protocol==protocol)]
         if len(sub)!=10 or set(sub.seed)!=set(SEEDS):
             return {"numeric_reproduction":"not_checkable","reason":"missing or duplicate matched author rows"}
-        actual=float(sub.acc.mean()); own=report["arms"][protocol]["accuracy"]["speech"]
+        scores=pd.to_numeric(sub.acc,errors="coerce")
+        if scores.isna().any() or not scores.between(0,1).all():
+            return {"numeric_reproduction":"not_checkable","reason":"invalid author accuracy"}
+        actual=float(scores.mean()); own=report["arms"][protocol]["accuracy"]["speech"]
         values[protocol]={"own":own,"author":actual,"absolute_difference":abs(own-actual)}
         differences.append(abs(own-actual))
     d=max(differences)
