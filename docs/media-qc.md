@@ -71,8 +71,12 @@ synthetic tests belong in the repository.
   moving-video and first audio stream and flag for review. Only these primary
   streams are described as decoded.
 - Full primary-stream decode under FFmpeg error/timeout checks; count
-  decoded video frames at 64x36 RGB (no frame sampling), compare declared
-  frame count when present, check decoded output timeline for a material
+  decoded video frames at 64x36 RGB (no frame sampling). If the declared
+  metadata count differs, independently recount decoded frames with
+  `ffprobe -count_frames`; disagreement between actual decoded counts is an
+  integrity failure, unavailability is a review flag, while agreement with
+  each other records the metadata discrepancy without falsely failing an
+  edit-list/pre-roll/packet-count container. Check decoded timeline for a material
   shortage greater than 250 ms when both durations are available, and check
   actual decoded PCM length against declared audio duration where available.
   Unknown metadata is not inferred. Decoded timeline is relative to the
