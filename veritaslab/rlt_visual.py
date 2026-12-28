@@ -22,7 +22,7 @@ from statistics import fmean, pstdev
 import warnings
 
 PROTOCOLS = ("random", "speaker", "case", "component")
-ARMS = ("face", "background", "role", "length", "majority", "random")
+ARMS = ("face", "background", "box", "role", "speaker_lookup", "case_lookup", "length", "majority", "random")
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,7 @@ class Row:
     background: tuple[float, ...] | None
     length: tuple[float, ...]
     role: str
+    box: tuple[float, ...]
 
 
 @dataclass(frozen=True)
@@ -278,6 +279,9 @@ def detect_boxes(pixels):
     """
     cv2, np = _opencv()
     cascade = Path(cv2.data.haarcascades)/"haarcascade_frontalface_default.xml"
+    sha = hashlib.sha256(cascade.read_bytes()).hexdigest()
+    if sha != "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0":
+        raise RuntimeError("Haar cascade digest mismatch")
     detector = cv2.CascadeClassifier(str(cascade))
     if detector.empty():
         raise RuntimeError("Haar cascade not loaded")
@@ -286,7 +290,7 @@ def detect_boxes(pixels):
         raise ValueError("expected grayscale frame")
     boxes = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(40,40))
     return (tuple(Box(int(x),int(y),int(x+w),int(y+h)) for x,y,w,h in boxes),
-            hashlib.sha256(cascade.read_bytes()).hexdigest())
+            sha)
 
 
 def opencv_resize64(pixels):
@@ -333,6 +337,18 @@ def motion_features(transitions):
     if not blocks[0]:
         raise ValueError("no valid transitions")
     return tuple(v for block in blocks for v in (fmean(block),pstdev(block)))
+
+
+def box_features(slots, pairs):
+    """Eight separate control features: normalized rectangle motion, never face predictors."""
+    def geometry(f):
+        b=f.faces[0]
+        width,height=len(f.pixels[0]),len(f.pixels)
+        return ((b.x0+b.x1)/(2*width),(b.y0+b.y1)/(2*height),
+                (b.x1-b.x0)/width,(b.y1-b.y0)/height)
+    vectors=[tuple(abs(a-b) for a,b in zip(geometry(slots[i]),geometry(slots[j])))
+             for i,j in pairs]
+    return tuple(v for column in zip(*vectors) for v in (fmean(column),pstdev(column)))
 
 
 def _background(slots, pairs, resize, min_unmasked):
@@ -409,7 +425,7 @@ def prepare(clips, *, min_transitions=20, min_fraction=.7, min_unmasked=.25, res
             bg,reason = _background(slots,pairs,resize,min_unmasked)
             if reason:
                 bg_missing[i] = reason
-            rows.append(Row(i,face,bg,(c.duration_ms/1000,),c.role))
+            rows.append(Row(i,face,bg,(c.duration_ms/1000,),c.role,box_features(slots,pairs)))
     return Prepared(groups,tuple(rows),exclusions,dict(sorted(counts.items())),
                     tuple(c.digest for c in clips),transitions,bg_missing)
 
@@ -469,7 +485,7 @@ def make_folds(prepared, labels, protocol, folds, seed):
 
 def numeric_partitions(prepared, train, test, protocol, arm, *, universe=None):
     """Training/test extraction shared by actual estimator and no-dependency tests."""
-    if arm not in ("face","background","length"):
+    if arm not in ("face","background","length","box"):
         raise ValueError("not a numeric arm")
     audit_partition(prepared,train,test,protocol,universe=universe)
     by_index = {r.index:r for r in prepared.rows}
@@ -563,6 +579,22 @@ def interval(values,groups,*,resamples=10000,seed=20261228):
     return np.percentile(totals[draws].sum(axis=1)/sizes[draws].sum(axis=1),[2.5,97.5],method="linear").tolist()
 
 
+def d11_support(labels, groups):
+    """A-11 v2 real-data size gate; toy tests may be deliberately undersized."""
+    if len(labels)!=len(groups) or any(type(y) is not int or y not in (0,1) for y in labels):
+        raise ValueError("invalid support")
+    return len(labels)>=80 and len(set(groups))>=24 and all(labels.count(y)>=20 for y in (0,1))
+
+
+def contrast_status(random_ci, majority_delta_ci, drop, drop_ci):
+    """Decision rule from A-11 v2, not a significance or causality claim."""
+    if random_ci[0]<=.5 or majority_delta_ci[0]<=0:
+        return "initial_signal_not_established"
+    if drop>=.1 and drop_ci[0]>0:
+        return "project_drop_criterion_met"
+    return "insufficient_direction_evidence"
+
+
 def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fixture_resize64):
     """Only callable on built-in invented pixels; aggregate, matched clip support."""
     import numpy as np
@@ -609,7 +641,7 @@ def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fi
                 train_y = [labels[i] for i in tr]
                 fold_sizes.append({"seed":seed,"train":len(tr),"test":len(te),
                                    "train_positive":sum(train_y),"test_positive":sum(labels[i] for i in te)})
-                for arm in ("face","background","length"):
+                for arm in ("face","background","length","box"):
                     if arm not in available:
                         continue
                     checked += 1
@@ -619,6 +651,12 @@ def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fi
                 for i in tr:
                     role_y[rows[i].role].append(labels[i])
                 predicted["role"].update({i:int(fmean(role_y[rows[i].role])>.5) if rows[i].role in role_y else majority for i in te})
+                for group,arm in (("speaker","speaker_lookup"),("case","case_lookup")):
+                    training_lookup=defaultdict(list)
+                    ids=p.groups[group]
+                    for i in tr:
+                        training_lookup[ids[i]].append(labels[i])
+                    predicted[arm].update({i:int(fmean(training_lookup[ids[i]])>.5) if ids[i] in training_lookup else majority for i in te})
                 predicted["majority"].update(dict.fromkeys(te,majority))
                 predicted["random"].update({i:coins[seed][i] for i in te})
             for arm,values in predicted.items():
@@ -639,6 +677,11 @@ def run_synthetic(*, seeds=tuple(range(10)), folds=8, bootstrap=10000, resize=fi
     result["random_minus_component_face"] = fmean(contrast)
     result["random_minus_component_face_ci"] = interval(contrast,groups,resamples=bootstrap)
     result["drop_without_largest_component"] = fmean(v for v,g in zip(contrast,groups) if g!=largest)
+    result["d11_support_gate_passed"] = d11_support([labels[i] for i in support],groups)
+    random_report=result["protocols"]["random"]
+    result["toy_contrast_rule"] = contrast_status(random_report["accuracy_component_ci"]["face"],
+        random_report["face_minus_control_component_ci"]["majority"],result["random_minus_component_face"],
+        result["random_minus_component_face_ci"])
     return result
 
 
@@ -651,6 +694,8 @@ def main():
     args = parser.parse_args()
     if not 20<=args.bootstrap<=20000:
         parser.error("--bootstrap must be in [20,20000]")
+    if args.opencv and (platform.python_version()!="3.12.16" or version("scipy")!="1.15.3"):
+        raise RuntimeError("draft A-11 v2 pinned Python/SciPy required")
     resize = opencv_resize64 if args.opencv else fixture_resize64
     report = run_synthetic(bootstrap=args.bootstrap,resize=resize)
     if args.opencv:
