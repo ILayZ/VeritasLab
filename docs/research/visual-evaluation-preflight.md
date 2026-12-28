@@ -21,7 +21,16 @@ pixels. No real D-11 execution, fitting or label access was performed.
   use one matrix per 20261230+i with identical features for random and
   component folds across all 10 seeds; repeat using the frozen plans.
 - Role controls use only canonical witness/defendant categories;
-  unknown roles fall back to train majority. All other arms share primary
+  unknown roles fall back to train majority. Strict evaluation now
+  requires an independently approved exact-string mapping receipt
+  (raw category to witness, defendant, or explicit unknown) and its
+  external hash. Every eligible raw category must be listed; the
+  mapping is chosen and frozen by the protocol owner before revealing
+  labels. It is not inferred by substring, and the plan binds both raw
+  role strings and the mapping hash. Report eligible counts by
+  canonical category including unknown. D-09 used a different binary
+  role encoding and decision rule; do not compare its 77.69% directly
+  to this learned train-role-frequency control. All other arms share primary
   support; unreviewed background unavailable as a whole. Publish only
   aggregate accuracy, balanced accuracy, component CIs, fold sizes,
   maximum group overlaps and control results.
@@ -57,11 +66,29 @@ large noise drop cannot override lack of initial signal, and the noise
 diagnostic is not a formal p-value. These are invented inputs, not RLT
 accuracy or evidence of deception. Fold receipt SHA-256:
 `b6dc2ba51126ab3e28e01ac6d535e057c219c44718f40cd15ceb55989177244a`.
-Local CLI aggregate SHA-256:
+Historical CLI aggregate SHA-256 at 2124415 (before role-count field):
 `e79d8a19124823177405011f99e43169b522a7af56bfeb7284a39ba332844c6c`.
 
 Remaining gates: rights, fixed decoder/duration/rounding and lock,
 independent review, private signed-off label-blind raw manifest and
-reviewed frame masks. Real entry-point binding and attrition by label
-after reveal must be reviewed separately, no real dataset invocation
-is provided here. No tuning on RLT or published private records.
+reviewed frame masks. Real runner remains unimplemented: save the private exact fold receipt
+in a separate prefit step, publish its hash, then pass that external
+hash to the scoring step (the toy CLI deliberately makes both in
+one invocation). Use the separately approved role-map receipt, and
+validate the whole raw-role inventory in the blinded manifest, not just
+eligible rows. After releasing the frozen label key, call the separate
+aggregate-only attrition audit with the complete original label key;
+it checks exact original coverage, disjoint exhaustive eligibility and
+exclusions, and reports excluded counts per reason by proxy label.
+This cannot alter eligibility. No real dataset invocation is provided here. No tuning on RLT or published private records.
+
+## Claude review follow-up
+
+The exact-lock synthetic rerun still has the same fold receipt and
+all reported scientific diagnostics above. Added role counts: 19
+witness, 20 defendant, 0 unknown. New aggregate SHA-256:
+`756e87136d1298f060c0a97f4ce5dd34da5d9b1a5418f7a4172f3926398edd44`.
+Four focused tests pass on Python 3.12.16 including role-map receipt
+verification, missing mapping rejection, and full attrition accounting.
+No real role mapping is approved here. Have A-11 approve the table
+using only blinded role metadata and pin its digest before label access.

@@ -32,7 +32,44 @@ def alternate_components(p):
     return replace(p, groups=groups)
 
 
-def freeze_folds(p, labels, *, seeds=SEEDS, folds=FOLDS, require_support=True):
+ROLE_CATEGORIES = ("witness", "defendant", "unknown")
+
+
+def canonicalize_roles(p, role_map, *, expected_role_map_sha):
+    """Apply a separately approved, label-blind exact-string mapping.
+
+    Every eligible raw category must be explicitly classified, including
+    genuinely unknown roles. No implicit substring rules or silent fallback.
+    """
+    if (not isinstance(role_map, dict) or not role_map
+            or any(not isinstance(k, str) or not k.strip() or v not in ROLE_CATEGORIES
+                   for k,v in role_map.items())
+            or canonical_digest(role_map) != expected_role_map_sha):
+        raise ValueError("role map receipt mismatch or invalid categories")
+    if any(r.role not in role_map for r in p.rows):
+        raise ValueError("unmapped raw role")
+    return replace(p, rows=tuple(replace(r,role=role_map[r.role]) for r in p.rows))
+
+
+def attrition_after_reveal(p, all_labels):
+    """Separate aggregate-only audit, never used to choose eligibility."""
+    universe = set(range(len(p.digests)))
+    eligible = {r.index for r in p.rows}
+    if (set(all_labels) != universe or any(type(i) is not int or type(y) is not int or y not in (0,1)
+                                           for i,y in all_labels.items())
+            or len(eligible) != len(p.rows) or (eligible & set(p.exclusions))
+            or (eligible | set(p.exclusions)) != universe):
+        raise ValueError("full label/eligibility accounting required")
+    result = {"eligible": {str(y):sum(all_labels[i]==y for i in eligible) for y in (0,1)},
+              "excluded_by_reason": {}}
+    for i,reason in p.exclusions.items():
+        counts = result["excluded_by_reason"].setdefault(reason,{"0":0,"1":0})
+        counts[str(all_labels[i])] += 1
+    return result
+
+
+def freeze_folds(p, labels, *, seeds=SEEDS, folds=FOLDS, require_support=True,
+                 role_map=None, expected_role_map_sha=None):
     """Create the exact private plan before any model fits.
 
     The receipt binds eligible feature rows, labels, digest order, groups and
@@ -48,6 +85,8 @@ def freeze_folds(p, labels, *, seeds=SEEDS, folds=FOLDS, require_support=True):
     if require_support and not v.d11_support([labels[i] for i in support],
                                             [p.groups["component"][i] for i in support]):
         raise ValueError("D-11 support gate not passed")
+    if require_support or role_map is not None or expected_role_map_sha is not None:
+        canonicalize_roles(p,role_map,expected_role_map_sha=expected_role_map_sha)
     rows = {r.index:r for r in p.rows}
     inputs = [{"i":i,"digest":p.digests[i],"label":labels[i],
                "groups":{k:x[i] for k,x in p.groups.items()},
@@ -62,6 +101,8 @@ def freeze_folds(p, labels, *, seeds=SEEDS, folds=FOLDS, require_support=True):
     alt = alternate_components(p)
     plan = {"input_sha256":canonical_digest(bound),"seeds":list(seeds),"folds":folds,
             "support":support,"partitions":{}}
+    if role_map is not None:
+        plan["role_map_sha256"] = expected_role_map_sha
     for protocol in ("random","speaker","component","alternate"):
         prepared = alt if protocol=="alternate" else p
         split = "component" if protocol=="alternate" else protocol
@@ -117,7 +158,7 @@ def _fit_arm(p, labels, plan, protocol, arm, coins):
 
 
 def _diagnostic(p, labels, plan, *, expected_plan_sha, bootstrap=BOOTSTRAP, noise_count=NOISE_COUNT,
-                require_support=True):
+                require_support=True, role_map=None, expected_role_map_sha=None):
     """Internal synthetic harness. No training until support/receipt verification."""
     import numpy as np
     if require_support and (tuple(plan["seeds"])!=SEEDS or plan["folds"]!=FOLDS
@@ -126,9 +167,12 @@ def _diagnostic(p, labels, plan, *, expected_plan_sha, bootstrap=BOOTSTRAP, nois
     # Rebuild from bound inputs and verify exact folds, not just a caller's
     # supplied hash. No tuning to either layout or observed scores.
     fresh = freeze_folds(p,labels,seeds=tuple(plan["seeds"]),folds=plan["folds"],
-                         require_support=require_support)
+                         require_support=require_support,role_map=role_map,
+                         expected_role_map_sha=expected_role_map_sha)
     if canonical_digest(plan)!=expected_plan_sha or canonical_digest(fresh)!=expected_plan_sha:
         raise ValueError("frozen fold receipt mismatch")
+    if role_map is not None:
+        p = canonicalize_roles(p,role_map,expected_role_map_sha=expected_role_map_sha)
     support = plan["support"]
     groups = [p.groups["component"][i] for i in support]
     sizes = Counter(groups)
@@ -141,6 +185,8 @@ def _diagnostic(p, labels, plan, *, expected_plan_sha, bootstrap=BOOTSTRAP, nois
                "components":len(sizes),"largest_component_fraction":max(sizes.values())/len(support),
                "background_unavailable":dict(Counter(p.background_unavailable.values())),
                "exclusions":dict(Counter(p.exclusions.values())),
+               "roles": {**{k:sum(r.role==k for r in p.rows) for k in ROLE_CATEGORIES[:2]},
+                         "unknown":sum(r.role not in ROLE_CATEGORIES[:2] for r in p.rows)},
                "protocols":{}}
     correctness = {}
     for protocol in plan["partitions"]:
