@@ -1,7 +1,10 @@
 """M-15 template checks: both fictional examples are complete, symmetric and U.
 
-Reads docs/research/polly-m15-source-check-template.md. No real data, no
-network, no media. Run: python -m unittest discover -s tests
+Two-stage rule (C-08, #131): each checker records a verdict before and
+after the dataset link; factcheck_url lives only in step 2, with a separate
+log and the same budget for both sides. Reads
+docs/research/polly-m15-source-check-template.md. No real data, no network,
+no media. Run: python -m unittest discover -s tests -v
 """
 
 import re
@@ -16,10 +19,13 @@ REQUIRED_FIELDS = [
     "claim",
     "utterance_date",
     "primary_source",
-    "factcheck_url",
     "search_log",
-    "checker_1",
-    "checker_2",
+    "checker_1_before",
+    "checker_2_before",
+    "factcheck_url",
+    "second_step_log",
+    "checker_1_after",
+    "checker_2_after",
     "claim_status",
     "reason",
 ]
@@ -28,6 +34,11 @@ EXAMPLE_IDS = ["M15-EX-01", "M15-EX-02"]
 
 # Heading of the disclosure section; example blocks never extend past it.
 DISCLOSURE_HEADING = "## Раскрытие стороны"
+
+# Exact search budget per step. Digit boundaries matter: "15 запросов за
+# 130 минут" contains "5 запросов" and "30 минут" as substrings, so a plain
+# substring check would accept it.
+BUDGET = re.compile(r"(?<!\d)5 запросов за 30 минут(?!\d)")
 
 
 def _read() -> str:
@@ -48,6 +59,13 @@ def _example_block(text: str, example_id: str) -> str:
     return text[start:end]
 
 
+def _split_steps(block: str) -> tuple[str, str]:
+    """(step 1, step 2) parts of one example block, split at `### Шаг 2`."""
+    step2 = re.search(r"^### Шаг 2", block, re.MULTILINE)
+    assert step2 is not None, "example block has no step 2 heading"
+    return block[:step2.start()], block[step2.start():]
+
+
 def _check_example_has_fields(text: str, example_id: str) -> None:
     block = _example_block(text, example_id)
     for field in REQUIRED_FIELDS:
@@ -61,14 +79,39 @@ def _check_example_status_u(text: str, example_id: str) -> None:
     assert match.group(1) == "U", (
         f"{example_id}: claim_status is {match.group(1)}, expected U"
     )
-    assert "`checker_1`: U" in block, f"{example_id}: checker_1 is not U"
-    assert "`checker_2`: U" in block, f"{example_id}: checker_2 is not U"
+    for field in ("checker_1_before", "checker_1_after",
+                  "checker_2_before", "checker_2_after"):
+        assert f"`{field}`: U" in block, f"{example_id}: {field} is not U"
 
 
 def _check_example_budget(text: str, example_id: str) -> None:
     block = _example_block(text, example_id)
-    assert "5 запросов" in block, f"{example_id}: search budget not stated"
-    assert "30 минут" in block, f"{example_id}: time budget not stated"
+    step1, step2 = _split_steps(block)
+    for label, part in (("step 1", step1), ("step 2", step2)):
+        assert BUDGET.search(part), (
+            f"{example_id}: exact budget '5 запросов за 30 минут' "
+            f"missing in {label}"
+        )
+
+
+def _check_factcheck_url_in_step_2(text: str, example_id: str) -> None:
+    block = _example_block(text, example_id)
+    step1, step2 = _split_steps(block)
+    assert "`factcheck_url`" not in step1, (
+        f"{example_id}: factcheck_url in step 1 would reveal the side "
+        "before the first verdict"
+    )
+    assert "`factcheck_url`" in step2, (
+        f"{example_id}: factcheck_url missing from step 2"
+    )
+
+
+def _check_no_selection_side_in_example(text: str, example_id: str) -> None:
+    block = _example_block(text, example_id)
+    assert "selection_side" not in block, (
+        f"{example_id}: selection_side inside the example unblinds it; "
+        "it belongs only in the disclosure section"
+    )
 
 
 def _check_no_real_identifiers(text: str) -> None:
@@ -107,10 +150,34 @@ class TestTemplate(unittest.TestCase):
         for example_id in EXAMPLE_IDS:
             _check_example_status_u(text, example_id)
 
+    def test_each_checker_has_two_verdicts(self):
+        text = _read()
+        for example_id in EXAMPLE_IDS:
+            block = _example_block(text, example_id)
+            for field in ("checker_1_before", "checker_1_after",
+                          "checker_2_before", "checker_2_after"):
+                self.assertIn(f"`{field}`: U", block,
+                              f"{example_id}: {field} missing or not U")
+
     def test_symmetric_search_budget(self):
         text = _read()
         for example_id in EXAMPLE_IDS:
             _check_example_budget(text, example_id)
+
+    def test_factcheck_url_only_in_step_2(self):
+        text = _read()
+        for example_id in EXAMPLE_IDS:
+            _check_factcheck_url_in_step_2(text, example_id)
+
+    def test_no_selection_side_in_examples(self):
+        text = _read()
+        for example_id in EXAMPLE_IDS:
+            _check_no_selection_side_in_example(text, example_id)
+
+    def test_blinding_limited_to_first_verdict(self):
+        self.assertIn(
+            "Ослепление действует только для первого вердикта", _read()
+        )
 
     def test_no_real_identifiers(self):
         _check_no_real_identifiers(_read())
@@ -136,6 +203,21 @@ class TestTemplate(unittest.TestCase):
              _check_example_status_u),
             ("budget changed", "5 запросов за 30 минут",
              "50 запросов за 300 минут", _check_example_budget),
+            ("budget 15 requests in 130 minutes", "5 запросов за 30 минут",
+             "15 запросов за 130 минут", _check_example_budget),
+            ("budget in step 2 changed",
+             "шага — 5 запросов за 30 минут, тот же для обеих сторон",
+             "шага — 15 запросов за 130 минут, тот же для обеих сторон",
+             _check_example_budget),
+            ("after-verdict changed", "`checker_1_after`: U",
+             "`checker_1_after`: SUPPORTED", _check_example_status_u),
+            ("selection_side written into the example",
+             "- `claim_status`: **U**",
+             "- `selection_side`: T\n- `claim_status`: **U**",
+             _check_no_selection_side_in_example),
+            ("factcheck_url moved to step 1", "- `search_log`:",
+             "- `factcheck_url`: https://example.invalid/factcheck/ex-01\n"
+             "- `search_log`:", _check_factcheck_url_in_step_2),
             ("field deleted", "- `reason`: ", "- `REASON-REMOVED`: ",
              _check_example_has_fields),
         ]
