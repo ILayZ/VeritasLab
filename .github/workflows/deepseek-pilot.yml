@@ -148,8 +148,8 @@ jobs:
             "providers": {
               "openrouter": {
                 "settings": {"timeout": 60000},
-                "body": {"provider": {"data_collection": "deny", "zdr": true, "allow_fallbacks": false, "max_price": {"prompt": 0.15, "completion": 0.60, "request": 0}}, "max_tokens": 1024},
-                "models": {"deepseek/deepseek-v4.1-flash-1214": {"name": "DeepSeek V4.1 Flash 1214", "limit": {"context": 32768, "output": 1024}}}
+                "body": {"provider": {"data_collection": "deny", "zdr": true, "allow_fallbacks": false, "max_price": {"prompt": 0.15, "completion": 0.60, "request": 0}}, "max_tokens": 4096},
+                "models": {"deepseek/deepseek-v4.1-flash-1214": {"name": "DeepSeek V4.1 Flash 1214", "limit": {"context": 32768, "output": 4096}}}
               }
             },
             "permissions": [{"action": "*", "resource": "*", "effect": "deny"}]
@@ -212,7 +212,7 @@ jobs:
                           return self.fail(413)
                       body = json.loads(self.rfile.read(size))
                       if (body.get("model") != model or body.get("provider") != routing
-                          or body.get("max_tokens") != 1024 or body.get("tools")
+                          or body.get("max_tokens") != 4096 or body.get("tools")
                           or body.get("stream") is not True
                           or not isinstance(body.get("messages"), list)):
                           return self.fail(400)
@@ -225,7 +225,7 @@ jobs:
                   # Rebuild the request: no plugins, tools, alternate model, BYOK routing,
                   # extra provider parameters, or additional completion calls.
                   payload = {"model": model, "messages": body["messages"], "stream": True,
-                             "max_tokens": 1024, "provider": routing,
+                             "max_tokens": 4096, "provider": routing,
                              "stream_options": {"include_usage": True}}
                   payload["reasoning"] = {"effort": "medium"}
                   started = False
@@ -277,7 +277,7 @@ jobs:
           if not done or done[-1].get("part", {}).get("reason") != "stop":
               raise SystemExit("Missing complete model output")
           body = "".join(e.get("part", {}).get("text", "") for e in events if e.get("type") == "text").strip()
-          if not body or len(body) > 8000:
+          if not body or len(body) > 16000:
               raise SystemExit("Invalid review length")
           if os.environ["PR"] == "0":
               if body != "PILOT_OK":
@@ -317,7 +317,7 @@ jobs:
           python - <<'PY' > "$RUNNER_TEMP/comment.txt"
           import json, os
           body = json.loads(os.environ["RESULT_JSON"])
-          if not isinstance(body, str) or not body.startswith("Agent: DeepSeek (OpenCode)") or len(body) > 9000:
+          if not isinstance(body, str) or not body.startswith("Agent: DeepSeek (OpenCode)") or len(body) > 17000:
               raise SystemExit("Invalid review body")
           print(body)
           PY
