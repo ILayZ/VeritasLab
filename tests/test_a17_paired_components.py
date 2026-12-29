@@ -13,10 +13,20 @@ MIN_VALID = 9_500
 
 def prepare(rows):
     groups = {}
+    first = {}
     seen = set()
     for clip, component, truth, random_pred, grouped_pred in rows:
-        if not clip or clip in seen or not component:
-            raise ValueError("missing or duplicate clip or missing component")
+        if clip is None or clip == "":
+            raise ValueError("missing clip")
+        if clip in seen:
+            raise ValueError("duplicate clip")
+        if component is None or component == "":
+            raise ValueError("missing component")
+        # Stable under component renaming. Synthetic clip IDs are ints or strings.
+        if type(clip) not in (int, str):
+            raise ValueError("invalid clip")
+        key = (isinstance(clip, str), clip)
+        first[component] = min(first.get(component, key), key)
         seen.add(clip)
         if any(type(x) is not int or x not in (0, 1)
                for x in (truth, random_pred, grouped_pred)):
@@ -25,7 +35,7 @@ def prepare(rows):
         g = groups.setdefault(component, [0, 0, 0, 0])
         g[truth] += 1
         g[2 + truth] += (random_pred == truth) - (grouped_pred == truth)
-    return [groups[key] for key in sorted(groups)]
+    return [groups[key] for key in sorted(groups, key=first.get)]
 
 
 def delta(groups):
@@ -110,9 +120,31 @@ class TestPairedComponents(unittest.TestCase):
         self.assertAlmostEqual(left, -hi)
         self.assertAlmostEqual(right, -lo)
 
+    def test_reference_interval(self):
+        rows = [(i, i % 17, i % 2, i//3%2, i//7%2) for i in range(121)]
+        # Independent reference expands sampled groups into individual clips
+        # and uses statistics.quantiles(n=40, method="inclusive").
+        result = bootstrap(rows)
+        _, lost, (lo, hi) = result
+        self.assertEqual(lost, 0)
+        self.assertAlmostEqual(lo, 0.06666666666666668, places=14)
+        self.assertAlmostEqual(hi, 0.12641535557398992, places=14)
+        self.assertEqual(result, bootstrap(
+            (i, str(16-g), y, a, b) for i, g, y, a, b in reversed(rows)))
+
+    def test_keys(self):
+        rows = [(0, 0, 0, 1, 0), (1, 1, 1, 1, 0)]
+        with self.assertRaisesRegex(ValueError, "^duplicate clip$"):
+            prepare(rows + [rows[0]])
+        for missing in ("", None):
+            with self.assertRaisesRegex(ValueError, "^missing clip$"):
+                prepare(rows + [(missing, 2, 1, 0, 0)])
+            with self.assertRaisesRegex(ValueError, "^missing component$"):
+                prepare(rows + [(2, missing, 1, 0, 0)])
+
     def test_malformed_pairs(self):
         row = (1, 'a', 0, 1, 0)
-        for bad in (row, (2, 'b', 1, 0, None), (2, 'b', 1, 2, 0),
+        for bad in ((2, 'b', 1, 0, None), (2, 'b', 1, 2, 0),
                     (2, '', 1, 0, 0), (2, 'b', 1, 1)):
             with self.assertRaises(ValueError):
                 bootstrap([row, bad])
