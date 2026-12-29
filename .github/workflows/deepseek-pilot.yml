@@ -1,6 +1,7 @@
 name: DeepSeek OpenCode pilot
 
-# Explicit owner commands only. No PR-open/push/schedule triggers.
+# Explicit ILayZ-account commands only (the team shares this GitHub identity).
+# No PR-open/push/schedule triggers; no distinction between owner and agents.
 on:
   issue_comment:
     types: [created]
@@ -13,10 +14,6 @@ on:
         default: "0"
 
 permissions: {}
-concurrency:
-  group: deepseek-opencode-pilot
-  cancel-in-progress: false
-
 jobs:
   review:
     if: >-
@@ -31,6 +28,9 @@ jobs:
          github.event.comment.body == '/deepseek review'))
     runs-on: ubuntu-latest
     environment: deepseek-pilot
+    concurrency:
+      group: deepseek-opencode-pilot
+      cancel-in-progress: false
     timeout-minutes: 8
     permissions:
       contents: read
@@ -111,8 +111,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/deepseek-pilot" --no-audit --no-fund --ignore-scripts @opencode/cli-linux-x64@2.7.0
-          "$RUNNER_TEMP/deepseek-pilot/node_modules/@opencode/cli-linux-x64/bin/opencode" --version | grep -Fx 'opencode v2.7.0'
+          root="$RUNNER_TEMP/deepseek-pilot"
+          mkdir -p "$root/bin"
+          npm pack --ignore-scripts --pack-destination "$root" @opencode/cli-linux-x64@2.7.0
+          pkg="$root/opencode-cli-linux-x64-2.7.0.tgz"
+          integrity="$(openssl dgst -sha512 -binary "$pkg" | openssl base64 -A)"
+          [[ "$integrity" == 'BHQKQLSCXRDZwDoc1A1UpOoV/G1bvv8K0RZC9pOqJHyQ6P+O2qnbSdr7UyVRCDfpTS8MO8+KgfdbZYcgvjscZA==' ]]
+          tar -xOzf "$pkg" package/bin/opencode > "$root/bin/opencode"
+          chmod 700 "$root/bin/opencode"
+          "$root/bin/opencode" --version | grep -Fx 'opencode v2.7.0' 
 
       - name: Run constrained model
         id: inference
@@ -136,20 +143,129 @@ jobs:
             "share": "disabled",
             "update": "disable",
             "warming": false,
+            "compaction": {"auto": false},
+            "agents": {"title": {"disabled": true}, "summary": {"disabled": true}, "plan": {"steps": 1}},
             "providers": {
               "openrouter": {
                 "settings": {"timeout": 60000},
-                "body": {"provider": {"data_collection": "deny", "zdr": true, "allow_fallbacks": false, "max_price": {"prompt": 0.15, "completion": 0.60}}, "max_tokens": 1024},
+                "body": {"provider": {"data_collection": "deny", "zdr": true, "allow_fallbacks": false, "max_price": {"prompt": 0.15, "completion": 0.60, "request": 0}}, "max_tokens": 1024},
                 "models": {"deepseek/deepseek-v4.1-flash-1214": {"name": "DeepSeek V4.1 Flash 1214", "limit": {"context": 32768, "output": 1024}}}
               }
             },
             "permissions": [{"action": "*", "resource": "*", "effect": "deny"}]
           }
           JSON
-          # Only pass the dedicated key and standard runtime environment to the CLI.
-          # Do not log model transcript or secrets, and fail closed on any error.
-          env -i PATH="$PATH" HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_DATA_HOME="$XDG_DATA_HOME" XDG_CACHE_HOME="$XDG_CACHE_HOME" XDG_STATE_HOME="$XDG_STATE_HOME" OPENROUTER_API_KEY="$OPENROUTER_API_KEY" \
-            timeout 240 "$root/node_modules/@opencode/cli-linux-x64/bin/opencode" run --standalone --archived --agent plan --format json "$(cat prompt.txt)" > "$root/events.jsonl" 2> "$root/stderr.log"
+          # Proxy holds the real secret; OpenCode receives only a local placeholder.
+          # It reserves a small budget margin and forwards at most one completion.
+          python - "$root" <<'PY'
+          import http.server, json, math, os, subprocess, sys, threading, urllib.request
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          base = "https://openrouter.ai/api/v1"
+          model = "deepseek/deepseek-v4.1-flash-1214"
+          routing = {"data_collection": "deny", "zdr": True, "allow_fallbacks": False,
+                     "max_price": {"prompt": 0.15, "completion": 0.60, "request": 0}}
+          key = os.environ.pop("OPENROUTER_API_KEY")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+          def request(path, data=None):
+              return opener.open(urllib.request.Request(
+                  base + path, data=data,
+                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                           "Accept": "text/event-stream" if data else "application/json"}), timeout=120)
+          with request("/key") as response:
+              info = json.load(response)["data"]
+          limit, left = info.get("limit"), info.get("limit_remaining")
+          if (not isinstance(limit, (int, float)) or not isinstance(left, (int, float))
+              or not math.isfinite(limit) or not math.isfinite(left)
+              or not 0 < limit <= 1 or not 0.02 <= left <= limit
+              or info.get("limit_reset") not in (None, "")
+              or info.get("include_byok_in_limit") is not True):
+              raise SystemExit("Key budget is not bounded or insufficient")
+          lock = threading.Lock()
+          used = False
+          class Guard(http.server.BaseHTTPRequestHandler):
+              def log_message(self, *args):
+                  pass
+              def fail(self, status):
+                  self.send_response(status)
+                  self.send_header("Content-Type", "application/json")
+                  self.end_headers()
+                  self.wfile.write(b'{"error":{"message":"Pilot request guard stopped this request"}}')
+              def do_GET(self):
+                  if self.path != "/api/v1/models":
+                      return self.fail(404)
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.end_headers()
+                  self.wfile.write(b'{"data":[]}')
+              def do_POST(self):
+                  global used
+                  if self.path != "/api/v1/chat/completions":
+                      return self.fail(404)
+                  try:
+                      size = int(self.headers["Content-Length"])
+                      if not 0 < size <= 65536:
+                          return self.fail(413)
+                      body = json.loads(self.rfile.read(size))
+                      if (body.get("model") != model or body.get("provider") != routing
+                          or body.get("max_tokens") != 1024 or body.get("tools")
+                          or body.get("stream") is not True
+                          or not isinstance(body.get("messages"), list)):
+                          return self.fail(400)
+                  except (KeyError, ValueError, TypeError, AttributeError):
+                      return self.fail(400)
+                  with lock:
+                      if used:
+                          return self.fail(403)
+                      used = True
+                  # Rebuild the request: no plugins, tools, alternate model, BYOK routing,
+                  # extra provider parameters, or additional completion calls.
+                  payload = {"model": model, "messages": body["messages"], "stream": True,
+                             "max_tokens": 1024, "provider": routing,
+                             "stream_options": {"include_usage": True}}
+                  payload["reasoning"] = {"effort": "medium"}
+                  started = False
+                  try:
+                      with request("/chat/completions", json.dumps(payload).encode()) as response:
+                          if response.headers.get_content_type() != "text/event-stream":
+                              return self.fail(502)
+                          self.send_response(200)
+                          self.send_header("Content-Type", "text/event-stream")
+                          self.end_headers()
+                          started = True
+                          for line in response:
+                              self.wfile.write(line)
+                              self.wfile.flush()
+                  except Exception:
+                      # The upstream request may already have incurred charges; never retry.
+                      if not started:
+                          return self.fail(403)
+                      self.close_connection = True
+          server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Guard)
+          thread = threading.Thread(target=server.serve_forever, daemon=True)
+          thread.start()
+          config_path = Path("opencode.json")
+          config = json.loads(config_path.read_text())
+          config["providers"]["openrouter"]["settings"]["baseURL"] = f"http://127.0.0.1:{server.server_port}/api/v1"
+          config_path.write_text(json.dumps(config))
+          child_env = {k: os.environ[k] for k in ("PATH", "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME")}
+          child_env["OPENROUTER_API_KEY"] = "local-pilot-placeholder"
+          try:
+              with open(root / "events.jsonl", "w") as out, open(root / "stderr.log", "w") as err:
+                  result = subprocess.run([str(root/"bin/opencode"), "run", "--standalone", "--archived",
+                      "--agent", "plan", "--title", "DeepSeek review pilot", "--model", "openrouter/"+model,
+                      "--format", "json", Path("prompt.txt").read_text()], env=child_env,
+                      stdout=out, stderr=err, timeout=240, check=False)
+              if result.returncode or not used:
+                  raise SystemExit("Constrained OpenCode run failed")
+          finally:
+              server.shutdown()
+              server.server_close()
+          PY
           unset OPENROUTER_API_KEY
           python - "$root/events.jsonl" <<'PY'
           import json, os, re, sys
@@ -170,6 +286,7 @@ jobs:
                   print("DeepSeek OpenCode synthetic connectivity test: PASS", file=out)
           else:
               # No trigger/mention injection and never publish raw logs.
+              body = re.sub(r"<!--.*?(?:-->|$)", "", body, flags=re.DOTALL)
               body = re.sub(r"sk-or-[A-Za-z0-9_-]+", "[redacted]", body)
               body = body.replace("@", "@\u200b").replace("/deepseek review", "/deepseek\u200b review")
               body = "Agent: DeepSeek (OpenCode) | State: review\n\nHead: `" + os.environ["HEAD_SHA"] + "`\n\n" + body
@@ -184,7 +301,6 @@ jobs:
     timeout-minutes: 2
     permissions:
       pull-requests: write
-      issues: write
     steps:
       - name: Publish reviewed head comment only
         env:
