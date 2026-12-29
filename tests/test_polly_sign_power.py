@@ -1,6 +1,7 @@
 """A-16. Exact conditional power for the two-sided sign test, no data inputs."""
 from fractions import Fraction
 from math import comb
+from pathlib import Path
 import unittest
 
 
@@ -18,6 +19,16 @@ def power(n, tenths):
 
 
 class SignPower(unittest.TestCase):
+    def test_reference_table(self):
+        doc = Path(__file__).resolve().parents[1] / "docs/research/polly-sign-power.md"
+        expected = [line for line in doc.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("| ") and line[2:3].isdigit()]
+        actual = []
+        for n in (20, 40, 49, 59):
+            values = [f"{float(power(n, p)):.2%}" for p in (5, 6, 7)]
+            actual.append("| " + " | ".join([str(n)] + values) + " |")
+        self.assertEqual(expected, actual)
+
     def test_boundaries(self):
         self.assertAlmostEqual(float(sign_p(59, 22)), 0.067, places=3)
         self.assertEqual(sign_p(59, 22), sign_p(59, 37))
