@@ -3,28 +3,112 @@ import copy
 from dataclasses import replace
 import hashlib
 import json
+from pathlib import Path
 import random
 import unittest
+from unittest.mock import patch
 
 from veritaslab import polly_d15 as d
+
+PROTOCOL = (Path(__file__).parent / "fixtures/polly_d15/a14-candidate.md").read_bytes()
+PIN = {"protocol": PROTOCOL, "protocol_head": d.PROTOCOL_HEAD}
 
 
 class D15Tests(unittest.TestCase):
     def setUp(self):
         self.bundle = d.synthetic_fixture()
-        self.receipt = d.synthetic_receipt(self.bundle, scope="D-13")
+        self.receipt = d.synthetic_receipt(self.bundle, scope="D-13", **PIN)
 
     def validate(self, bundle=None, receipt=None, *, scope="D-13"):
         bundle = self.bundle if bundle is None else bundle
         # Rebinding fixture receipts deliberately isolates structural checks.
-        receipt = d.synthetic_receipt(bundle, scope=scope) if receipt is None else receipt
-        return d.validate_synthetic(bundle, receipt, scope=scope)
+        receipt = d.synthetic_receipt(bundle, scope=scope, **PIN) if receipt is None else receipt
+        return d.validate_synthetic(bundle, receipt, scope=scope, **PIN)
 
     def alter_rows(self, field, transform):
         schema = {"original":d.RAW, "derived":d.DERIVED, "manifest":d.MANIFEST}[field]
         rows = d._parse(getattr(self.bundle, field), schema)
         transform(rows)
         return replace(self.bundle, **{field:d._encode(schema, rows)})
+
+    def _rebind_original_rows(self, transform):
+        """Mutate fictional records and reissue a fully consistent fake binding."""
+        raw = d._parse(self.bundle.original, d.RAW)
+        transform(raw)
+        original = d._encode(d.RAW, raw)
+        sha = hashlib.sha256(original).hexdigest()
+        derived = d._parse(self.bundle.derived, d.DERIVED)
+        manifest = d._parse(self.bundle.manifest, d.MANIFEST)
+        for row, dr, mr in zip(raw, derived, manifest):
+            dr.update(row)
+            mr["fixture_tag"] = row["fixture_tag"]
+            dr["source_dataset_sha256"] = mr["source_dataset_sha256"] = sha
+            dr["clip_sha256"] = mr["clip_sha256"] = d._fixture_clip_digest(row["fixture_tag"])
+        return d.SyntheticCSV(original, d._encode(d.DERIVED,derived), d._encode(d.MANIFEST,manifest))
+
+    def test_exact_candidate_and_implementation_receipt_pins(self):
+        self.assertEqual(hashlib.sha256(PROTOCOL).hexdigest(), d.PROTOCOL_SHA256)
+        self.assertEqual(self.receipt["binding"]["protocol_head"], "1e78788507928c4e89a12c47a13508ec6af6f70c")
+        self.assertEqual(self.receipt["binding"]["implementation_sha256"], hashlib.sha256(Path(d.__file__).read_bytes()).hexdigest())
+        for protocol, head in ((PROTOCOL, "295744a5726646eb5c1d0ca902119643dbe03604"),
+                               (PROTOCOL+b"\n", d.PROTOCOL_HEAD), (b"fake", d.PROTOCOL_HEAD)):
+            with self.assertRaisesRegex(d.Blocked, "^candidate_protocol_mismatch_re_review_required$"):
+                d.validate_synthetic(self.bundle, self.receipt, scope="D-13", protocol=protocol, protocol_head=head)
+            with self.assertRaisesRegex(d.Blocked, "^candidate_protocol_mismatch_re_review_required$"):
+                d.synthetic_receipt(self.bundle, scope="D-13", protocol=protocol, protocol_head=head)
+        for key in ("protocol_head","protocol_sha256","implementation_sha256"):
+            receipt = copy.deepcopy(self.receipt)
+            receipt["binding"][key] = "0"*64
+            for attestation in receipt["attestations"].values():
+                attestation["binding"][key] = "0"*64
+            with self.assertRaisesRegex(d.Blocked,"^receipt_binding_mismatch$"):
+                self.validate(receipt=receipt)
+            for role in d.ROLES:
+                receipt = copy.deepcopy(self.receipt)
+                receipt["attestations"][role]["binding"][key] = "0"*64
+                with self.assertRaisesRegex(d.Blocked,"^attestation_binding_mismatch$"):
+                    self.validate(receipt=receipt)
+        with patch.object(d, "implementation_sha256", return_value="1"*64):
+            with self.assertRaisesRegex(d.Blocked,"^receipt_binding_mismatch$"):
+                self.validate(receipt=self.receipt)
+        for error in (PermissionError("private path"), FileNotFoundError("missing path")):
+            with patch.object(d.Path,"read_bytes",side_effect=error):
+                with self.assertRaisesRegex(d.Blocked,"^implementation_source_unreadable$"):
+                    self.validate(receipt=self.receipt)
+
+    def test_precise_malformed_header_and_lone_cr(self):
+        changes = (
+            (self.bundle.original.replace(b"fixture_tag,subject_name",b"fixture_tag,fixture_tag",1), "unexpected_csv_header"),
+            (self.bundle.original.replace(b"\r\n",b"\r",1), "invalid_csv_record_boundary"),
+        )
+        for changed, expected in changes:
+            bad = replace(self.bundle,original=changed)
+            with self.subTest(expected=expected), self.assertRaisesRegex(d.Blocked,"^"+expected+"$"):
+                self.validate(bad)
+
+    def test_fictional_label_time_and_duplicate_tag_exact_reasons(self):
+        for field,value,reason in (
+            ("label","X","invalid_selection_label"),
+            ("clip_start","UNMARKED-TIME","non_synthetic_timestamp"),
+            ("clip_end","3.14159","non_synthetic_timestamp"),
+        ):
+            bad = self._rebind_original_rows(lambda rows: rows[0].update({field:value}))
+            with self.subTest(field=field), self.assertRaisesRegex(d.Blocked,"^"+reason+"$"):
+                self.validate(bad)
+        bad = self._rebind_original_rows(lambda rows: rows[1].update(fixture_tag=rows[0]["fixture_tag"]))
+        with self.assertRaisesRegex(d.Blocked,"^duplicate_synthetic_fixture_tag$"):
+            self.validate(bad)
+        for value in ("", " \t ", "1:60", "SYNTH-INVALID-TIME"):
+            bad = self._rebind_original_rows(lambda rows: rows[0].update(clip_start=value))
+            self.assertTrue(self.validate(bad)["bijective"])
+
+    def test_non_synthetic_attestation_exact_reason(self):
+        for role in d.ROLES:
+            for field in ("name","ref"):
+                receipt = copy.deepcopy(self.receipt)
+                receipt["attestations"][role][field] = "ordinary-reviewer"
+                with self.subTest(role=role,field=field), self.assertRaisesRegex(d.Blocked,"^non_synthetic_attestation$"):
+                    self.validate(receipt=receipt)
 
     def test_exact_148_logical_records_quoted_multiline(self):
         result = self.validate()
@@ -181,7 +265,7 @@ class D15Tests(unittest.TestCase):
             self.validate(receipt=receipt)
 
     def test_scope_separation_not_actual_admission(self):
-        m = d.synthetic_receipt(self.bundle,scope="M-13")
+        m = d.synthetic_receipt(self.bundle,scope="M-13", **PIN)
         self.assertFalse(self.validate(receipt=m,scope="M-13")["real_execution_authorized"])
         for receipt, scope in ((m,"D-13"),(self.receipt,"M-13")):
             with self.assertRaisesRegex(d.Blocked,"receipt_binding_mismatch"):
@@ -196,7 +280,7 @@ class D15Tests(unittest.TestCase):
     def test_synthetic_boundary_and_no_paths(self):
         for path in ("/tmp/example.csv", b"/tmp/example.csv"):
             with self.assertRaises(d.Blocked):
-                d.validate_synthetic(path, self.receipt, scope="D-13")
+                d.validate_synthetic(path, self.receipt, scope="D-13", **PIN)
         with self.assertRaisesRegex(d.Blocked,"in_memory_bytes_required"):
             self.validate(replace(self.bundle, original="/tmp/example.csv"))
         # Rebind fake original and both keyed inputs to isolate fixture gate.

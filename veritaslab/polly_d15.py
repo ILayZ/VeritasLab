@@ -10,11 +10,14 @@ import csv
 from dataclasses import dataclass
 import hashlib
 import io
+from pathlib import Path
 import re
 from typing import Iterable, Mapping
 
 N_RECORDS = 148
 MODE = "SYNTH-D15-CSV-REHEARSAL"
+PROTOCOL_HEAD = "1e78788507928c4e89a12c47a13508ec6af6f70c"
+PROTOCOL_SHA256 = "e7c4eac6986003ef913dab25678707706820ebcff4b53fa5b13950585ce732e9"
 SCOPES = frozenset({"D-13", "M-13"})
 SHA256 = re.compile(r"[0-9a-f]{64}")
 RAW = ("fixture_tag", "subject_name", "video_url", "clip_start", "clip_end",
@@ -33,6 +36,20 @@ def _sha(data: bytes) -> str:
     if type(data) is not bytes:
         raise Blocked("in_memory_bytes_required")
     return hashlib.sha256(data).hexdigest()
+
+
+def implementation_sha256() -> str:
+    """Bind the receipt to the exact live implementation, not a version label."""
+    try:
+        # This is the module's own source, never an input/data path.
+        return _sha(Path(__file__).read_bytes())
+    except OSError:
+        raise Blocked("implementation_source_unreadable") from None
+
+
+def verify_candidate(protocol: bytes, protocol_head: str) -> None:
+    if protocol_head != PROTOCOL_HEAD or type(protocol) is not bytes or _sha(protocol) != PROTOCOL_SHA256:
+        raise Blocked("candidate_protocol_mismatch_re_review_required")
 
 
 @dataclass(frozen=True)
@@ -163,16 +180,19 @@ def _index(rows, raw_sha):
     return indexed
 
 
-def _binding(bundle: SyntheticCSV, scope: str) -> dict:
+def _binding(bundle: SyntheticCSV, scope: str, protocol: bytes, protocol_head: str) -> dict:
     if type(bundle) is not SyntheticCSV:
         raise Blocked("in_memory_synthetic_bundle_required")
     if type(scope) is not str or scope not in SCOPES:
         raise Blocked("invalid_scope")
-    return {"mode": MODE, "scope": scope, "input_sha256": bundle.hashes()}
+    verify_candidate(protocol, protocol_head)
+    return {"mode": MODE, "scope": scope, "protocol_head": PROTOCOL_HEAD,
+            "protocol_sha256": PROTOCOL_SHA256, "implementation_sha256": implementation_sha256(),
+            "input_sha256": bundle.hashes()}
 
 
-def _validate_receipt(bundle: SyntheticCSV, receipt: dict, scope: str) -> dict:
-    expected = _binding(bundle, scope)
+def _validate_receipt(bundle: SyntheticCSV, receipt: dict, scope: str, protocol: bytes, protocol_head: str) -> dict:
+    expected = _binding(bundle, scope, protocol, protocol_head)
     if type(receipt) is not dict or set(receipt) != {"binding", "attestations"}:
         raise Blocked("missing_or_invalid_synthetic_receipt")
     if receipt["binding"] != expected:
@@ -207,13 +227,14 @@ def _validate_receipt(bundle: SyntheticCSV, receipt: dict, scope: str) -> dict:
     return expected
 
 
-def validate_synthetic(bundle: SyntheticCSV, receipt: dict, *, scope: str) -> dict:
+def validate_synthetic(bundle: SyntheticCSV, receipt: dict, *, scope: str,
+                       protocol: bytes, protocol_head: str) -> dict:
     """Verify artificial logical rows and three input digests before handoff.
 
     Return aggregate-only receipt summary, not row keys, hashes, raw values,
     selection statistics, permission, or real input.
     """
-    binding = _validate_receipt(bundle, receipt, scope)
+    binding = _validate_receipt(bundle, receipt, scope, protocol, protocol_head)
     raw_sha = binding["input_sha256"]["original"]
     original = _parse(bundle.original, RAW)
     derived = _index(_parse(bundle.derived, DERIVED), raw_sha)
@@ -282,10 +303,10 @@ def synthetic_fixture() -> SyntheticCSV:
     return SyntheticCSV(original, _encode(DERIVED, derived), _encode(MANIFEST, manifest))
 
 
-def synthetic_receipt(bundle: SyntheticCSV, *, scope: str) -> dict:
+def synthetic_receipt(bundle: SyntheticCSV, *, scope: str, protocol: bytes, protocol_head: str) -> dict:
     """Fictional receipt generator; cannot attest real access or permissions."""
     import copy
-    binding = _binding(bundle, scope)
+    binding = _binding(bundle, scope, protocol, protocol_head)
     decisions = ("MATCHED_FIXTURE", "MATCHED_FIXTURE", "SYNTHETIC_REVIEW_ONLY", f"SYNTHETIC_{scope}_ONLY")
     return {"binding": binding, "attestations": {
         role: {"name": f"SYNTH-REVIEWER-{i}", "ref": f"SYNTH-RECEIPT-{i}",

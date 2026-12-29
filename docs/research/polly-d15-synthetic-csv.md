@@ -15,10 +15,14 @@ media, rights, model or score is used.
 ```sh
 python -m unittest discover -s tests -p test_polly_d15.py -v
 python - <<'PY'
-from veritaslab.polly_d15 import synthetic_fixture, synthetic_receipt, validate_synthetic
+from pathlib import Path
+from veritaslab.polly_d15 import PROTOCOL_HEAD, synthetic_fixture, synthetic_receipt, validate_synthetic
+# Static public protocol snapshot, not any CSV input or private-data path.
+protocol = Path("tests/fixtures/polly_d15/a14-candidate.md").read_bytes()
+pin = {"protocol": protocol, "protocol_head": PROTOCOL_HEAD}
 bundle = synthetic_fixture()
-receipt = synthetic_receipt(bundle, scope="D-13")
-print(validate_synthetic(bundle, receipt, scope="D-13"))
+receipt = synthetic_receipt(bundle, scope="D-13", **pin)
+print(validate_synthetic(bundle, receipt, scope="D-13", **pin))
 PY
 ```
 
@@ -54,8 +58,18 @@ for checking real clip bytes or deriving a real trusted manifest.
 
 ## Scope and trust boundary
 
-A synthetic receipt binds scope D-13 **or** M-13, synthetic mode and all three
-raw byte digests. Two distinct fictional executors, independent reviewer and
+A synthetic receipt binds scope D-13 **or** M-13, synthetic mode, the exact
+A-14 revision, SHA-256 of exact public A-14 bytes
+(`e7c4eac6986003ef913dab25678707706820ebcff4b53fa5b13950585ce732e9`),
+live implementation source SHA-256, and all three fictional input byte digests.
+Each attestation repeats every binding. The offline protocol snapshot in
+`tests/fixtures/polly_d15/a14-candidate.md` is the exact public #115 source,
+not a real-data fixture or a data lookup. The module reads only its own source
+for the implementation digest and accepts protocol bytes explicitly; it has
+no CSV or protocol path loader. Unreadable code, old candidate head, tampered
+protocol bytes, stale implementation or mismatching attestation pins fail
+closed with aggregate errors. Changing the implementation forces a new
+synthetic receipt and independent C-08 review. Two distinct fictional executors, independent reviewer and
 written scope reviewer must repeat that binding, known fictional provenance
 and scope-specific access decisions, with distinct synthetic names and refs.
 A D-13 receipt cannot be used for M-13 or vice versa. Unknown provenance,
@@ -66,6 +80,17 @@ authenticate people or consent, establish rights or authorize real access.
 The only successful output is an aggregate fictional validation summary
 (counts 148/148/148, bijection, U, real_execution_authorized=false); no
 individual values, source keys or raw hashes are returned.
+
+## C-08 targeted negative mutations
+
+After C-08 review, six omitted-guard mutations were individually exercised
+against exact-reason tests. All six were detected: header check, lone CR check,
+F/T label gate, synthetic time marker gate, synthetic reviewer marker gate,
+duplicate fixture tag gate. Rebound artificial original/derived/manifest bytes
+and renewed synthetic receipts ensure the field and repeated-tag tests do not
+pass incidentally because an earlier digest is stale. Each mutation was restored
+before tests. Exact programmatic candidate/implementation bindings and
+attestation mismatches are separately tested.
 
 Future real work remains separate and blocked: actual file formats must be
 reviewed, the original raw bytes and previously trusted derived/manifest
