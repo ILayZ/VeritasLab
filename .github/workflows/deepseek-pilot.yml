@@ -147,7 +147,7 @@ jobs:
             "agents": {"title": {"disabled": true}, "summary": {"disabled": true}, "plan": {"steps": 1}},
             "providers": {
               "openrouter": {
-                "settings": {"timeout": 60000},
+                "settings": {"timeout": 300000},
                 "body": {"provider": {"data_collection": "deny", "zdr": true, "allow_fallbacks": false, "max_price": {"prompt": 0.15, "completion": 0.60, "request": 0}}, "max_tokens": 16384},
                 "models": {"deepseek/deepseek-v4.1-flash-1214": {"name": "DeepSeek V4.1 Flash 1214", "limit": {"context": 32768, "output": 16384}}}
               }
@@ -272,8 +272,13 @@ jobs:
                           started = True
                           for line in response:
                               observe(line, stats)
-                              self.wfile.write(line)
-                              self.wfile.flush()
+                              try:
+                                  self.wfile.write(line)
+                                  self.wfile.flush()
+                              except (BrokenPipeError, ConnectionResetError):
+                                  stats["client_aborted"] = True
+                                  self.close_connection = True
+                                  return
                   except urllib.error.HTTPError as error:
                       stats["http_status"] = error.code
                       if not started:
@@ -300,7 +305,7 @@ jobs:
                   result = subprocess.run([str(root/"bin/opencode"), "run", "--standalone", "--archived",
                       "--agent", "plan", "--title", "DeepSeek review pilot", "--model", "openrouter/"+model,
                       "--format", "json", Path("prompt.txt").read_text()], env=child_env,
-                      stdout=out, stderr=err, timeout=240, check=False)
+                      stdout=out, stderr=err, timeout=330, check=False)
               if result.returncode or not used:
                   print(f"OpenCode exit={result.returncode}; forwarded={used}", flush=True)
                   raise SystemExit("Constrained OpenCode run failed")
