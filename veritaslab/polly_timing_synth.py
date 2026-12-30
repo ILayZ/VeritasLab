@@ -1,4 +1,4 @@
-"""D-17 synthetic-only A-18 v1.2 timing comparison. No path or network I/O."""
+"""D-17 shared core and synthetic A-18 v1.2 timing comparison. No path or network I/O."""
 from __future__ import annotations
 
 import csv
@@ -46,9 +46,9 @@ def video_key(url):
     """Exact known HTTPS/HTTP hosts; ambiguous ID falls back to full URL."""
     try:
         p = urlsplit(url)
-        if p.scheme not in ("http", "https") or p.username or p.password or p.port is not None:
+        if p.scheme not in ("http", "https") or "@" in p.netloc or ":" in p.netloc:
             return None
-        host = p.hostname
+        host = (p.hostname or "").removeprefix("www.")
         q = parse_qs(p.query, keep_blank_values=True)
     except ValueError:
         return None
@@ -56,12 +56,12 @@ def video_key(url):
     v = None
     if host == "youtu.be" and len(parts) == 2 and "v" not in q:
         v = parts[1]
-    elif host in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
+    elif host in {"youtube.com", "music.youtube.com", "m.youtube.com"}:
         if p.path == "/watch" and len(q.get("v", ())) == 1:
             v = q["v"][0]
-        elif len(parts) == 3 and parts[1] in {"shorts", "embed"} and "v" not in q:
+        elif len(parts) == 3 and parts[1] in {"shorts", "embed", "live"} and "v" not in q:
             v = parts[2]
-    elif host in {"youtube-nocookie.com", "www.youtube-nocookie.com"}:
+    elif host == "youtube-nocookie.com":
         if len(parts) == 3 and parts[1] == "embed" and "v" not in q:
             v = parts[2]
     return ("video", "youtube", v) if v and re.fullmatch(r"[a-zA-Z0-9_-]{11}", v) else None
@@ -321,8 +321,12 @@ def _require_synthetic(rows):
 def run_synthetic(rows):
     rows = tuple(rows)
     _require_synthetic(rows)
+    return _calculate(rows, "synthetic_only")
+
+
+def _calculate(rows, scope):
     pairs, inventory = select(rows)
-    report = {"scope":"synthetic_only", "protocol":"A-18 v1.2",
+    report = {"scope":scope, "protocol":"A-18 v1.2",
               "interpretation":"F/T selection labels only; descriptive, not factual accuracy",
               "inventory":inventory}
     try:
