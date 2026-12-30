@@ -49,10 +49,10 @@ class OfficialAdapterTests(unittest.TestCase):
             a.parse_official_csv(raw, expected_sha256="0" * 64)
 
     def test_strict_clock_and_interval(self):
-        raw = raw_rows(2).replace(b"00:00,00:01", b"60:00,1:00:00")
+        raw = raw_rows(2).replace(b"00:00,00:01", b"60:00,1:00:01")
         digest = hashlib.sha256(raw).hexdigest()
         rows, _ = a.parse_official_csv(raw, expected_sha256=digest, expected_rows=2)
-        self.assertEqual((rows[0].start, rows[0].end), ("3600", "3600"))
+        self.assertEqual((rows[0].start, rows[0].end), ("3600", "3601"))
         bad = raw_rows(2).replace(b"00:00,00:01", b"1:60,00:01")
         with self.assertRaisesRegex(Blocked, "^invalid_clock$"):
             a.parse_official_csv(bad, expected_sha256=hashlib.sha256(bad).hexdigest(),
