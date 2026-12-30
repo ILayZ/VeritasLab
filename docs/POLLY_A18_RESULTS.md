@@ -24,7 +24,7 @@
 
 ## Происхождение
 
-[План](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8202944209) и [уточнения](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8204276068), D-17 #135, адаптер #136. [Агрегаты](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8217061454) и [проверка C-10](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8221051563). По сводке нельзя проверить индивидуальные прогнозы.
+[План](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8202944209) и [уточнения](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8204276068), [v1.2](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8204943609), D-17 #135, адаптер #136. [Агрегаты](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8217061454) и [проверка C-10](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8221051563). По сводке нельзя проверить индивидуальные прогнозы.
 
 - Git SHA `85ebe9286278af0a23660272e1918630a6ffb94a`
 - SHA-256 входа `5cb2ea3fc9d47ed4e2d4c1b232ffafd0f75a155866636a78a58d024c1b5cd12c`
