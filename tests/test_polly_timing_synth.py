@@ -2,6 +2,9 @@ import csv
 import hashlib
 import importlib.util
 import io
+import json
+from pathlib import Path
+import warnings
 import unittest
 from dataclasses import replace
 from fractions import Fraction
@@ -93,6 +96,21 @@ class SelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(d.Blocked,"^duplicate_synthetic_row$"):
             d.run_synthetic([rows[0],rows[0]])
 
+    def test_equal_or_reversed_time_rejected(self):
+        rows=d.fixture()
+        rows[0]=replace(rows[0],end=rows[0].start)
+        rows[2]=replace(rows[2],end="-1")
+        _, inv=d.select(rows)
+        self.assertEqual(inv["excluded_rows"]["invalid_time"],4)
+        self.assertEqual(inv["pairs"],4)
+
+    def test_invalid_video_id_length(self):
+        for url in ("https://youtube.com/watch?v=AbCdEf1234",
+                    "https://youtu.be/AbCdEf1234",
+                    "https://youtube.com/shorts/AbCdEf1234",
+                    "https://youtube.com/embed/AbCdEf1234"):
+            self.assertIsNone(d.video_key(url))
+
     def test_sign_scores(self):
         self.assertEqual([d._sign(v) for v in [-1e-15,-0.,0.,1e-15]],[-1,0,0,1])
         self.assertEqual([d._score(i,True) for i in [-1,0,1]],[0,.5,1])
@@ -101,6 +119,53 @@ class SelectionTests(unittest.TestCase):
 @unittest.skipUnless(all(importlib.util.find_spec(m) for m in ("numpy","scipy","sklearn")),
                      "D-17 numerical checks require pinned experiments extra")
 class NumericalTests(unittest.TestCase):
+    def test_pinned_cli_fixture_matches_saved_full_aggregate(self):
+        expected=json.loads((Path(__file__).resolve().parents[1] /
+             "docs/research/polly-timing-d17-synthetic.json").read_text(encoding="utf-8"))
+        self.assertEqual(d.run_synthetic(d.fixture()),expected)
+
+    def test_pinned_rng_seeds_and_calls(self):
+        import numpy as np
+        pairs,_=d.select(d.fixture())
+        result=d._evaluate(pairs)
+        with patch.object(np.random,"PCG64",wraps=np.random.PCG64) as pcg:
+            d._bootstrap(result)
+            pcg.assert_called_once_with(181001)
+        with patch.object(np.random,"PCG64",wraps=np.random.PCG64) as pcg, \
+                patch.object(d,"SWAPS",3):
+            d._swaps(pairs,result[0])
+            pcg.assert_called_once_with(181002)
+        with patch.object(np.random,"Generator") as gen,patch.object(d,"SWAPS",3):
+            gen.return_value.integers.return_value=np.zeros(len(result[0]),dtype=int)
+            d._swaps(pairs,result[0])
+            self.assertEqual(gen.return_value.integers.call_count,3)
+            for call in gen.return_value.integers.call_args_list:
+                self.assertEqual(call.args,(0,2))
+                self.assertEqual(call.kwargs,{"size":len(result[0])})
+
+    def test_real_convergence_warning_blocks_main(self):
+        from sklearn.exceptions import ConvergenceWarning
+        def warn(*args,**kwargs):
+            warnings.warn("synthetic warning",ConvergenceWarning)
+        with patch("sklearn.linear_model.LogisticRegression.fit",side_effect=warn):
+            result=d.run_synthetic(d.fixture())
+        self.assertEqual(result["status"],"blocked")
+        self.assertEqual(result["reason"],"nonconvergence")
+        self.assertNotIn("main",result)
+
+    def test_every_fold_excludes_entire_test_component(self):
+        import numpy as np
+        pairs,_=d.select(d.fixture())
+        with patch.object(d,"_fold_prediction",wraps=d._fold_prediction) as fit:
+            d._evaluate(pairs)
+        groups=sorted({p.component for p in pairs})
+        self.assertEqual(fit.call_count,len(groups)*len(d.ARMS))
+        for i,g in enumerate(groups):
+            expected_test=np.array([p.component==g for p in pairs])
+            for call in fit.call_args_list[i*len(d.ARMS):(i+1)*len(d.ARMS)]:
+                np.testing.assert_array_equal(call.args[2],~expected_test)
+                np.testing.assert_array_equal(call.args[3],expected_test)
+
     def test_fold_zero_and_training_only(self):
         import numpy as np
         x=np.array([[1.,2.],[2.,1.],[0.,0.],[1e100,1e100]])
