@@ -1,94 +1,100 @@
 import csv
 import hashlib
 import io
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from veritaslab import polly_timing_csv as a
-from veritaslab.polly_timing_synth import Blocked
+from veritaslab import polly_timing_csv as a, polly_timing_synth as d
 
 
-def raw_rows(n=148):
-    out = io.StringIO(newline="")
-    writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(["source_row_key", "subject_name", "video_url", "label",
-                     "start", "end", "verification_url"])
-    for i in range(n):
-        writer.writerow([f"row-{i}", f"subject-{i // 2}",
-                         "https://youtube.com/watch?v=AbCdEf12345",
-                         "F" if i % 2 == 0 else "T", "00:00", "00:01",
-                         "" if i % 3 else "https://verify.invalid/item"])
-    return out.getvalue().encode()
+def table():
+    data = [["subject_name","video_url","clip_start","clip_end","label",
+             "verification_url","country","language"]]
+    for r in d.fixture():
+        data.append([r.person,r.source,"00:"+r.start.zfill(2),"00:"+r.end.zfill(2),r.label,"","",""])
+    data[1][1] = data[2][1] = "https://music.youtube.com/live/AbCdEf12345"
+    data[1][5] = "private\nmarker"
+    for i in range(136):
+        data.append(["extra"+str(i//2),"https://youtu.be/short","00:01","00:02",
+                     "FT"[i%2],"","",""])
+    data[13][2] = "00:60"
+    data[15][0] = ""
+    for r in data[17:]:
+        r[1] = ""
+    return data
 
 
-class OfficialAdapterTests(unittest.TestCase):
-    def test_hash_before_decode_or_parse(self):
-        raw = b"not utf8: \xff"
-        with patch.object(a.csv, "reader", side_effect=AssertionError):
-            with self.assertRaisesRegex(Blocked, "^official_digest_mismatch$"):
-                a.parse_official_csv(raw)
+def encode(data):
+    buf = io.StringIO(newline="")
+    csv.writer(buf).writerows(data)
+    return buf.getvalue().encode()
+
+
+def synthetic(data):
+    raw = encode(data)
+    with patch.object(a, "OFFICIAL_SHA256", hashlib.sha256(raw).hexdigest()):
+        return a.parse_official_csv(raw)
+
+
+class Adapter(unittest.TestCase):
+    def test_header_and_exclusions(self):
+        rows, audit = synthetic(table())
+        self.assertEqual(len(set(r.row for r in rows)), 148)
+        self.assertEqual(rows[0].row, hashlib.sha256(encode(table())).hexdigest()+":001")
+        self.assertEqual(rows[-1].row[-4:], ":148")
+        self.assertEqual(d.select(rows)[1]["excluded_rows"],
+                         dict(missing_person=1, not_one_f_one_t=1, source_mismatch=132, invalid_time=2))
+        self.assertEqual(audit["verification_present"], {"F":1,"T":0})
+        self.assertEqual(audit["youtube_unresolved"], 4)
+        self.assertEqual(audit["other_platform"], 8)
+
+    def test_invalid_input(self):
+        for i,j,value in [(0,2,"start"),(0,1,"label"),(1,4,"X")]:
+            data = table()
+            data[i][j] = value
+            with self.assertRaises(d.Blocked):
+                synthetic(data)
+        for data in [table()[:-1],table()+[table()[1]],table()[:-1]+[[]],
+                     table()[:-1]+[[""]*8],table()[:-1]+[["F"]]]:
+            with self.assertRaises(d.Blocked):
+                synthetic(data)
+
+    def test_no_override(self):
+        with patch("csv.reader", side_effect=AssertionError):
+            with self.assertRaisesRegex(d.Blocked,"sha256"):
+                a.parse_official_csv(b"\xff")
+            for key in ("expected_rows","expected_sha256"):
+                with self.assertRaises(TypeError):
+                    a.parse_official_csv(b"", **{key:0})
+        with patch.object(Path,"read_bytes",side_effect=AssertionError):
+            self.assertEqual(a.main(["dataset.csv","--expected-rows","1"]), 1)
+            with patch.object(a,"versions",return_value={}):
+                self.assertEqual(a.main(["dataset.csv"]),1)
+
+    def test_aliases(self):
+        for u in ["https://music.youtube.com/watch?v=AbCdEf12345",
+                  "https://youtube.com/live/AbCdEf12345"]:
+            self.assertEqual(d.video_key(u), ("video","youtube","AbCdEf12345"))
+        for u in ["https://@youtu.be/AbCdEf12345","https://youtu.be:/AbCdEf12345",
+                  "https://youtu.be/short"]:
+            self.assertIsNone(d.video_key(u))
+
+    def test_report(self):
+        if a.versions() != a.PINNED:
+            self.skipTest("requires pinned numerical stack")
+        raw = encode(table())
         digest = hashlib.sha256(raw).hexdigest()
-        with self.assertRaisesRegex(Blocked, "^csv_utf8$"):
-            a.parse_official_csv(raw, expected_sha256=digest, expected_rows=None)
-
-    def test_expected_hash_and_row_count(self):
-        raw = raw_rows()
-        digest = hashlib.sha256(raw).hexdigest()
-        rows, receipt = a.parse_official_csv(raw, expected_sha256=digest)
-        self.assertEqual(len(rows), 148)
-        self.assertEqual(receipt.sha256, digest)
-        self.assertEqual(receipt.row_count, 148)
-        self.assertEqual(receipt.verification_url_present, 50)
-        self.assertEqual(receipt.verification_url_missing, 98)
-        self.assertEqual(receipt.unsupported_video_url_count, 0)
-        self.assertEqual(a.to_timing_rows(rows)[0].row, "row-0")
-
-    def test_rejects_bad_digest_without_exposing_input(self):
-        raw = raw_rows()
-        with self.assertRaisesRegex(Blocked, "^official_digest_mismatch$"):
-            a.parse_official_csv(raw, expected_sha256="0" * 64)
-
-    def test_strict_clock_and_interval(self):
-        raw = raw_rows(2).replace(b"00:00,00:01", b"60:00,1:00:01")
-        digest = hashlib.sha256(raw).hexdigest()
-        rows, _ = a.parse_official_csv(raw, expected_sha256=digest, expected_rows=2)
-        self.assertEqual((rows[0].start, rows[0].end), ("3600", "3601"))
-        bad = raw_rows(2).replace(b"00:00,00:01", b"1:60,00:01")
-        with self.assertRaisesRegex(Blocked, "^invalid_clock$"):
-            a.parse_official_csv(bad, expected_sha256=hashlib.sha256(bad).hexdigest(),
-                                 expected_rows=2)
-
-    def test_aliases_and_unsupported_url_aggregate(self):
-        raw = raw_rows(2).replace(b"source_row_key,subject_name,video_url,label,start,end,verification_url",
-                                  b"row,person,source,selection,start_time,end_time,verification_url")
-        raw = raw.replace(b"https://youtube.com/watch?v=AbCdEf12345",
-                          b"https://example.invalid/private")
-        digest = hashlib.sha256(raw).hexdigest()
-        rows, receipt = a.parse_official_csv(raw, expected_sha256=digest, expected_rows=2)
-        self.assertEqual(rows[0].source_row_key, "row-0")
-        self.assertEqual(receipt.unsupported_video_url_count, 2)
-
-    def test_duplicate_keys_and_shape_fail_closed(self):
-        raw = raw_rows(2).replace(b"row-1,subject-0", b"row-0,subject-0")
-        with self.assertRaisesRegex(Blocked, "^csv_duplicate_row_key$"):
-            a.parse_official_csv(raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
-                                 expected_rows=2)
-        bad = raw_rows(2).replace(b"row-1,subject-0,https://youtube.com/watch?v=AbCdEf12345,T,00:00,00:01,",
-                                  b"row-1,subject-0,https://youtube.com/watch?v=AbCdEf12345,T,00:00,")
-        with self.assertRaisesRegex(Blocked, "^csv_row_shape$"):
-            a.parse_official_csv(bad, expected_sha256=hashlib.sha256(bad).hexdigest(),
-                                 expected_rows=2)
-
-    def test_no_network_and_no_row_output(self):
-        raw = raw_rows(2)
-        digest = hashlib.sha256(raw).hexdigest()
-        with patch("veritaslab.polly_timing_csv.urlsplit", wraps=a.urlsplit) as split:
-            rows, receipt = a.parse_official_csv(raw, expected_sha256=digest, expected_rows=2)
-            self.assertEqual(split.call_count, 2)
-        self.assertNotIn("subject-0", repr(receipt))
-        self.assertNotIn("AbCdEf12345", repr(receipt))
-        self.assertEqual(len(rows), 2)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        out = io.StringIO()
+        with patch.object(a,"OFFICIAL_SHA256",digest), patch.object(a,"revision",return_value="a"*40), \
+             patch.object(Path,"read_bytes",return_value=raw), patch("sys.stdout",out):
+            self.assertEqual(a.main(["dataset.csv"]),0)
+        report = json.loads(out.getvalue())
+        self.assertNotRegex(out.getvalue(), "marker|extra|SYNTH-|AbCdEf|https://|:001")
+        self.assertEqual(report["receipt"]["sha256"],digest)
+        golden = json.loads((Path(__file__).parents[1] /
+            "docs/research/polly-timing-d17-synthetic.json").read_text())
+        for key in ("main","bootstrap","label_swap_diagnostic","sensitivity"):
+            self.assertEqual(report[key],golden[key])
+        self.assertEqual(report["inventory"]["components_after_alias"],5)
