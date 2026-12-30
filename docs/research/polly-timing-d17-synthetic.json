@@ -1,0 +1,106 @@
+{
+  "bootstrap": {
+    "conditional_fixed_forecast_95_pp": [
+      -30.0,
+      66.66666666666667
+    ],
+    "replicates": 10000,
+    "status": "ok"
+  },
+  "interpretation": "F/T selection labels only; descriptive, not factual accuracy",
+  "inventory": {
+    "components_after_alias": 5,
+    "components_before_alias": 6,
+    "components_merged": 1,
+    "excluded_rows": {
+      "invalid_time": 0,
+      "missing_person": 0,
+      "not_one_f_one_t": 0,
+      "source_mismatch": 0
+    },
+    "exclusion_units": {
+      "invalid_time": 0,
+      "missing_person": 0,
+      "not_one_f_one_t": 0,
+      "source_mismatch": 0
+    },
+    "pairs": 6,
+    "rows": 12
+  },
+  "label_swap_diagnostic": {
+    "central_95_pp": [
+      -41.66666666666667,
+      66.66666666666666
+    ],
+    "failed": 0,
+    "median_pp": -8.333333333333332,
+    "replicates": 1000,
+    "status": "ok"
+  },
+  "main": {
+    "arms": {
+      "both": {
+        "accuracy": 0.6666666666666666,
+        "correct": 4,
+        "ties": 0,
+        "wrong": 2
+      },
+      "duration": {
+        "accuracy": 0.75,
+        "correct": 4,
+        "ties": 1,
+        "wrong": 1
+      },
+      "later": {
+        "accuracy": 0.5833333333333334,
+        "correct": 3,
+        "ties": 1,
+        "wrong": 2
+      },
+      "longer": {
+        "accuracy": 0.75,
+        "correct": 4,
+        "ties": 1,
+        "wrong": 1
+      },
+      "start": {
+        "accuracy": 0.4166666666666667,
+        "correct": 0,
+        "ties": 5,
+        "wrong": 1
+      }
+    },
+    "both_minus_start_pp": 25.0,
+    "both_wins": 4,
+    "components": 5,
+    "decision_disagreements": 6,
+    "equal_scores_on_disagreement": 0,
+    "later_vs_start_disagreements": 4,
+    "pairs": 6,
+    "start_coefficient_sign_folds": {
+      "negative": 0,
+      "positive": 2,
+      "zero": 3
+    },
+    "start_wins": 2
+  },
+  "protocol": "A-18 v1.2",
+  "scope": "synthetic_only",
+  "sensitivity": {
+    "delete_component_refit": {
+      "attempts": 5,
+      "delta_range_pp": [
+        -10.0,
+        50.0
+      ],
+      "failed": 0,
+      "reasons": {},
+      "status": "ok"
+    },
+    "nonoverlap_refit": {
+      "reason": "insufficient_components",
+      "status": "unavailable"
+    }
+  },
+  "status": "ok"
+}
