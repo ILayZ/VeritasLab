@@ -39,6 +39,26 @@ def synthetic(data):
 
 
 class Adapter(unittest.TestCase):
+    def test_clock_strip(self):
+        self.assertEqual(a.clock(" 1:00 "), "60")
+        for value in ("1: 00", "１:00", "0:60"):
+            self.assertEqual(a.clock(value), "")
+
+    def test_failure_codes_before_read(self):
+        cases = [({}, [], "version_mismatch"),
+                 (a.PINNED, ["a"*40, " M veritaslab/example.py"], "unverified_revision"),
+                 (a.PINNED, RuntimeError("private marker"), "calculation_failed")]
+        for stack, result, code in cases:
+            with self.subTest(code=code), patch.object(a, "versions", return_value=stack), \
+                 patch.object(a.subprocess, "check_output", side_effect=result), \
+                 patch.object(Path, "read_bytes") as read, \
+                 patch("sys.stderr", new_callable=io.StringIO) as err, \
+                 patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(a.main(["dataset.csv"]), 1)
+                read.assert_not_called()
+                self.assertEqual(out.getvalue(), "")
+                self.assertEqual(err.getvalue(), code + "\n")
+
     def test_header_and_exclusions(self):
         rows, audit = synthetic(table())
         self.assertEqual(len(set(r.row for r in rows)), 148)

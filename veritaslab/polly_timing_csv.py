@@ -38,6 +38,7 @@ def revision():
 
 
 def clock(value):
+    value = value.strip()
     t = seconds(value) if value.isascii() and len(value) <= 64 else None
     return "" if t is None else str(t)
 
