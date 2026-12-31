@@ -1,5 +1,7 @@
 # VeritasLab
 
+**Project closed on 31 December 2026.** No validated detector. The independent cohort had 0 eligible participants out of 50 required. See the [final report](https://github.com/ILayZ/VeritasLab/blob/develop/docs/FINAL_REPORT.md) (Russian). Earlier plans and task lists are historical. No work is queued.
+
 Research on prioritizing claims for review using language, voice and facial movement. A score describes a claim. It cannot establish intent.
 
 - [Ten fact-checked cases](datasets/v2/README.txt) with English and Russian paraphrases of the same exchanges. Keep the [evidence key](datasets/v2/key/evidence.csv) outside inference.
