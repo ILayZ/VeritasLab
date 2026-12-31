@@ -6,6 +6,8 @@ Research on prioritizing claims for review using language, voice and facial move
 - [Thirteen Holmes exchanges](datasets/v2/legacy/README.txt) from WSJ and CNBC for directness analysis only. The original four-model outputs are preserved.
 - [Earlier CPU experiments](experiments/holmes/README.md) and [two Colab notebooks](notebooks). Archived notes retain their original language.
 
+**Paused on 31 December 2026: not enough suitable data.** See the [final report](docs/FINAL_REPORT.md) (Russian). No validated detector.
+
 Use develop for integration and main for reviewed releases. See [research design](RESEARCH.md) and [roadmap](ROADMAP.md).
 
 Final sprint: [scientific findings](RESEARCH_FINDINGS.md), [prioritized resumption plan](NEXT_STEPS.md), and [reproducibility checkpoint](RESEARCH_CHECKPOINT.md). The two final study PRs are linked by exact reviewed draft evidence receipts; see the checkpoint for their integration status. No validated detector.
