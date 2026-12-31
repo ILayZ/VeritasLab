@@ -1,12 +1,13 @@
 # VeritasLab
 
+**Project closed on 31 December 2026.** No validated detector. The independent cohort had 0 eligible participants out of 50 required. See the [final report](docs/FINAL_REPORT.md) (Russian). Earlier plans and task lists are historical. No work is queued.
+
 Research on prioritizing claims for review using language, voice and facial movement. A score describes a claim. It cannot establish intent.
 
 - [Ten fact-checked cases](datasets/v2/README.txt) with English and Russian paraphrases of the same exchanges. Keep the [evidence key](datasets/v2/key/evidence.csv) outside inference.
 - [Thirteen Holmes exchanges](datasets/v2/legacy/README.txt) from WSJ and CNBC for directness analysis only. The original four-model outputs are preserved.
 - [Earlier CPU experiments](experiments/holmes/README.md) and [two Colab notebooks](notebooks). Archived notes retain their original language.
 
-**Paused on 31 December 2026: not enough suitable data.** See the [final report](docs/FINAL_REPORT.md) (Russian). No validated detector.
 
 Use develop for integration and main for reviewed releases. See [research design](RESEARCH.md) and [roadmap](ROADMAP.md).
 

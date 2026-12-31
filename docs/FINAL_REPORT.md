@@ -1,6 +1,6 @@
-# VeritasLab: итог перед паузой
+# VeritasLab: итоговый отчёт
 
-31 декабря 2026. Владелец поставил проект на паузу: не хватает данных. Отчёт сводит уже полученные результаты, новых расчётов для него не делали.
+31 декабря 2026. Проект закрыт из-за нехватки подходящих данных. Новые эксперименты не запланированы. Отчёт сводит уже полученные результаты, новых расчётов для него не делали.
 
 ## Коротко
 
@@ -78,7 +78,7 @@
 - **Делить данные по людям, событиям и вопросам.** При случайном разбиении точность в RLT была намного выше, чем на новых делах.
 - **Одного круга ревью достаточно,** если нет ошибки в числе, выводе или приватности.
 
-## Когда возвращаться
+## При каких условиях можно пересмотреть решение о закрытии
 
 Достаточно одного из двух условий.
 
@@ -100,6 +100,6 @@
 
 - [Сводка до 24 декабря](../RESEARCH_FINDINGS.md): утверждения, I3D, Холмс.
 - [Отчёт о повторе RLT](research-rlt-d09.md) и [выводы по нему](research/synthesis.md).
-- POLLY: [результат](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8217061454) и [проверка](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8221051563), документ в [#137](https://github.com/ILayZ/VeritasLab/pull/137).
+- POLLY: [результат](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8217061454) и [проверка](https://github.com/ILayZ/VeritasLab/issues/129#issuecomment-8221051563), [сводка A-18](POLLY_A18_RESULTS.md).
 - Данные: [обзор доступа и прав](https://github.com/ILayZ/VeritasLab/pull/117#issuecomment-8222551074), [#52](https://github.com/ILayZ/VeritasLab/issues/52), [проверка GroundLie360](https://github.com/ILayZ/VeritasLab/issues/52#issuecomment-8245388124).
 - [Протокол E1](../experiments/evidence-v1/README.md) и [его состояние](https://github.com/ILayZ/VeritasLab/pull/117#issuecomment-8222570705).
